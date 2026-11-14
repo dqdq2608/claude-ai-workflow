@@ -153,6 +153,21 @@ Cài: thêm vào `~/.claude/settings.json` (gộp vào mục `hooks` nếu đã 
 ```
 Xem trực tiếp: `tail -f ~/.claude/logs/agents.log`. Payload thô của lần gần nhất nằm ở `~/.claude/logs/last-subagent-hook.json` (để debug). Cần có `jq`.
 
+## Chặn polling bằng sleep
+
+Subagent và lệnh chạy nền sẽ tự báo khi xong, nên agent **không được** poll bằng `sleep`. Quy tắc này được ghi trong `CLAUDE.md`, `feature-workflow`, `implementer` và `reviewer`, và còn được chặn cứng bằng hook `hooks/block-sleep-polling.sh` (`PreToolUse`, matcher `Bash`).
+
+| Lệnh | Kết quả |
+|---|---|
+| `sleep 540; echo tick`, `sleep 300`, `sleep 5m` | Bị chặn: lệnh chỉ có sleep, dài hơn 30s |
+| `sleep 10`, `sleep 2 && curl ...` | Cho chạy |
+| `timeout 120 bash -c 'until curl -sf ...; do sleep 2; done'` | Cho chạy: chờ việc bên ngoài, có điều kiện dừng và timeout |
+
+Cài: thêm vào mục `PreToolUse` trong `~/.claude/settings.json`:
+```json
+{ "matcher": "Bash", "hooks": [ { "type": "command", "command": "~/claude-ai-workflow/hooks/block-sleep-polling.sh", "timeout": 5 } ] }
+```
+
 ## Lưu ý
 
 - `implementer` dùng nvim diff tools (`nvim_edit_with_diff`, `nvim_write_with_diff`) khi phiên có MCP server cung cấp chúng; nếu không có thì dùng Edit/Write.

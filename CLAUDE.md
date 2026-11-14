@@ -79,6 +79,7 @@ Skills are independent capabilities. Invoke them when the task benefits from the
 - `implementer` reports `completed`; `reviewer` (and `security-reviewer` when relevant) independently returns `verified` or `rejected`. Independent review is mandatory for Core Domain and high-risk tasks.
 - After Explore, after Plan, and during Execute, stop and ask the user when something unexpected appears (see `/feature-workflow` checkpoints A/B/C).
 - Model ceiling: never use a model above Opus for any agent.
+- No polling: never wait for subagents or background commands with `sleep` or repeated checks; the harness notifies on completion. For external waits (server, CI, deploy) use one command with a stop condition and a timeout.
 
 ### Existing skills
 

@@ -76,6 +76,7 @@ Start only when `feature-plan.md` approval status is `Approved` by the user. App
 - **Single writer.** Only you edit `implementation-plan.md`. Subagents report status in their final message; you record it.
 - **Parallelism.** Within a phase, run tasks in parallel only if their `files` sets are disjoint and none depends on another. Always run sequentially any task touching shared files: lockfiles, dependency manifests, migrations, route/DI registries, shared config. Spawn parallel implementers in one message. Use `isolation: worktree` only when you judge it necessary.
 - **Model ceiling.** Never use a model above Opus. `implementer` defaults to sonnet; pass `model: opus` for Core Domain or high-risk tasks.
+- **No polling.** Never wait with `sleep` loops or repeated status checks — background agents and commands notify you automatically when done; just end the turn. Subagents must not leave background work running when they hand back. If a finished agent keeps re-notifying with the same report, stop it with `TaskStop`. Only exception: waiting on something the harness cannot track (server startup, CI, deploy) — use ONE command with a stop condition and a timeout, e.g. `timeout 120 bash -c 'until curl -sf localhost:8000/health; do sleep 2; done'`, max ~10 minutes. A `PreToolUse` hook blocks bare `sleep` over 30s.
 
 ### Per-task loop
 1. Set status `in_progress`. Spawn `implementer` with the task packet: ID, deliverable, `files`, `acceptance`, `verify`, constraints, and the previous review findings if this is a retry.
