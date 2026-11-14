@@ -24,6 +24,15 @@ skills/
   feature-workflow/           # Plan → duyệt → Execute cho tính năng trong project cũ
   architecture-review/        # Phương pháp review kiến trúc (agent đọc khi chạy)
   test-strategy/              # Phương pháp thiết kế test (agent đọc khi chạy)
+  cost-review/                # Phân tích cost report, đề xuất giảm chi phí
+hooks/
+  log-subagent.sh             # SubagentStop: ghi agents.log (token, chi phí)
+  block-sleep-polling.sh      # PreToolUse: chặn poll bằng sleep
+bin/
+  cost-report.sh              # Báo cáo chi phí của một project (markdown)
+lib/
+  pricing.jq                  # Bảng giá và cách tính chi phí (dùng chung)
+  report.jq                   # Định dạng report
 ```
 
 ## Cài đặt
@@ -161,6 +170,27 @@ Cài: thêm vào `~/.claude/settings.json` (gộp vào mục `hooks` nếu đã 
 ]
 ```
 Xem trực tiếp: `tail -f ~/.claude/logs/agents.log`. Payload thô của lần gần nhất nằm ở `~/.claude/logs/last-subagent-hook.json` (để debug). Cần có `jq`.
+
+## Báo cáo chi phí và tối ưu
+
+**1. Tạo report** khi xong project hoặc feature. Script không gọi API nên không tốn token:
+```bash
+~/claude-ai-workflow/bin/cost-report.sh ~/path/to/project > ~/path/to/project/docs/cost-report.md
+```
+Report gồm:
+- tổng chi phí, tách Main Agent và subagent;
+- bảng theo agent và theo model;
+- top 10 lượt chạy đắt nhất;
+- các dấu hiệu bất thường: tỉ lệ cache hit, tỉ trọng output, lượt chạy có hơn 50 lần gọi API, task lặp lại;
+- chi phí theo từng session.
+
+**2. Nhờ Claude phân tích:** trong project, gõ
+```
+/cost-review docs/cost-report.md
+```
+Claude đọc report và transcript của các lượt chạy đắt nhất, rồi đề xuất thay đổi kèm bằng chứng, file cần sửa trong repo này và mức tiết kiệm ước tính. Claude chỉ sửa sau khi bạn duyệt.
+
+Bảng giá dùng chung nằm ở `lib/pricing.jq` (cả hook lẫn report đều đọc file này). Khi giá thay đổi thì sửa ở đó.
 
 ## Chặn polling bằng sleep
 

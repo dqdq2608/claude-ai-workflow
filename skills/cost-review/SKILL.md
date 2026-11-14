@@ -1,0 +1,38 @@
+---
+name: cost-review
+description: Analyze a Claude Code cost report for a project (main agent + subagents) and recommend concrete ways to cut cost without lowering quality. Use when the user asks to review cost, "why is this expensive", "how to reduce cost", after finishing a project/feature, or hands over a cost-report.md. Read-only; proposes changes, applies none without approval.
+---
+
+# Cost Review
+
+## 1. Get the report
+- If the user gave a report file or pasted one, use it.
+- Otherwise generate it for the project directory (default: current directory):
+  `~/claude-ai-workflow/bin/cost-report.sh <project_dir> > <project_dir>/docs/cost-report-<YYYY-MM-DD>.md`
+  If the shell refuses to run the script (e.g. a lean-ctx allowlist), tell the user to run it themselves or `lean-ctx allow cost-report.sh`; do not work around the block.
+- Prices are estimates from `~/claude-ai-workflow/lib/pricing.jq`. Say so when quoting dollars.
+
+## 2. Read the evidence before judging
+For the top 3 most expensive runs, open the transcript (`~/.claude/projects/<encoded path>/<session>/subagents/agent-*.jsonl`, or the session `.jsonl` for main) and find *why*: which tool calls repeat, which files were read in full, how long the context grew. Cite what you saw. Never guess a cause the transcript does not show.
+
+## 3. Check these levers, in order of usual savings
+
+| Signal in the report | Likely cause | Lever |
+|---|---|---|
+| Subagent run with many API calls (> 50) | Polling, retry loops, wandering exploration | Fix the loop (no-poll rule), tighter task packet, smaller task |
+| Main agent is the largest share | Main agent reads/explores itself on Opus | Delegate broad reading to `Explore`; keep main for coordination; pass file paths not contents |
+| High cache read with many calls | Long agent loop re-reading a large context each turn | Fewer turns: narrower `files`, give exact paths and acceptance up front, split huge tasks |
+| High cache write share, many short runs | Cold-start cost per subagent outweighs work done | Merge tiny tasks into one run; skip review for genuinely low-risk tasks |
+| High output share | Verbose reports, whole-file rewrites, long thinking | Enforce the terse return formats; prefer Edit over full rewrites |
+| Repeated agent+task | Rejected attempts | Clearer acceptance criteria / verify commands in the plan |
+| Opus where Sonnet would do (or Sonnet where Haiku would do) | Model over-provisioned for routine work | Downgrade that agent or that task's `model`, only if quality held (check review verdicts) |
+| Reviewer runs on low-risk tasks | Risk classification too broad | Tighten risk rules in `feature-workflow` |
+
+Do not recommend a cheaper model or skipping review for Core Domain / high-risk work.
+
+## 4. Report back
+1. Headline: total, biggest cost driver, and the 1–3 changes with the largest expected saving.
+2. Ranked recommendations: evidence (report row + transcript finding) → change → where to change it (exact file in `~/claude-ai-workflow/`, e.g. `agents/implementer.md`, `skills/feature-workflow/SKILL.md`) → estimated saving ($ or % of total, labeled as estimate) → quality risk.
+3. What you did not check.
+
+Propose diffs; edit workflow files only after the user approves.
