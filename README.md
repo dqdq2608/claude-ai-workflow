@@ -103,6 +103,10 @@ cd existing-project && claude
    - **Checkpoint C:** gặp sự cố thì hỏi bạn.
 5. Claude báo cáo kết quả kèm bằng chứng. Nếu cần cập nhật roadmap thì chỉ đề xuất, không tự sửa.
 
+### Vừa làm vừa học
+- **Task của bạn (`owner: human`):** khi lập plan, Claude đề xuất 1 task Core Domain nhỏ (≤ ~3 file) để bạn tự làm. Lúc duyệt plan bạn có thể đổi task khác hoặc từ chối. Đến task đó, Claude đưa task packet kèm gợi ý file nên đọc (không đưa lời giải) và chạy tiếp các task độc lập khác. Bạn code xong thì nói "xong T3"; `reviewer` sẽ chấm như với implementer. Bị `rejected` thì bạn làm lại hoặc giao cho `implementer`.
+- **Ghi chú học tập:** khi xong feature, Claude viết `docs/plans/features/feature-<slug>/learning.md` (≤ 1 trang): quyết định chính và lý do, khái niệm kèm vị trí trong code, những gì review bắt được, các file nên đọc tiếp.
+
 Việc nhỏ (bug cục bộ, typo, config đơn giản) không cần workflow, cứ yêu cầu bình thường.
 
 ### Làm tiếp sau khi dừng
@@ -134,7 +138,7 @@ Core Domain: src/billing, src/auth
 ### Mẫu task trong `implementation-plan.md`
 ```markdown
 ### T3 — Add refund endpoint
-- owner: implementer | status: pending
+- owner: implementer | human · status: pending
 - depends_on: [T1, T2]
 - files: [src/billing/refund.ts, tests/billing/refund.test.ts]
 - risk: high (money) → review: reviewer

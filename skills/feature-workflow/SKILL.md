@@ -50,6 +50,8 @@ They are independent and may run in parallel. Integrate findings; do not accept 
 ### 6. Build the task list
 Split the work into tasks using the schema below. For each task set `files` (write-set), `depends_on`, `risk`, `acceptance`, `verify`. Group into phases: a phase contains tasks whose dependencies are all in earlier phases.
 
+Learning task: propose one task as `owner: human` — preferably a Core Domain or high-risk task small enough to finish in one sitting (≤ ~3 files), so the user learns the core logic. Its review is at least `reviewer`. The user can decline or pick another task at approval; then set it back to `implementer`.
+
 ### 7. Checkpoint B — after Plan
 Stop and ask the user (options + recommendation) if any of these hold:
 - The plan contains work not in the original request (module, task, endpoint, migration outside the request)
@@ -83,7 +85,8 @@ Read `implementation-plan.md` first. Subagents of the old session are gone, so f
 
 ### Per-task loop
 1. Set status `in_progress`. Spawn `implementer` with the task packet: ID, deliverable, `files`, `acceptance`, `verify`, constraints, and the previous review findings if this is a retry.
-2. On implementer `completed`: record it. Then by `review`:
+   - `owner: human` → do not spawn and do not write its files. Give the user the same task packet plus pointers: the existing files/functions to read first and the concepts involved (no solution code). Keep running independent tasks of the phase, then end the turn and wait. When the user says done, set `completed` and continue at step 2 with `review: reviewer` (or stricter). On `rejected`, give the user the findings; the user may retry or hand the task to `implementer`.
+2. On `completed`: record it. Then by `review`:
    - `self` → you run `verify` and inspect the diff; pass → `verified`.
    - `reviewer` → spawn `reviewer` with ID, `acceptance`, `verify`, write-set, changed files. Do not pass the implementer's reasoning.
    - `reviewer+security` → spawn `reviewer` and `security-reviewer` in parallel; both must return `verified`.
@@ -99,6 +102,16 @@ Stop and ask the user when: a task is rejected twice, a task is blocked, a file 
 
 ### Finish
 Report: tasks verified, evidence, deviations from plan, follow-ups. Propose (do not make) any roadmap update in the project `plan.md`.
+
+Then write `docs/plans/features/feature-<slug>/learning.md` (≤ 1 page, from the plan, review findings and diffs — cite files, do not paste code):
+
+```markdown
+# <Feature> — What to learn
+## Key decisions — decision · why · alternative rejected
+## Concepts used — concept · where in code (path:line) · 1-line explanation
+## What review caught — finding · why it mattered (including the human task's review)
+## Read next — 3–5 files/functions in reading order
+```
 
 ---
 
@@ -121,7 +134,7 @@ Plan: ./feature-plan.md · Status: Draft | Approved | In Progress | Done
 
 ## Phase 1
 ### T1 — <deliverable>
-- owner: implementer | status: pending
+- owner: implementer | human · status: pending
 - depends_on: []
 - files: [path/a, path/b]
 - risk: low | high (<reason>) → review: self | reviewer | reviewer+security
