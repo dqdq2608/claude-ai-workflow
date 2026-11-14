@@ -80,6 +80,10 @@ Skills are independent capabilities. Invoke them when the task benefits from the
 - After Explore, after Plan, and during Execute, stop and ask the user when something unexpected appears (see `/feature-workflow` checkpoints A/B/C).
 - Model ceiling: never use a model above Opus for any agent.
 - No polling: never wait for subagents or background commands with `sleep` or repeated checks; the harness notifies on completion. For external waits (server, CI, deploy) use one command with a stop condition and a timeout.
+- Definition of Done: acceptance criteria met, `verify` passes (cite its output), and no files outside the task's `files` changed. Then stop:
+  - no features, refactors, tests or docs beyond the acceptance criteria — note ideas as follow-ups instead;
+  - do not re-run a passing `verify` or re-read files already in context;
+  - report in the agent's return format; do not restate the diff.
 
 ### Existing skills
 
