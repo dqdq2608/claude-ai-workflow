@@ -136,6 +136,22 @@ Core Domain: src/billing, src/auth
 - evidence: —
 ```
 
+## Monitor agent (hook log)
+
+`hooks/log-subagent.sh` chạy mỗi khi một subagent xong việc và ghi 1 dòng vào `~/.claude/logs/agents.log`:
+
+```
+2026-11-14 10:02:11  implementer        claude-sonnet-5-5        in=45210    out=3120     95s  T3 — Add refund endpoint
+```
+
+Cài: thêm vào `~/.claude/settings.json` (gộp vào mục `hooks` nếu đã có):
+```json
+"SubagentStop": [
+  { "hooks": [ { "type": "command", "command": "~/claude-ai-workflow/hooks/log-subagent.sh", "timeout": 10 } ] }
+]
+```
+Xem trực tiếp: `tail -f ~/.claude/logs/agents.log`. Payload thô của lần gần nhất nằm ở `~/.claude/logs/last-subagent-hook.json` (để debug). Cần có `jq`.
+
 ## Lưu ý
 
 - `implementer` dùng nvim diff tools (`nvim_edit_with_diff`, `nvim_write_with_diff`) khi phiên có MCP server cung cấp chúng; nếu không có thì dùng Edit/Write.
