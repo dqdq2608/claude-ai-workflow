@@ -78,6 +78,9 @@ Start only when `feature-plan.md` approval status is `Approved` by the user. App
 - **Model ceiling.** Never use a model above Opus. `implementer` defaults to sonnet; pass `model: opus` for Core Domain or high-risk tasks.
 - **No polling.** Never wait with `sleep` loops or repeated status checks — background agents and commands notify you automatically when done; just end the turn. Subagents must not leave background work running when they hand back. If a finished agent keeps re-notifying with the same report, stop it with `TaskStop`. Only exception: waiting on something the harness cannot track (server startup, CI, deploy) — use ONE command with a stop condition and a timeout, e.g. `timeout 120 bash -c 'until curl -sf localhost:8000/health; do sleep 2; done'`, max ~10 minutes. A `PreToolUse` hook blocks bare `sleep` over 30s.
 
+### Resume (new session after the previous one ended)
+Read `implementation-plan.md` first. Subagents of the old session are gone, so for every task still `in_progress` or `completed` (not yet verified): inspect `git status`/`git diff` of its `files`, then either re-run `verify` and continue to review, or reset it to `pending` if the work is partial. Tell the user what you found before spawning anything.
+
 ### Per-task loop
 1. Set status `in_progress`. Spawn `implementer` with the task packet: ID, deliverable, `files`, `acceptance`, `verify`, constraints, and the previous review findings if this is a retry.
 2. On implementer `completed`: record it. Then by `review`:

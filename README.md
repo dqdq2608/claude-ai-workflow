@@ -141,8 +141,17 @@ Core Domain: src/billing, src/auth
 `hooks/log-subagent.sh` chạy mỗi khi một subagent xong việc và ghi 1 dòng vào `~/.claude/logs/agents.log`:
 
 ```
-2026-11-14 10:02:11  my-app         implementer        claude-sonnet-5-5        in=45210    out=3120     95s  T3 — Add refund endpoint
+2026-11-14 10:02:11  my-app         implementer        claude-sonnet-5-5  in=192    cw=76184    cr=4948791   out=22623   $0.912      420s  T3 — Add refund endpoint
 ```
+
+| Cột | Ý nghĩa |
+|---|---|
+| `in` | Input mới, không có trong cache (giá đầy đủ) |
+| `cw` | Ghi vào cache: ×1.25 giá input với TTL 5 phút, ×2 với TTL 1 giờ |
+| `cr` | Đọc từ cache (rẻ: 0.05× trên Opus/Sonnet 5.5) |
+| `out` | Token model viết ra (đắt nhất) |
+| `$` | Chi phí ước tính theo bảng giá trong script, cập nhật ngày 2026-11-03. Ra `?` nếu gặp model không có trong bảng |
+
 Cột thứ 2 là tên project (thư mục `cwd`). Lọc theo project: `grep my-app ~/.claude/logs/agents.log`. Agent nội bộ của Claude Code (không tên, không lưu transcript) hiện thành `internal (no transcript)`.
 
 Cài: thêm vào `~/.claude/settings.json` (gộp vào mục `hooks` nếu đã có):
