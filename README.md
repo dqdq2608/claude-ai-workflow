@@ -141,8 +141,9 @@ Core Domain: src/billing, src/auth
 `hooks/log-subagent.sh` chạy mỗi khi một subagent xong việc và ghi 1 dòng vào `~/.claude/logs/agents.log`:
 
 ```
-2026-11-14 10:02:11  implementer        claude-sonnet-5-5        in=45210    out=3120     95s  T3 — Add refund endpoint
+2026-11-14 10:02:11  my-app         implementer        claude-sonnet-5-5        in=45210    out=3120     95s  T3 — Add refund endpoint
 ```
+Cột thứ 2 là tên project (thư mục `cwd`). Lọc theo project: `grep my-app ~/.claude/logs/agents.log`. Agent nội bộ của Claude Code (không tên, không lưu transcript) hiện thành `internal (no transcript)`.
 
 Cài: thêm vào `~/.claude/settings.json` (gộp vào mục `hooks` nếu đã có):
 ```json

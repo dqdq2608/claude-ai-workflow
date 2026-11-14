@@ -1,22 +1,29 @@
 #!/usr/bin/env bash
 # SubagentStop hook: append one line per finished subagent to ~/.claude/logs/agents.log
-# Format: time | agent type | model(s) | in/out tokens | duration | description
+# Format: time | project | agent type | model(s) | in/out tokens | duration | description
 # Never blocks Claude: always exits 0.
 log_dir="$HOME/.claude/logs"
 mkdir -p "$log_dir"
 in=$(cat)
-printf '%s\n' "$in" > "$log_dir/last-subagent-hook.json"   # raw payload, for debugging field names
+printf '%s\n' "$in" > "$log_dir/last-subagent-hook.json"   # raw payload, for debugging
 
-t=$(jq -r '.agent_transcript_path // empty' <<<"$in" 2>/dev/null)
-if [ -z "$t" ] || [ ! -f "$t" ]; then
-  # Fallback: newest subagent transcript of this session (<session>.jsonl → <session>/subagents/)
-  s=$(jq -r '.transcript_path // empty' <<<"$in" 2>/dev/null)
+field() { jq -r ".$1 // empty" <<<"$in" 2>/dev/null; }
+project=$(basename "$(field cwd)")
+type=$(field agent_type)
+t=$(field agent_transcript_path)
+if [ -z "$t" ]; then
+  # Older payloads without agent_transcript_path: newest subagent transcript of this session
+  s=$(field transcript_path)
   t=$(ls -t "${s%.jsonl}/subagents/"agent-*.jsonl 2>/dev/null | head -1)
 fi
-[ -f "$t" ] || { echo "$(date '+%F %T')  ?  (no subagent transcript found)" >> "$log_dir/agents.log"; exit 0; }
+
+line() { printf '%s  %-14s %-18s %s\n' "$(date '+%F %T')" "${project:-?}" "${type:-internal}" "$1" >> "$log_dir/agents.log"; }
+
+# Internal agents (no type, transcript not persisted) still get a line, without stats.
+[ -f "$t" ] || { line "(no transcript) id=$(field agent_id)"; exit 0; }
 
 meta="${t%.jsonl}.meta.json"
-type=$(jq -r '.agentType // "?"' "$meta" 2>/dev/null || echo "?")
+[ -n "$type" ] || type=$(jq -r '.agentType // empty' "$meta" 2>/dev/null)
 desc=$(jq -r '.description // ""' "$meta" 2>/dev/null)
 
 # Dedupe assistant messages by id: one API response can span several transcript lines.
@@ -29,6 +36,5 @@ stats=$(jq -rs '
   | "\($models)\t\($in)\t\($out)\t\($dur)"' "$t" 2>/dev/null)
 IFS=$'\t' read -r models tin tout dur <<<"$stats"
 
-printf '%s  %-18s %-36s in=%-8s out=%-7s %4ss  %s\n' \
-  "$(date '+%F %T')" "$type" "${models:-?}" "${tin:-0}" "${tout:-0}" "${dur:-0}" "$desc" >> "$log_dir/agents.log"
+line "$(printf '%-24s in=%-8s out=%-7s %4ss  %s' "${models:-?}" "${tin:-0}" "${tout:-0}" "${dur:-0}" "$desc")"
 exit 0
