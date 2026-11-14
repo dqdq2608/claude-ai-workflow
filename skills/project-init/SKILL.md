@@ -1,0 +1,139 @@
+---
+name: project-init
+description: Plan a new software project from product intent through requirements, domain boundaries, architecture, data model, risks, testing strategy, and an approved implementation roadmap. Use for a new repository, product, application, or standalone system.
+---
+
+# Project Initialization
+
+## Purpose
+
+Create a decision-ready `plan.md` for a new project. This is a planning workflow, not implementation authorization.
+
+## Workflow
+
+Ask focused conversational questions one decision area at a time. Reuse information already supplied. If an answer is unknown, record it as an open question or propose a labeled default.
+
+### 1. Project intent and constraints
+
+Establish:
+- Project name (working name is fine).
+- Problem, target users, stakeholders, and main use cases.
+- Desired outcomes and measurable success criteria.
+- In-scope, out-of-scope, and likely future scope.
+- Constraints: deadline, budget, team capability, hosting, compliance, integrations, and operational limits.
+- Preferred stack versus hard technical constraints.
+
+### 2. Domain boundaries
+
+Identify:
+- Core business capabilities and subdomains.
+- Bounded contexts where useful.
+- Actors, external systems, workflows, and business rules.
+- Candidate entities, value objects, aggregates, and relationships.
+- Data ownership and consistency needs.
+
+Do not force DDD terminology onto a simple domain.
+
+### 3. Architecture proposal
+
+Propose a high-level architecture appropriate to the scale. Evaluate relevant deployment topology, module boundaries, dependency direction, APIs/events, authentication/authorization, asynchronous work, failure handling, idempotency, observability, and operations.
+
+Explain meaningful alternatives and trade-offs. Avoid speculative microservices or abstractions without a concrete reason.
+
+### 4. Architecture review
+
+When a meaningful architecture proposal exists, spawn the `architect-reviewer` subagent (it applies the `architecture-review` skill independently). Ask it to challenge:
+- Boundary and responsibility allocation.
+- Coupling, cohesion, dependency direction.
+- Data ownership and consistency.
+- Security and trust boundaries.
+- Failure modes, scaling assumptions, and operational complexity.
+- Simpler alternatives and likely overengineering.
+
+Integrate findings into the plan. Mark unresolved disagreements as open decisions; do not treat reviewer output as automatically correct.
+
+If the subagent is unavailable, invoke `/architecture-review` directly, or perform a clearly labeled lightweight review.
+
+If the reviewer returns `disagree`, or the design needs something the user did not ask for (extra service, datastore, external dependency), stop and ask the user with options and a recommendation before continuing.
+
+### 5. Data store and conceptual model
+
+For each datastore, define purpose, data ownership, core entities/collections, relationships, access patterns, consistency/transaction needs, retention, backup, and migration concerns. Keep schema detail proportional to certainty.
+
+### 6. Modules and responsibilities
+
+For each module, state responsibility, inputs/outputs, dependencies, data ownership, failure cases, and public contract. Prefer cohesive modules with explicit dependencies.
+
+### 7. Test strategy
+
+Once core requirements and boundaries are clear, spawn the `test-strategist` subagent (or invoke `/test-strategy` directly if unavailable). It may run in parallel with `architect-reviewer` when both have enough input. Ask it to propose:
+- Test levels and what each level proves.
+- Critical business scenarios and acceptance tests.
+- Unit/integration/feature/API test boundaries.
+- Test data, fixtures, fakes, and external dependency strategy.
+- Negative, boundary, authorization, failure, and regression cases.
+- CI quality gates proportionate to project risk.
+
+Integrate the strategy into `plan.md`. Avoid treating coverage percentage as proof of correctness.
+
+### 8. Risks and roadmap
+
+Record material product, technical, security, dependency, data, performance, cost, and operational risks with mitigation and validation methods.
+
+Create incremental build steps using:
+
+`[ ] Step N — <deliverable> --problem "<problem/outcome>" --type "<category>"`
+
+For each step include dependencies and verifiable completion criteria. Use categories such as `discovery`, `domain`, `database`, `backend`, `api`, `frontend`, `infrastructure`, `security`, `testing`, and `documentation`.
+
+Order work to reduce uncertainty early. Include a thin end-to-end path where appropriate.
+
+## Required `plan.md` structure
+
+# <Project Name> — Project Plan
+
+## What This Is
+Problem, users, outcomes, success criteria, scope, and non-goals.
+
+## Stack
+Table: Layer/Concern | Choice | Rationale | Status (confirmed/proposed/open).
+
+## Data Store
+Datastore purpose, ownership, conceptual model, relationships, consistency, and unresolved schema questions.
+
+## Domain Boundaries
+Capabilities, bounded contexts where relevant, actors, workflows, and business rules.
+
+## Modules
+Table: Module | Responsibility | Inputs/Outputs | Dependencies | Data Ownership.
+
+## Key Design Decisions
+Decision, rationale, alternatives, trade-offs, and status.
+
+## Architecture Review
+Review scope, findings, risks, accepted recommendations, and unresolved disagreements. State if not performed.
+
+## Test Strategy
+Test levels, critical scenarios, test data/dependency strategy, regression coverage, and CI gates. State if not performed.
+
+## Open Questions / Risks
+Unanswered questions, assumptions to validate, material risks, and mitigations.
+
+## Build Steps
+Ordered checklist with `--problem`, `--type`, dependencies, and completion criteria.
+
+## Facts, Assumptions, Recommendations, and Decisions
+Keep these categories distinct.
+
+## Approval
+Status (`Draft`, `Ready for Review`, `Approved`), approved scope, date, and explicit approval record. Never mark approved without explicit user approval.
+
+## Approval gate
+
+After creating `plan.md`, report its path and summarize the scope, architecture, reviews, risks, and open questions. Ask for approval or revisions. Do not scaffold application code, install dependencies, initialize infrastructure, or execute build steps before explicit approval.
+
+Once approved, approval covers only the reviewed scope. Confirm the first milestone before implementation if the roadmap contains materially different workstreams.
+
+## Execution
+
+After approval, break the first milestone into `docs/plans/implementation-plan.md` using the task schema, risk rules and template from `~/.claude/skills/feature-workflow/SKILL.md`, confirm it with the user, then run it with that skill's **Stage 2 — Execute** (single writer, parallel only on disjoint write-sets, independent review for high risk, phase gate, checkpoints). Repeat per milestone.

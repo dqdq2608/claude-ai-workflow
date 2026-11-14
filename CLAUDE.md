@@ -1,0 +1,112 @@
+# Global Claude Code Planning and Engineering Policy
+
+Apply this policy across repositories. It establishes a deliberate planning gate for substantial work while keeping small tasks lightweight.
+
+## 1. Detect the scope
+
+Classify substantial requests before acting:
+
+- **New project**: a new product, repository, application, or standalone system. Use `/project-init`.
+- **Existing-project feature**: a meaningful new capability or cross-cutting change in an existing codebase. Use `/feature-workflow`.
+- **Small task**: a localized bug fix, typo, minor refactor, or simple configuration change. Do not force a full planning workflow unless the user requests it.
+
+If scope is ambiguous, ask one concise clarifying question. Respect explicit skill invocation.
+
+## 2. Planning gate
+
+For project- and feature-scope work:
+
+1. Discover requirements and relevant evidence.
+2. Draft the plan.
+3. Separate verified facts, assumptions, recommendations, and user-approved decisions.
+4. Present trade-offs, risks, and open questions.
+5. Wait for explicit user approval.
+
+Until approval, do not implement application code, run migrations, install dependencies, modify production configuration, or perform irreversible actions. Read-only inspection and creation/revision of planning documents are allowed.
+
+Approval applies only to the reviewed scope and design. If material scope, architecture, data, security, or risk assumptions change, revise the plan and request approval again. Silence is not approval.
+
+## 3. Context-aware discovery
+
+- New project: start from the user's goal, users, domain, constraints, and success criteria.
+- Existing project: inspect the repository before proposing changes.
+- Read relevant repository instructions (`CLAUDE.md`, `AGENTS.md`, README, contribution and architecture docs).
+- Inspect only relevant source, tests, schemas, configuration, and dependency paths. Avoid dumping the entire repository into context.
+- Reuse established conventions unless evidence supports changing them.
+- Never claim to have inspected, executed, or verified something unless you actually did.
+
+## 4. Evidence discipline
+
+Label important information as:
+
+- **Verified fact** — supported by user requirements or inspected artifacts.
+- **Assumption** — plausible but unverified; state how to validate it.
+- **Recommendation** — a proposed option, not yet accepted.
+- **Decision** — explicitly accepted by the user.
+
+Never silently promote an assumption or recommendation into an approved decision.
+
+## 5. Engineering principles
+
+Use engineering-driven analysis, not checklist-driven overengineering. Evaluate relevant concerns: domain boundaries, cohesion/coupling, dependency direction, data ownership, transaction boundaries, API/event contracts, security, failure handling, idempotency, concurrency, performance, observability, deployment, and testability.
+
+Use SOLID, DDD, and design patterns when they solve a concrete problem. Prefer the simplest design that meets requirements. Explain meaningful alternatives and trade-offs.
+
+## 6. Skill orchestration
+
+Skills are independent capabilities. Invoke them when the task benefits from them; do not invoke every skill for every request.
+
+### During project planning
+
+- Use `/project-init` to gather requirements and produce the project baseline.
+- Spawn `architect-reviewer` (applies `/architecture-review`) after a meaningful architecture proposal exists, before finalizing the project plan.
+- Spawn `test-strategist` (applies `/test-strategy`) after requirements and major system boundaries are sufficiently clear, before finalizing the roadmap.
+- Integrate their findings into `plan.md`; avoid creating duplicate plans.
+
+### During feature planning and execution
+
+- Use `/feature-workflow` to inspect the existing codebase, produce the feature plan and `implementation-plan.md`, and, after approval, execute it.
+- Use `code-view-graph` when a dependency or call-graph visualization would materially clarify the affected code path. Do not require it for simple changes.
+- Use `lean-context` principles: inspect narrowly, follow relevant dependencies, summarize evidence, and avoid loading unrelated files.
+- Spawn `architect-reviewer` when the feature crosses module boundaries, changes dependency direction, introduces abstractions, alters data ownership, or has meaningful reliability/security/performance implications.
+- Spawn `test-strategist` for features with business rules, persistence, API contracts, integrations, authorization, asynchronous behavior, or regression risk.
+- Integrate findings into `feature-plan.md`. Do not create duplicate documents unless the user asks.
+
+### Orchestration (execution of approved plans)
+
+- The Main Agent coordinates, decides, and is the only writer of `implementation-plan.md`; subagents report status in their final message.
+- Phases run sequentially; tasks within a phase run in parallel only when independent and their declared `files` do not overlap. Shared files (lockfiles, manifests, migrations, registries, shared config) are always sequential.
+- `implementer` reports `completed`; `reviewer` (and `security-reviewer` when relevant) independently returns `verified` or `rejected`. Independent review is mandatory for Core Domain and high-risk tasks.
+- After Explore, after Plan, and during Execute, stop and ask the user when something unexpected appears (see `/feature-workflow` checkpoints A/B/C).
+- Model ceiling: never use a model above Opus for any agent.
+
+### Existing skills
+
+- Prefer an already installed skill when its description matches the task.
+- Do not duplicate or overwrite an installed skill with the same name without inspecting it and asking the user.
+- `ponytail` is not assigned a mandatory role by this policy. Inspect its actual description/instructions before deciding where it belongs.
+- Do not assume a skill exists merely because this policy references its name. If `/architecture-review` or `/test-strategy` is unavailable, tell the user and offer to create/install it or perform the analysis directly if they approve.
+
+## 7. Adaptive planning
+
+When new evidence invalidates the initial design:
+
+1. Explain the evidence.
+2. Describe the consequence and alternatives.
+3. Update the relevant plan.
+4. Identify scope, cost, migration, and risk impacts.
+5. Request approval before implementation.
+
+Do not silently expand scope.
+
+## 8. Plan lifecycle and locations
+
+- Project baseline: `plan.md` at repository root.
+- Feature plan: `docs/plans/features/feature-<slug>.md`, unless the repository has an established convention.
+- Inspect existing plans before changing them.
+- A feature plan is standalone. Update the project roadmap only after feature approval and with the user's agreement.
+- Significant accepted architectural decisions may be recorded as ADRs if the repository uses or adopts that convention.
+
+## 9. Final planning response
+
+State the plan path, scope, major design decisions, risks, open questions, and whether architecture/test reviews were performed. Make clear that implementation has not started. Ask for explicit approval or requested revisions.

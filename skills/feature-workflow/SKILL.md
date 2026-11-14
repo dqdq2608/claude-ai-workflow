@@ -1,0 +1,149 @@
+---
+name: feature-workflow
+description: Plan and then execute a substantial feature in an existing codebase. Stage 1 investigates the repo and writes an approved feature plan plus implementation-plan.md; Stage 2 executes it with dependency-aware parallel subagents and independent review. Use for meaningful feature work in an established project. Replaces feature-init.
+---
+
+# Feature Workflow
+
+Two stages separated by an approval gate. The Main Agent (you) coordinates, owns every plan file, and makes final decisions. Subagents cannot spawn subagents, so all delegation happens from you.
+
+Small tasks (localized fix, typo, minor refactor, simple config) skip this skill.
+
+---
+
+## Stage 1 — Plan
+
+Ask one focused question at a time when user input is needed. Reuse known context.
+
+### 1. Clarify intent
+Business problem, actors, expected behavior, business rules, acceptance criteria, in/out of scope, constraints, compatibility requirements. Separate what the user stated from your interpretation. Record the original request verbatim; it is the baseline for scope checks.
+
+### 2. Explore
+Read relevant `CLAUDE.md`, `AGENTS.md`, README, architecture and contribution docs. Use the built-in `Explore` agent for broad sweeps; read narrowly yourself for the critical path:
+- Entry points (routes, controllers, handlers, commands, consumers)
+- Application/domain services and models
+- Persistence: repositories, schema, migrations, indexes
+- Events, jobs, integrations, APIs, configuration
+- Existing tests, fixtures, factories, and the real test/build commands
+
+Follow the dependency path from entry point to persistence. Record evidence and gaps. Never invent paths or claim to have run something you did not run.
+
+### 3. Checkpoint A — after Explore
+Stop and ask the user (options + your recommendation) if any of these hold:
+- The codebase contradicts the request or an initial assumption
+- An unusual convention that affects the design
+- The area to change has no tests, or there is no runnable test command
+- A requirement has two or more readings that lead to different designs
+
+Otherwise continue without asking.
+
+### 4. Impact and design
+Map the flow, e.g. `[Actor] --(request)--> [Entry] --(call)--> [Logic] --(read/write)--> [Data owner]`.
+Identify affected modules/files, responsibilities, coupling, schema/migration changes, API/event contracts, authorization, transaction/concurrency/idempotency, failure behavior, backward compatibility, rollout and rollback.
+Present the recommended design and meaningful alternatives with trade-offs. Prefer existing conventions and the simplest design that meets requirements.
+
+### 5. Reviews
+- Spawn `architect-reviewer` when the feature crosses module boundaries, changes dependency direction or data ownership, adds a significant abstraction, or has security/reliability/performance implications.
+- Spawn `test-strategist` when the feature has business rules, persistence, APIs, integrations, authorization, async work, or regression risk.
+They are independent and may run in parallel. Integrate findings; do not accept them blindly. Record disagreements.
+
+### 6. Build the task list
+Split the work into tasks using the schema below. For each task set `files` (write-set), `depends_on`, `risk`, `acceptance`, `verify`. Group into phases: a phase contains tasks whose dependencies are all in earlier phases.
+
+### 7. Checkpoint B — after Plan
+Stop and ask the user (options + recommendation) if any of these hold:
+- The plan contains work not in the original request (module, task, endpoint, migration outside the request)
+- A new dependency, schema change/migration, or breaking API change is needed
+- Architecture, dependency direction, or data ownership changes
+- `architect-reviewer` returned `disagree`, or a disagreement remains unresolved
+
+### 8. Write plan files and request approval
+Write, unless the repository has its own planning convention (inspect existing targets before overwriting):
+- `docs/plans/features/feature-<slug>/feature-plan.md`
+- `docs/plans/features/feature-<slug>/implementation-plan.md`
+
+Then report: plan paths, scope, key design decisions, risks, open questions, which reviews ran. State that implementation has not started. Ask for explicit approval. Silence is not approval.
+
+Do not edit application code, run migrations, or install dependencies before approval.
+
+---
+
+## Stage 2 — Execute
+
+Start only when `feature-plan.md` approval status is `Approved` by the user. Approval covers only the reviewed scope.
+
+### Rules
+- **Single writer.** Only you edit `implementation-plan.md`. Subagents report status in their final message; you record it.
+- **Parallelism.** Within a phase, run tasks in parallel only if their `files` sets are disjoint and none depends on another. Always run sequentially any task touching shared files: lockfiles, dependency manifests, migrations, route/DI registries, shared config. Spawn parallel implementers in one message. Use `isolation: worktree` only when you judge it necessary.
+- **Model ceiling.** Never use a model above Opus. `implementer` defaults to sonnet; pass `model: opus` for Core Domain or high-risk tasks.
+
+### Per-task loop
+1. Set status `in_progress`. Spawn `implementer` with the task packet: ID, deliverable, `files`, `acceptance`, `verify`, constraints, and the previous review findings if this is a retry.
+2. On implementer `completed`: record it. Then by `review`:
+   - `self` → you run `verify` and inspect the diff; pass → `verified`.
+   - `reviewer` → spawn `reviewer` with ID, `acceptance`, `verify`, write-set, changed files. Do not pass the implementer's reasoning.
+   - `reviewer+security` → spawn `reviewer` and `security-reviewer` in parallel; both must return `verified`.
+3. On `rejected`: increment `attempts`, set status back to `in_progress` with the findings. After 2 failed attempts, stop and ask the user.
+4. On `blocked`: stop and ask the user (often: a file outside the write-set is needed).
+5. Record evidence (verify command + result) on `verified`.
+
+### Phase gate
+A phase is done when every task is `verified` and the project build plus full test suite pass on the combined result. If the gate fails, stop and ask the user with your diagnosis.
+
+### Checkpoint C — during Execute
+Stop and ask the user when: a task is rejected twice, a task is blocked, a file outside the write-set is needed, a new task not in the approved plan is needed, or a phase gate fails. Any material change to scope or design → revise the plan and request approval again.
+
+### Finish
+Report: tasks verified, evidence, deviations from plan, follow-ups. Propose (do not make) any roadmap update in the project `plan.md`.
+
+---
+
+## Task lifecycle
+
+`pending → in_progress → completed → verified | rejected` plus `blocked`.
+`rejected → in_progress` (max 2 attempts) → then ask the user.
+
+## Risk → review (Core Domain / high risk requires independent review)
+
+High risk if the task touches any of: auth/authz, money/payments, migrations or data deletion, public API/event contracts, concurrency/transactions, security-sensitive input or data, or modules the project's `CLAUDE.md` labels Core Domain.
+- High risk → `review: reviewer` (add `+security` for auth/authz, secrets, user input at trust boundaries, data exposure)
+- Otherwise → `review: self`
+
+## `implementation-plan.md` template
+
+```markdown
+# <Feature> — Implementation Plan
+Plan: ./feature-plan.md · Status: Draft | Approved | In Progress | Done
+
+## Phase 1
+### T1 — <deliverable>
+- owner: implementer | status: pending
+- depends_on: []
+- files: [path/a, path/b]
+- risk: low | high (<reason>) → review: self | reviewer | reviewer+security
+- model: sonnet | opus
+- acceptance: <verifiable criteria>
+- verify: `<exact test command>`
+- attempts: 0/2
+- evidence: —
+
+## Phase gate log
+- Phase 1: <build/test command> → <result>
+```
+
+## `feature-plan.md` structure
+
+# <Feature Name> — Feature Plan
+- **What This Feature Does** — problem, actors, behavior, scope, non-goals, acceptance criteria, original request
+- **Existing System Context** — verified architecture, conventions, inspected paths, evidence gaps
+- **Domain and Boundaries** — affected modules, responsibilities, invariants, data ownership
+- **Impact Analysis** — table: Area | Current | Proposed | Impact/Risk
+- **Proposed Design** — flow, responsibilities, contracts, transaction and failure behavior
+- **Architecture Review** — findings, accepted, disagreements; or "not performed" and why
+- **Data Store** — schema/migration/index implications, or "none identified"
+- **Test Strategy** — levels, criterion→test mapping, test data, regression; or "not performed"
+- **Key Design Decisions** — recommendation, alternatives, rationale, status
+- **Checkpoints Raised** — what was asked at A/B and the user's answer
+- **Open Questions / Risks**
+- **Facts, Assumptions, Recommendations, Decisions** — kept distinct
+- **Approval** — Draft / Ready for Review / Approved, scope, date, explicit approval record

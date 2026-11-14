@@ -1,0 +1,143 @@
+# Claude AI Workflow
+
+Gói cấu hình global cho Claude Code: lập kế hoạch có kiểm soát (approval gate) và thực thi song song có review độc lập.
+
+- **Hybrid orchestration:** tuần tự giữa các phase, song song trong phase.
+- **Dependency-aware:** chỉ chạy song song khi task độc lập và không ghi trùng file.
+- **`implementation-plan.md`:** lưu task, dependencies, owner, trạng thái. Chỉ Main Agent được ghi.
+- **Review độc lập:** Implementer báo `completed`, Reviewer xác nhận `verified` hoặc `rejected`. Bắt buộc với Core Domain và thay đổi rủi ro cao.
+- **Checkpoint:** sau Explore, sau Plan và trong Execute, gặp điểm bất thường thì dừng lại hỏi user.
+- **Model ceiling:** không agent nào dùng model cao hơn Opus.
+
+## Nội dung
+
+```
+CLAUDE.md                     # Policy global (planning gate, orchestration)
+agents/
+  architect-reviewer.md       # opus,   read-only: challenge kiến trúc
+  test-strategist.md          # sonnet, read-only: map acceptance → tests
+  implementer.md              # sonnet (override opus khi high-risk): làm 1 task
+  reviewer.md                 # sonnet, không Edit/Write: verify 1 task
+  security-reviewer.md        # opus,   read-only: review bảo mật
+skills/
+  project-init/               # Lập kế hoạch project mới → thực thi theo milestone
+  feature-workflow/           # Plan → duyệt → Execute cho tính năng trong project cũ
+  architecture-review/        # Phương pháp review kiến trúc (agent đọc khi chạy)
+  test-strategy/              # Phương pháp thiết kế test (agent đọc khi chạy)
+```
+
+## Cài đặt
+
+Sao lưu cấu hình hiện có trước, vì bước cài sẽ ghi đè `~/.claude/CLAUDE.md` và các skill/agent trùng tên.
+
+```bash
+git clone git@github.com:<your-user>/claude-ai-workflow.git ~/claude-ai-workflow
+cd ~/claude-ai-workflow
+
+cp ~/.claude/CLAUDE.md ~/.claude/CLAUDE.md.bak 2>/dev/null || true
+mkdir -p ~/.claude/agents ~/.claude/skills
+cp CLAUDE.md ~/.claude/CLAUDE.md
+cp agents/*.md ~/.claude/agents/
+cp -r skills/* ~/.claude/skills/
+```
+
+Muốn `git pull` là cập nhật ngay, dùng symlink thay cho `cp`:
+
+```bash
+ln -sf "$PWD/CLAUDE.md" ~/.claude/CLAUDE.md
+for f in agents/*.md; do ln -sf "$PWD/$f" ~/.claude/agents/; done
+for d in skills/*/; do ln -sfn "$PWD/${d%/}" ~/.claude/skills/; done
+```
+
+Mở phiên Claude Code mới, gõ `/agents` để thấy 5 agent, và gõ `/` để thấy các skill.
+
+## Sử dụng
+
+Luôn mở Claude Code ở **thư mục gốc của project**. Project phải là **git repo**, vì reviewer dùng `git diff`.
+
+### A. Project mới
+
+```bash
+mkdir my-app && cd my-app && git init
+claude
+```
+```
+/project-init Tôi muốn xây <sản phẩm, người dùng, mục tiêu>
+```
+
+1. Claude hỏi yêu cầu lần lượt từng mảng: mục tiêu, người dùng, ràng buộc, stack.
+2. Claude đề xuất kiến trúc. `architect-reviewer` và `test-strategist` review song song.
+3. Claude viết `plan.md` và **chờ bạn duyệt**. Đến bước này chưa có code.
+4. Sau khi duyệt, Claude tách milestone đầu thành `docs/plans/implementation-plan.md` để bạn xác nhận.
+5. Claude thực thi theo Stage 2 của `feature-workflow`, rồi lặp lại cho từng milestone.
+
+### B. Tính năng mới trong project cũ
+
+```bash
+cd existing-project && claude
+```
+```
+/feature-workflow Thêm <tính năng>: <hành vi mong muốn, tiêu chí chấp nhận>
+```
+
+1. **Explore:** Claude đọc code liên quan.
+   - **Checkpoint A:** gặp điểm lạ thì hỏi bạn.
+2. **Plan:** Claude đưa ra thiết kế, review khi cần, rồi chia task.
+   - **Checkpoint B:** cần dependency mới, migration, thay đổi gây break API hoặc việc ngoài yêu cầu thì hỏi bạn.
+3. Claude viết 2 file và **chờ bạn duyệt**:
+   - `docs/plans/features/feature-<slug>/feature-plan.md`
+   - `docs/plans/features/feature-<slug>/implementation-plan.md`
+4. **Execute:**
+   - Các implementer chạy song song theo phase.
+   - Task rủi ro cao qua reviewer, thêm security-reviewer khi liên quan bảo mật.
+   - Cuối mỗi phase chạy build và toàn bộ test (phase gate).
+   - **Checkpoint C:** gặp sự cố thì hỏi bạn.
+5. Claude báo cáo kết quả kèm bằng chứng. Nếu cần cập nhật roadmap thì chỉ đề xuất, không tự sửa.
+
+Việc nhỏ (bug cục bộ, typo, config đơn giản) không cần workflow, cứ yêu cầu bình thường.
+
+### Làm tiếp sau khi dừng
+
+Mở phiên mới và nói:
+```
+tiếp tục docs/plans/features/feature-<slug>/implementation-plan.md
+```
+Trạng thái từng task nằm trong file, nên Claude chạy tiếp từ chỗ dừng.
+
+## Quy tắc chính
+
+### Vòng đời task
+`pending → in_progress → completed → verified | rejected`, thêm trạng thái `blocked`. Task bị `rejected` được làm lại tối đa 2 lần, sau đó Claude hỏi bạn.
+
+### Khi nào bắt buộc review độc lập
+Task chạm vào một trong các mảng sau: auth/authz, tiền/thanh toán, migration hoặc xoá dữ liệu, public API/event contract, concurrency/transaction, input hoặc dữ liệu nhạy cảm, hoặc module được gắn nhãn Core Domain.
+
+Gắn nhãn Core Domain bằng một dòng trong `CLAUDE.md` của project:
+```markdown
+Core Domain: src/billing, src/auth
+```
+
+### Quy tắc song song
+- Mỗi task khai báo `files:`. Hai task chỉ chạy song song khi danh sách file không trùng nhau.
+- Lockfile, manifest, migration, registry và config chung luôn chạy tuần tự.
+- Implementer cần sửa file ngoài `files:` thì task chuyển sang `blocked` và Claude hỏi bạn.
+
+### Mẫu task trong `implementation-plan.md`
+```markdown
+### T3 — Add refund endpoint
+- owner: implementer | status: pending
+- depends_on: [T1, T2]
+- files: [src/billing/refund.ts, tests/billing/refund.test.ts]
+- risk: high (money) → review: reviewer
+- model: opus
+- acceptance: <tiêu chí kiểm chứng được>
+- verify: `npm test -- billing/refund`
+- attempts: 0/2
+- evidence: —
+```
+
+## Lưu ý
+
+- `implementer` dùng nvim diff tools (`nvim_edit_with_diff`, `nvim_write_with_diff`) khi phiên có MCP server cung cấp chúng; nếu không có thì dùng Edit/Write.
+- `reviewer` có Bash để chạy test. Việc cấm sửa file chỉ nằm trong prompt, chưa có hook nào chặn.
+- Subagent không tự spawn subagent, nên mọi điều phối đều do Main Agent làm.
