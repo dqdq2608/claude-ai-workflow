@@ -11,6 +11,7 @@ description: Analyze a Claude Code cost report for a project (main agent + subag
   `~/claude-ai-workflow/bin/cost-report.sh <project_dir> > <project_dir>/docs/cost-report-<YYYY-MM-DD>.md`
   If the shell refuses to run the script (e.g. a lean-ctx allowlist), tell the user to run it themselves or `lean-ctx allow cost-report.sh`; do not work around the block.
 - Prices are estimates from `~/claude-ai-workflow/lib/pricing.jq`. Say so when quoting dollars.
+- Previous report: the newest other `docs/cost-report-*.md` in the project. If one exists, compare first: total, main share, $/subagent run, cache read per call, calls > 50, rejections. For each workflow change made since then (`git -C ~/claude-ai-workflow log --since=<previous report date>`), say whether the numbers moved the way it predicted. A report covers all sessions of the project, so compare the per-session table for the new sessions, not the cumulative total.
 
 ## 2. Read the evidence before judging
 For the top 3 most expensive runs, open the transcript (`~/.claude/projects/<encoded path>/<session>/subagents/agent-*.jsonl`, or the session `.jsonl` for main) and find *why*: which tool calls repeat, which files were read in full, how long the context grew. Cite what you saw. Never guess a cause the transcript does not show.
@@ -31,7 +32,7 @@ For the top 3 most expensive runs, open the transcript (`~/.claude/projects/<enc
 Do not recommend a cheaper model or skipping review for Core Domain / high-risk work.
 
 ## 4. Report back
-1. Headline: total, biggest cost driver, and the 1–3 changes with the largest expected saving.
+1. Headline: total, biggest cost driver, change vs the previous report (if any), and the 1–3 changes with the largest expected saving.
 2. Ranked recommendations: evidence (report row + transcript finding) → change → where to change it (exact file in `~/claude-ai-workflow/`, e.g. `agents/implementer.md`, `skills/feature-workflow/SKILL.md`) → estimated saving ($ or % of total, labeled as estimate) → quality risk.
 3. What you did not check.
 

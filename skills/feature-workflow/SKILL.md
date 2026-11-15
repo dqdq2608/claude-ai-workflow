@@ -19,7 +19,7 @@ Ask one focused question at a time when user input is needed. Reuse known contex
 Business problem, actors, expected behavior, business rules, acceptance criteria, in/out of scope, constraints, compatibility requirements. Separate what the user stated from your interpretation. Record the original request verbatim; it is the baseline for scope checks.
 
 ### 2. Explore
-Read relevant `CLAUDE.md`, `AGENTS.md`, README, architecture and contribution docs. Use the built-in `Explore` agent for broad sweeps; read narrowly yourself for the critical path:
+Read relevant `CLAUDE.md` (including its `## Known pitfalls`), `AGENTS.md`, README, architecture and contribution docs. Delegate broad sweeps (locating files, call sites, conventions, test commands) to the built-in `Explore` agent with `model: haiku`; do not run that search yourself. Treat its findings as locations, not conclusions: before a design decision, read the critical-path files it pointed to yourself:
 - Entry points (routes, controllers, handlers, commands, consumers)
 - Application/domain services and models
 - Persistence: repositories, schema, migrations, indexes
@@ -74,23 +74,26 @@ Do not edit application code, run migrations, or install dependencies before app
 
 Start only when `feature-plan.md` approval status is `Approved` by the user. Approval covers only the reviewed scope.
 
+Once approved, the plan files carry everything Execute needs, so suggest the user start Execute in a fresh context: `/clear`, then `/model sonnet` (coordination of an approved plan does not need Opus), then `tiếp tục`. A `SessionStart` hook points the new context at the active plan; continue with **Resume** below.
+
 ### Rules
 - **Single writer.** Only you edit `implementation-plan.md`. Subagents report status in their final message; you record it.
 - **Parallelism.** Within a phase, run tasks in parallel only if their `files` sets are disjoint and none depends on another. Always run sequentially any task touching shared files: lockfiles, dependency manifests, migrations, route/DI registries, shared config. Spawn parallel implementers in one message. Use `isolation: worktree` only when you judge it necessary.
-- **Model ceiling.** Never use a model above Opus. `implementer` defaults to sonnet; pass `model: opus` for Core Domain or high-risk tasks.
+- **Models.** Never use a model above Opus. `implementer` always runs on sonnet; only the 2nd attempt of a rejected Core Domain or high-risk task gets `model: opus`. `reviewer` and `security-reviewer` get `model: opus` for Core Domain or high-risk tasks (cheap checker strength where it matters); otherwise their defaults.
+- **Terse progress.** When a subagent finishes, tell the user 1–2 lines (task, verdict). Save details for the phase gate and Finish.
 - **No polling.** Never wait with `sleep` loops or repeated status checks — background agents and commands notify you automatically when done; just end the turn. Subagents must not leave background work running when they hand back. If a finished agent keeps re-notifying with the same report, stop it with `TaskStop`. Only exception: waiting on something the harness cannot track (server startup, CI, deploy) — use ONE command with a stop condition and a timeout, e.g. `timeout 120 bash -c 'until curl -sf localhost:8000/health; do sleep 2; done'`, max ~10 minutes. A `PreToolUse` hook blocks bare `sleep` over 30s.
 
 ### Resume (new session after the previous one ended)
-Read `implementation-plan.md` first. Subagents of the old session are gone, so for every task still `in_progress` or `completed` (not yet verified): inspect `git status`/`git diff` of its `files`, then either re-run `verify` and continue to review, or reset it to `pending` if the work is partial. Tell the user what you found before spawning anything.
+The `SessionStart` hook (`hooks/active-plan.sh`) injects one line naming any plan with `Status: Approved` or `In Progress`; if absent, ask the user which plan. Read that `implementation-plan.md` first (and `CLAUDE.md` Known pitfalls). Subagents of the old session are gone, so for every task still `in_progress` or `completed` (not yet verified): inspect `git status`/`git diff` of its `files`, then either re-run `verify` and continue to review, or reset it to `pending` if the work is partial. Tell the user what you found before spawning anything.
 
 ### Per-task loop
-1. Set status `in_progress`. Spawn `implementer` with the task packet: ID, deliverable, `files`, `acceptance`, `verify`, constraints, and the previous review findings if this is a retry.
+1. Set status `in_progress`. Spawn `implementer` with a self-contained task packet: ID, deliverable, `files`, the 1–5 existing files/functions to read first, `acceptance`, `verify`, constraints, the Known pitfalls that apply, and the previous review findings if this is a retry. End it with "Everything you need is here; do not read the plan files." Paste plan decisions it needs instead of pointing to the plan.
    - `owner: human` → do not spawn and do not write its files. Give the user the same task packet plus pointers: the existing files/functions to read first and the concepts involved (no solution code). Keep running independent tasks of the phase, then end the turn and wait. When the user says done, set `completed` and continue at step 2 with `review: reviewer` (or stricter). On `rejected`, give the user the findings; the user may retry or hand the task to `implementer`.
 2. On `completed`: record it. Then by `review`:
    - `self` → you run `verify` and inspect the diff; pass → `verified`.
    - `reviewer` → spawn `reviewer` with ID, `acceptance`, `verify`, write-set, changed files. Do not pass the implementer's reasoning.
    - `reviewer+security` → spawn `reviewer` and `security-reviewer` in parallel; both must return `verified`.
-3. On `rejected`: increment `attempts`, set status back to `in_progress` with the findings. After 2 failed attempts, stop and ask the user.
+3. On `rejected`: increment `attempts`, set status back to `in_progress` with the findings (Core Domain / high risk: attempt 2 on `model: opus`). After 2 failed attempts, stop and ask the user. Record the root cause of every rejection for the lessons step in Finish.
 4. On `blocked`: stop and ask the user (often: a file outside the write-set is needed).
 5. Record evidence (verify command + result) on `verified`.
 
@@ -112,6 +115,16 @@ Then write `docs/plans/features/feature-<slug>/learning.md` (≤ 1 page, from th
 ## What review caught — finding · why it mattered (including the human task's review)
 ## Read next — 3–5 files/functions in reading order
 ```
+
+**Lessons** (from rejections, user corrections, Checkpoint C stops; count by root cause, not symptom):
+1. Append one line per lesson to `~/.claude/lessons.md`: `date | project | key | root cause | fix`. `key` is a short kebab-case name of the root cause; reuse an existing key when it is the same cause.
+2. Same key ≥ 2 times in this project → add/keep one line in the project `CLAUDE.md` under `## Known pitfalls` (max ~10 lines; drop lines no longer relevant). Tell the user.
+3. Same key in ≥ 2 projects, or the cause is the workflow itself → propose (do not apply) a diff to `~/claude-ai-workflow/`. Prefer a mechanical check (hook, test, lint) over a prose rule; when a check enforces it, delete the prose rule.
+4. A one-off that a clearer `acceptance`/task packet would have prevented → no rule; say so in the report.
+
+**Cost:** ask the user to run `~/claude-ai-workflow/bin/cost-report.sh . > docs/cost-report-<YYYY-MM-DD>.md`, then `/cost-review` (it compares against the previous report).
+
+**Next milestone / plan:** tell the user to `/clear` and say `tiếp tục`, so the next plan starts from the files, not this conversation.
 
 ---
 
@@ -138,7 +151,7 @@ Plan: ./feature-plan.md · Status: Draft | Approved | In Progress | Done
 - depends_on: []
 - files: [path/a, path/b]
 - risk: low | high (<reason>) → review: self | reviewer | reviewer+security
-- model: sonnet | opus
+- model: sonnet (opus only on attempt 2 of a high-risk task)
 - acceptance: <verifiable criteria>
 - verify: `<exact test command>`
 - attempts: 0/2

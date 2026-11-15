@@ -16,8 +16,8 @@ CLAUDE.md                     # Policy global (planning gate, orchestration)
 agents/
   architect-reviewer.md       # opus,   read-only: challenge kiến trúc
   test-strategist.md          # sonnet, read-only: map acceptance → tests
-  implementer.md              # sonnet (override opus khi high-risk): làm 1 task
-  reviewer.md                 # sonnet, không Edit/Write: verify 1 task
+  implementer.md              # sonnet (opus chỉ ở lần thử 2 của task high-risk): làm 1 task
+  reviewer.md                 # sonnet (opus cho Core Domain/high-risk), không Edit/Write: verify 1 task
   security-reviewer.md        # opus,   read-only: review bảo mật
 skills/
   project-init/               # Lập kế hoạch project mới → thực thi theo milestone
@@ -28,6 +28,8 @@ skills/
 hooks/
   log-subagent.sh             # SubagentStop: ghi agents.log (token, chi phí)
   block-sleep-polling.sh      # PreToolUse: chặn poll bằng sleep
+  active-plan.sh              # SessionStart: báo cho context mới plan nào đang chạy
+docs/changes/                 # Báo cáo từng đợt thay đổi: vấn đề, nguyên nhân, cách sửa
 bin/
   cost-report.sh              # Báo cáo chi phí của một project (markdown)
 lib/
@@ -111,11 +113,28 @@ Việc nhỏ (bug cục bộ, typo, config đơn giản) không cần workflow, 
 
 ### Làm tiếp sau khi dừng
 
-Mở phiên mới và nói:
+Mở phiên mới (hoặc gõ `/clear`) rồi nói:
 ```
-tiếp tục docs/plans/features/feature-<slug>/implementation-plan.md
+tiếp tục
 ```
-Trạng thái từng task nằm trong file, nên Claude chạy tiếp từ chỗ dừng.
+Hook `active-plan.sh` báo cho Claude plan nào đang ở trạng thái `Approved`/`In Progress`. Trạng thái từng task nằm trong file, nên Claude chạy tiếp từ chỗ dừng theo bước Resume. Có nhiều plan đang chạy thì Claude hỏi bạn chọn plan nào.
+
+**Nên `/clear` ở các mốc này** để Main không mang theo lịch sử chat dài (trong word2vec, context từng phình tới ~245k token):
+- sau khi duyệt plan, trước khi Execute: `/clear` → `/model sonnet` → `tiếp tục`;
+- sau mỗi milestone: `/clear` → `tiếp tục`.
+
+Quyết định quan trọng phải nằm trong file plan, vì `/clear` xoá lịch sử chat. `CLAUDE.md`, skill, agent và hook vẫn được nạp lại tự động.
+
+### Phân bổ model
+| Vai trò | Model |
+|---|---|
+| Main: lập plan, Checkpoint A/B | Opus (mặc định của bạn) |
+| Main: Execute plan đã duyệt | Sonnet (`/model sonnet`) |
+| Explore quét code ban đầu | Haiku. Main tự đọc lại file quan trọng trước khi quyết định |
+| `implementer` | Sonnet. Task high-risk bị rejected lần 1 thì lần 2 dùng Opus |
+| `reviewer`, `security-reviewer` | Opus cho Core Domain/high-risk |
+| `architect-reviewer` | Opus |
+| `test-strategist` | Sonnet |
 
 ## Quy tắc chính
 
@@ -142,7 +161,7 @@ Core Domain: src/billing, src/auth
 - depends_on: [T1, T2]
 - files: [src/billing/refund.ts, tests/billing/refund.test.ts]
 - risk: high (money) → review: reviewer
-- model: opus
+- model: sonnet (opus only on attempt 2 of a high-risk task)
 - acceptance: <tiêu chí kiểm chứng được>
 - verify: `npm test -- billing/refund`
 - attempts: 0/2
@@ -209,6 +228,41 @@ Subagent và lệnh chạy nền sẽ tự báo khi xong, nên agent **không đ
 Cài: thêm vào mục `PreToolUse` trong `~/.claude/settings.json`:
 ```json
 { "matcher": "Bash", "hooks": [ { "type": "command", "command": "~/claude-ai-workflow/hooks/block-sleep-polling.sh", "timeout": 5 } ] }
+```
+
+## Rút kinh nghiệm (lessons)
+
+Khi xong feature hoặc milestone, Main ghi nguyên nhân gốc của mỗi lần bị rejected, mỗi lần bạn sửa Claude hoặc mỗi lần dừng ở Checkpoint C vào sổ chung `~/.claude/lessons.md` (nằm ngoài repo vì có chi tiết project):
+```
+2026-11-14 | word2vec | sleep-polling | implementer poll bằng sleep 540 | → hook block-sleep-polling
+```
+| Mức | Khi nào | Ghi vào | Ai duyệt |
+|---|---|---|---|
+| 0 | Xảy ra 1 lần | `learning.md` | — |
+| 1 | Cùng `key` ≥ 2 lần trong 1 project | `## Known pitfalls` trong `CLAUDE.md` của project (tối đa ~10 dòng). Main đưa vào task packet | Claude ghi, báo bạn |
+| 2 | Cùng `key` ở ≥ 2 project, hoặc lỗi do chính workflow | Đề xuất diff vào repo này | Bạn |
+| 3 | Kiểm tra được bằng máy | Hook/test/lint thay cho rule chữ, rồi xoá rule chữ | Bạn |
+
+## Sandbox
+
+Lệnh Bash của mọi agent (Main, implementer, reviewer) chạy chung một sandbox (bubblewrap trên Linux): chỉ ghi được trong project, mạng chỉ mở cho các domain được cho phép. Bật ở `<project>/.claude/settings.json`; `project-init` đề xuất file này theo stack:
+```json
+{
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": true,
+    "network": { "allowedDomains": ["huggingface.co", "*.huggingface.co", "pypi.org", "files.pythonhosted.org"] },
+    "filesystem": { "denyRead": ["~/.aws", "~/.config/gh"] }
+  }
+}
+```
+Khi đã chạy ổn trên vài project thì chuyển phần chung (`enabled`, domain dùng chung, `denyRead`) lên `~/.claude/settings.json`, project chỉ giữ domain riêng. `git push` qua SSH và GPU có thể bị chặn; khi đó Claude xin chạy ngoài sandbox.
+
+## Hook khởi động session
+
+`hooks/active-plan.sh` (`SessionStart`) tìm `docs/plans/**/*implementation-plan.md` có `Status: Approved` hoặc `In Progress` và chèn 1 dòng vào context. Không có plan nào đang chạy thì hook không làm gì. Cài: thêm vào mục `SessionStart` trong `~/.claude/settings.json`:
+```json
+{ "hooks": [ { "type": "command", "command": "~/claude-ai-workflow/hooks/active-plan.sh", "timeout": 5 } ] }
 ```
 
 ## Lưu ý
