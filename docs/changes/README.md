@@ -11,6 +11,7 @@ Mỗi file là một đợt: vấn đề, nguyên nhân, cách sửa, bằng ch�
 | 5 | 2026-11-14 | [Definition of Done](05-definition-of-done.md) | `f1a8656` |
 | 6 | 2026-11-14 | [Vừa làm vừa học](06-learning.md) | `061d36d` |
 | 7 | 2026-11-15 | [Giảm chi phí, tăng tự chủ, sandbox](07-cost-autonomy-sandbox.md) | `a203dd7`, `e879f81` |
-| 8 | 2026-11-15 | [Diagram C4/sequence làm bản đồ code](08-diagrams-code-map.md) | xem git log |
+| 8 | 2026-11-15 | [Diagram C4/sequence làm bản đồ code](08-diagrams-code-map.md) | `53bbd78` |
+| 9 | 2026-11-15 | [Skill `/code-map` cho codebase cũ](09-code-map-skill.md) | xem git log |
 
 Mẫu cho đợt mới: `## Vấn đề` · `## Nguyên nhân` · `## Cách sửa` · `## Bằng chứng / kiểm tra` · `## Chưa làm / rủi ro`.

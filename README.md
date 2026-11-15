@@ -26,6 +26,7 @@ skills/
     diagrams.md               #   Quy tắc C4/sequence Mermaid + code map
   test-strategy/              # Phương pháp thiết kế test (agent đọc khi chạy)
   cost-review/                # Phân tích cost report, đề xuất giảm chi phí
+  code-map/                   # Quét codebase cũ 1 lần → docs/architecture.md (C4 + code map)
 hooks/
   log-subagent.sh             # SubagentStop: ghi agents.log (token, chi phí)
   block-sleep-polling.sh      # PreToolUse: chặn poll bằng sleep
@@ -82,6 +83,20 @@ claude
 3. Claude viết `plan.md` và **chờ bạn duyệt**. Đến bước này chưa có code.
 4. Sau khi duyệt, Claude tách milestone đầu thành `docs/plans/implementation-plan.md` để bạn xác nhận.
 5. Claude thực thi theo Stage 2 của `feature-workflow`, rồi lặp lại cho từng milestone.
+
+### Vào một codebase cũ lần đầu
+```bash
+cd old-repo && claude
+```
+```
+/code-map
+```
+1. Claude đọc README, manifest, config và cây thư mục 2 cấp (rẻ, chưa đọc source).
+2. `Explore` (Haiku) quét ở mức Container: thứ gì chạy/deploy được, entry point, test, hệ thống bên ngoài, lệnh build/test. Mỗi dòng phải có file làm bằng chứng.
+3. Claude tự mở lại các entry point để kiểm tra; dòng nào không xác nhận được thì ghi là Assumption.
+4. Claude cho bạn xem diagram, code map và danh sách assumption. Bạn sửa/duyệt rồi Claude mới ghi `docs/architecture.md`. Nên commit file này.
+
+Sau đó dùng `/feature-workflow` như mục B. Mọi agent đọc bản đồ này trước khi tìm file, và `feature-workflow` cập nhật nó khi thêm/đổi thành phần.
 
 ### B. Tính năng mới trong project cũ
 
@@ -280,6 +295,7 @@ Khi đã chạy ổn trên vài project thì chuyển phần chung (`enabled`, d
 
 Diagram vừa để giải thích thiết kế, vừa là **bản đồ code** để agent chọn file cần đọc thay vì quét cả repo:
 - `project-init` vẽ `C4Context` + `C4Container` (Mermaid) vào `plan.md`, kèm bảng **code map**: `Element | Path(s) | Entry point / tests`.
+- Codebase cũ chưa có bản đồ: chạy `/code-map` một lần để tạo `docs/architecture.md`. Thứ tự agent tìm bản đồ: `docs/architecture.md` → `plan.md` → `feature-plan.md`.
 - `feature-workflow` đọc code map trước, chỉ gửi `Explore` cho phần bản đồ chưa có. Luồng đi qua ≥ 3 thành phần hoặc có async/transaction thì vẽ `sequenceDiagram` trong `feature-plan.md`.
 - Task packet của implementer kèm các dòng code map liên quan, nên implementer không phải tự tìm file.
 - Task nào thêm/xoá/đổi tên container hoặc quan hệ thì phải cập nhật diagram + code map; `architect-reviewer` coi bản đồ sai với code là một finding.

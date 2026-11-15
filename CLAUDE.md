@@ -32,7 +32,7 @@ Approval applies only to the reviewed scope and design. If material scope, archi
 - Existing project: inspect the repository before proposing changes.
 - Read relevant repository instructions (`CLAUDE.md`, `AGENTS.md`, README, contribution and architecture docs).
 - Inspect only relevant source, tests, schemas, configuration, and dependency paths. Avoid dumping the entire repository into context.
-- Map first: if `plan.md` (or `feature-plan.md`) has architecture diagrams with a code map, read them before searching and select files from the map; explore only what the map does not cover. Treat a map that contradicts the code as a finding to fix, not as truth.
+- Map first: look for a code map in `docs/architecture.md`, then `plan.md`, then the relevant `feature-plan.md`; read it before searching and select files from the map; explore only what the map does not cover. Treat a map that contradicts the code as a finding to fix, not as truth.
 - Reuse established conventions unless evidence supports changing them.
 - Never claim to have inspected, executed, or verified something unless you actually did.
 
