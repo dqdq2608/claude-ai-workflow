@@ -7,6 +7,7 @@ lib="$(cd "$(dirname "$(readlink -f "$0")")/../lib" && pwd)"
 dir=$(cd "${1:-.}" && pwd -P)
 base="$HOME/.claude/projects/$(printf '%s' "$dir" | sed 's|[/.]|-|g')"
 [ -d "$base" ] || { echo "No Claude Code transcripts for $dir (looked in $base)" >&2; exit 1; }
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
 # One run record per transcript file. `fromjson?` skips a half-written last line.
 summ() { # file session agent desc main(true|false)
@@ -25,4 +26,14 @@ summ() { # file session agent desc main(true|false)
       summ "$a" "$s" "$(jq -r '.agentType // "?"' "$m" 2>/dev/null || echo '?')" "$(jq -r '.description // ""' "$m" 2>/dev/null)" false
     done
   done
-} | jq -rs --arg project "$dir" -f "$lib/report.jq"
+} > "$tmp/runs.jsonl"
+
+# Workflow version per session: stamped by hooks/active-plan.sh (SessionStart); sessions from before stamping
+# get the workflow commit that was HEAD at their start (inferred: misses uncommitted edits and branch switches).
+log="$HOME/.claude/logs/workflow-version.log"
+{ [ -f "$log" ] && cat "$log"; true; } | jq -Rs 'split("\n") | map(split("\t") | select(length >= 7)
+  | {session: .[1], v: (.[4] + (if .[6] == "dirty" then "+dirty" else "" end))})' > "$tmp/stamps.json"
+git -C "$lib/.." log --format='%ct %h' 2>/dev/null | jq -Rs 'split("\n") | map(select(. != "") | split(" ") | {t: (.[0] | tonumber), h: .[1]})' > "$tmp/commits.json"
+
+jq -rs --arg project "$dir" --slurpfile stamps "$tmp/stamps.json" --slurpfile commits "$tmp/commits.json" \
+  -f "$lib/report.jq" "$tmp/runs.jsonl"

@@ -25,7 +25,17 @@ def ts: sub("\\.[0-9]+Z$"; "Z") | fromdate;
 # Summarize one transcript (slurped array of lines) into a run record.
 # $main=true keeps only non-sidechain messages (main agent file).
 def run_summary($main):
-  [ .[] | select(.type == "assistant" and .message.id != null and (($main | not) or ((.isSidechain // false) | not))) ]
+  [ .[] | select(($main | not) or ((.isSidechain // false) | not)) ] as $all
+  | [ $all[] | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use") ] as $uses
+  | ($uses | map(select(.name == "Agent") | {key: .id, value: true}) | from_entries) as $agent_ids
+  # Subagent reports reaching this agent: foreground Agent tool results + background hand-back messages.
+  | [ $all[] | select(.type == "user" and (.isCompactSummary | not)) | .message.content
+      | if type == "string" then select(test("\\[Subagent hand-back\\]")) | length
+        else .[] | if .type == "tool_result" and $agent_ids[.tool_use_id] and ((.content | tostring | test("Async agent launched")) | not)
+            then (.content | tostring | length)
+          elif .type == "text" and (.text | test("\\[Subagent hand-back\\]")) then (.text | length)
+          else empty end end ] as $hb
+  | [ $all[] | select(.type == "assistant" and .message.id != null) ]
   | unique_by(.message.id) as $m
   | [ .[] | .timestamp // empty ] as $t
   | if ($m | length) == 0 then empty else {
@@ -38,6 +48,10 @@ def run_summary($main):
       out: ($m | map(.message.usage.output_tokens // 0) | add),
       usd: ($m | map(.message | msg_cost) | if any(.[]; . == null) then null else add end),
       usd_out: ($m | map(.message | msg_out_cost) | add),
+      bash: ($uses | map(select(.name == "Bash")) | length),
+      compacts: ($all | map(select(.subtype == "compact_boundary")) | length),
+      handbacks: ($hb | length),
+      handback_tok: (($hb | add // 0) / 4 | floor),   # estimate: chars / 4
       start: ($t | first // ""),
       dur: (if ($t | length) > 1 then (($t | last | ts) - ($t | first | ts)) else 0 end)
     } end;

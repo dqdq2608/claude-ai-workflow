@@ -12,8 +12,29 @@ def agg: {
   models: (map(.models | split(",")[]) | unique | join(", "))
 };
 
+def epoch: sub("\\.[0-9]+Z$"; "Z") | fromdate;
+def avg($n; $d): if $d > 0 then ($n / $d | round) else "-" end;
+
 . as $runs
 | ($runs | agg) as $T
+| ($stamps[0] // []) as $S
+| ($commits[0] // []) as $C
+# One row per session: workflow version + normalized metrics of its main agent and subagents.
+| ($runs | group_by(.session) | map(
+    .[0].session as $s
+    | (map(select(.agent == "main"))) as $mn
+    | (map(select(.agent != "main"))) as $sb
+    | (map(.start) | map(select(. != "")) | min // "") as $start
+    | ([$S[] | select(.session == $s) | .v] | reduce .[] as $v ([]; if index([$v]) then . else . + [$v] end)) as $vs
+    | { s: $s, start: $start,
+        wf: (if ($vs | length) > 0 then ($vs | join(" → "))
+             elif $start == "" then "?"
+             else ($start | epoch) as $e | ([$C[] | select(.t <= $e)] | first | if . then "≈\(.h)" else "?" end) end),
+        usd: sum(.usd // 0), main: ($mn | agg | .usd), sub: ($sb | agg),
+        calls: ($mn | sum(.calls)), cr: ($mn | sum(.cr)), bash: ($mn | sum(.bash // 0)),
+        compacts: ($mn | sum(.compacts // 0)), hb: ($mn | sum(.handbacks // 0)), hb_tok: ($mn | sum(.handback_tok // 0)),
+        tasks: ($sb | map(select(.agent == "implementer") | .desc) | unique | length) }
+  ) | sort_by(.start)) as $sessions
 | ($runs | map(select(.agent != "main"))) as $subs
 | ($runs | map(select(.usd == null)) | length) as $unknown
 | [
@@ -48,11 +69,20 @@ def agg: {
   "- Subagent runs with > 50 API calls (possible looping/polling): \($subs | map(select(.calls > 50)) | length)",
   "- Repeated agent+task (possible rejected attempts): " + ($subs | group_by(.agent + "|" + .desc) | map(select(length > 1) | "\(.[0].agent) “\(.[0].desc | cell)” ×\(length)") | if length == 0 then "none" else join("; ") end),
   "",
-  "## Sessions",
-  "| Session | Start | Main $ | Subagent $ | Subagent runs |",
-  "|---|---|---|---|---|",
-  ($runs | group_by(.session) | map({s: .[0].session, start: (map(.start) | min), main: (map(select(.agent == "main")) | agg | .usd), sub: (map(select(.agent != "main")) | agg), }) | sort_by(.start) | .[]
-    | "| \(.s[0:8]) | \(.start[0:16]) | \(.main | usd) | \(.sub.usd | usd) | \(.sub.runs) |"),
+  "## By workflow version",
+  "Compare versions on these per-unit numbers, not totals (workload differs). `≈hash` = inferred from the workflow commit at session start; a plain hash = stamped by the SessionStart hook.",
   "",
-  "_Prices: lib/pricing.jq (estimate, Anthropic first-party rates). Main agent duration is session wall time, not shown._"
+  "| Workflow | Sessions | $ | Implementer tasks | $/task | Main calls | Main calls/task | Main cache read/call | Main Bash | Compacts | Hand-backs | Avg hand-back tok |",
+  "|---|---|---|---|---|---|---|---|---|---|---|---|",
+  ($sessions | group_by(.wf) | map({wf: .[0].wf, n: length, start: (map(.start) | min), usd: sum(.usd), tasks: sum(.tasks), calls: sum(.calls), cr: sum(.cr),
+      bash: sum(.bash), compacts: sum(.compacts), hb: sum(.hb), hb_tok: sum(.hb_tok)}) | sort_by(.start) | .[]
+    | "| \(.wf) | \(.n) | \(.usd | usd) | \(.tasks) | \(if .tasks > 0 then (.usd / .tasks | usd) else "-" end) | \(.calls) | \(avg(.calls; .tasks)) | \(avg(.cr; .calls) | if type == "number" then k else . end) | \(.bash) | \(.compacts) | \(.hb) | \(avg(.hb_tok; .hb)) |"),
+  "",
+  "## Sessions",
+  "| Session | Start | Workflow | Main $ | Subagent $ | Subagent runs | Main calls | Main Bash | Compacts |",
+  "|---|---|---|---|---|---|---|---|---|",
+  ($sessions[]
+    | "| \(.s[0:8]) | \(.start[0:16]) | \(.wf) | \(.main | usd) | \(.sub.usd | usd) | \(.sub.runs) | \(.calls) | \(.bash) | \(.compacts) |"),
+  "",
+  "_Prices: lib/pricing.jq (estimate, Anthropic first-party rates). Main agent duration is session wall time, not shown. Hand-back tokens are chars/4 estimates._"
 ] | .[]

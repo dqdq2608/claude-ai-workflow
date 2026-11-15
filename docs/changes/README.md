@@ -15,5 +15,6 @@ Mỗi file là một đợt: vấn đề, nguyên nhân, cách sửa, bằng ch�
 | 9 | 2026-11-15 | [Skill `/code-map` cho codebase cũ](09-code-map-skill.md) | xem git log |
 | 10 | 2026-11-15 | [Giữ context của Main nhỏ](10-lean-main-context.md) | xem git log |
 | 11 | 2026-11-15 | [Git: fetch + rebase, chỉ merge qua PR](11-git-guard.md) | xem git log |
+| 12 | 2026-11-15 | [So sánh chi phí theo phiên bản workflow](12-workflow-version-metrics.md) | xem git log |
 
 Mẫu cho đợt mới: `## Vấn đề` · `## Nguyên nhân` · `## Cách sửa` · `## Bằng chứng / kiểm tra` · `## Chưa làm / rủi ro`.
