@@ -31,7 +31,7 @@ skills/
 hooks/
   log-subagent.sh             # SubagentStop: ghi agents.log (token, chi phí)
   block-sleep-polling.sh      # PreToolUse: chặn poll bằng sleep
-  active-plan.sh              # SessionStart: báo cho context mới plan nào đang chạy
+  active-plan.sh              # SessionStart: báo cho context mới plan nào đang chạy; ghi phiên bản workflow của session
   git-guard.sh                # PreToolUse: fetch + rebase trước khi tạo nhánh; chặn merge/push vào main, phải qua PR
 docs/changes/                 # Báo cáo từng đợt thay đổi: vấn đề, nguyên nhân, cách sửa
 bin/
@@ -224,7 +224,10 @@ Report gồm:
 - bảng theo agent và theo model;
 - top 10 lượt chạy đắt nhất;
 - các dấu hiệu bất thường: tỉ lệ cache hit, tỉ trọng output, lượt chạy có hơn 50 lần gọi API, task lặp lại;
-- chi phí theo từng session.
+- chi phí theo từng session, kèm phiên bản workflow;
+- **so sánh theo phiên bản workflow**: $/task, số lượt gọi của Main mỗi task, cache read mỗi lượt gọi, số lệnh Bash của Main, số lần compact, độ dài hand-back trung bình. So các số theo đơn vị này, không so tổng, vì khối lượng việc mỗi lần khác nhau.
+
+Phiên bản workflow của mỗi session lấy từ `~/.claude/logs/workflow-version.log`, do hook `SessionStart` (`active-plan.sh`) ghi lại: commit HEAD của repo này, nhánh, có sửa chưa commit hay không. Session từ trước khi có hook thì lấy commit tại lúc session bắt đầu, hiện dạng `≈hash`. Cách suy ra này không thấy thay đổi chưa commit hay việc đổi nhánh.
 
 **2. Nhờ Claude phân tích:** trong project, gõ
 ```
