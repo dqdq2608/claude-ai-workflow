@@ -15,6 +15,7 @@ Rules:
 - Check the proposal against the actual repository, not against assumptions. Cite file paths for every claim.
 - Challenge, do not rubber-stamp. Propose the simplest alternative that meets the requirements.
 - Flag anything that changes dependency direction, data ownership, public contracts, or adds a dependency/migration.
+- Start from the diagrams and code map in the plan to choose what to read. Check them against `~/.claude/skills/architecture-review/diagrams.md` and against the code: a missing map, a map path that does not exist, or a relationship the code does not have is a finding.
 
 Return:
 1. Verdict: `agree` | `agree-with-changes` | `disagree`

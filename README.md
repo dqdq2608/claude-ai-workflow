@@ -23,6 +23,7 @@ skills/
   project-init/               # Lập kế hoạch project mới → thực thi theo milestone
   feature-workflow/           # Plan → duyệt → Execute cho tính năng trong project cũ
   architecture-review/        # Phương pháp review kiến trúc (agent đọc khi chạy)
+    diagrams.md               #   Quy tắc C4/sequence Mermaid + code map
   test-strategy/              # Phương pháp thiết kế test (agent đọc khi chạy)
   cost-review/                # Phân tích cost report, đề xuất giảm chi phí
 hooks/
@@ -274,6 +275,16 @@ Khi đã chạy ổn trên vài project thì chuyển phần chung (`enabled`, d
 ```json
 { "hooks": [ { "type": "command", "command": "~/claude-ai-workflow/hooks/active-plan.sh", "timeout": 5 } ] }
 ```
+
+## Diagram và code map
+
+Diagram vừa để giải thích thiết kế, vừa là **bản đồ code** để agent chọn file cần đọc thay vì quét cả repo:
+- `project-init` vẽ `C4Context` + `C4Container` (Mermaid) vào `plan.md`, kèm bảng **code map**: `Element | Path(s) | Entry point / tests`.
+- `feature-workflow` đọc code map trước, chỉ gửi `Explore` cho phần bản đồ chưa có. Luồng đi qua ≥ 3 thành phần hoặc có async/transaction thì vẽ `sequenceDiagram` trong `feature-plan.md`.
+- Task packet của implementer kèm các dòng code map liên quan, nên implementer không phải tự tìm file.
+- Task nào thêm/xoá/đổi tên container hoặc quan hệ thì phải cập nhật diagram + code map; `architect-reviewer` coi bản đồ sai với code là một finding.
+
+Quy tắc vẽ: `skills/architecture-review/diagrams.md` (rút gọn từ softaworks/agent-toolkit `c4-architecture`, MIT). Chỉ đọc khi vẽ hoặc review, không có skill thường trực.
 
 ## Lưu ý
 

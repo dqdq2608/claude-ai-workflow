@@ -19,7 +19,7 @@ Ask one focused question at a time when user input is needed. Reuse known contex
 Business problem, actors, expected behavior, business rules, acceptance criteria, in/out of scope, constraints, compatibility requirements. Separate what the user stated from your interpretation. Record the original request verbatim; it is the baseline for scope checks.
 
 ### 2. Explore
-Read relevant `CLAUDE.md` (including its `## Known pitfalls`), `AGENTS.md`, README, architecture and contribution docs. Delegate broad sweeps (locating files, call sites, conventions, test commands) to the built-in `Explore` agent with `model: haiku`; do not run that search yourself. Treat its findings as locations, not conclusions: before a design decision, read the critical-path files it pointed to yourself:
+Read relevant `CLAUDE.md` (including its `## Known pitfalls`), `AGENTS.md`, README, architecture and contribution docs. **Map first:** if `plan.md` has architecture diagrams with a code map, use it to pick the containers/paths the request touches and read those directly; send `Explore` only for what the map does not cover (or to check a map you suspect is stale). No map yet → have `Explore` produce one for the affected area (element → path → entry point/tests) and add it to `feature-plan.md`. Delegate broad sweeps (locating files, call sites, conventions, test commands) to the built-in `Explore` agent with `model: haiku`; do not run that search yourself. Treat its findings as locations, not conclusions: before a design decision, read the critical-path files it pointed to yourself:
 - Entry points (routes, controllers, handlers, commands, consumers)
 - Application/domain services and models
 - Persistence: repositories, schema, migrations, indexes
@@ -38,7 +38,7 @@ Stop and ask the user (options + your recommendation) if any of these hold:
 Otherwise continue without asking.
 
 ### 4. Impact and design
-Map the flow, e.g. `[Actor] --(request)--> [Entry] --(call)--> [Logic] --(read/write)--> [Data owner]`.
+Map the flow, e.g. `[Actor] --(request)--> [Entry] --(call)--> [Logic] --(read/write)--> [Data owner]`. When it crosses ≥ 3 components or has async/transaction/retry behavior, draw it as a Mermaid `sequenceDiagram` using the code-map aliases (`~/.claude/skills/architecture-review/diagrams.md`). If the design adds, removes or renames a container/component or relationship, include updating the diagram + code map in a task's `files`.
 Identify affected modules/files, responsibilities, coupling, schema/migration changes, API/event contracts, authorization, transaction/concurrency/idempotency, failure behavior, backward compatibility, rollout and rollback.
 Present the recommended design and meaningful alternatives with trade-offs. Prefer existing conventions and the simplest design that meets requirements.
 
@@ -87,7 +87,7 @@ Once approved, the plan files carry everything Execute needs, so suggest the use
 The `SessionStart` hook (`hooks/active-plan.sh`) injects one line naming any plan with `Status: Approved` or `In Progress`; if absent, ask the user which plan. Read that `implementation-plan.md` first (and `CLAUDE.md` Known pitfalls). Subagents of the old session are gone, so for every task still `in_progress` or `completed` (not yet verified): inspect `git status`/`git diff` of its `files`, then either re-run `verify` and continue to review, or reset it to `pending` if the work is partial. Tell the user what you found before spawning anything.
 
 ### Per-task loop
-1. Set status `in_progress`. Spawn `implementer` with a self-contained task packet: ID, deliverable, `files`, the 1–5 existing files/functions to read first, `acceptance`, `verify`, constraints, the Known pitfalls that apply, and the previous review findings if this is a retry. End it with "Everything you need is here; do not read the plan files." Paste plan decisions it needs instead of pointing to the plan.
+1. Set status `in_progress`. Spawn `implementer` with a self-contained task packet: ID, deliverable, `files`, the 1–5 existing files/functions to read first (picked from the code map; include the map rows and any sequence diagram the task implements), `acceptance`, `verify`, constraints, the Known pitfalls that apply, and the previous review findings if this is a retry. End it with "Everything you need is here; do not read the plan files." Paste plan decisions it needs instead of pointing to the plan.
    - `owner: human` → do not spawn and do not write its files. Give the user the same task packet plus pointers: the existing files/functions to read first and the concepts involved (no solution code). Keep running independent tasks of the phase, then end the turn and wait. When the user says done, set `completed` and continue at step 2 with `review: reviewer` (or stricter). On `rejected`, give the user the findings; the user may retry or hand the task to `implementer`.
 2. On `completed`: record it. Then by `review`:
    - `self` → you run `verify` and inspect the diff; pass → `verified`.
@@ -168,7 +168,7 @@ Plan: ./feature-plan.md · Status: Draft | Approved | In Progress | Done
 - **Existing System Context** — verified architecture, conventions, inspected paths, evidence gaps
 - **Domain and Boundaries** — affected modules, responsibilities, invariants, data ownership
 - **Impact Analysis** — table: Area | Current | Proposed | Impact/Risk
-- **Proposed Design** — flow, responsibilities, contracts, transaction and failure behavior
+- **Proposed Design** — flow (sequenceDiagram when ≥ 3 components or async/tx), code map of the affected area if `plan.md` has none, responsibilities, contracts, transaction and failure behavior
 - **Architecture Review** — findings, accepted, disagreements; or "not performed" and why
 - **Data Store** — schema/migration/index implications, or "none identified"
 - **Test Strategy** — levels, criterion→test mapping, test data, regression; or "not performed"

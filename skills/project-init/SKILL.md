@@ -38,6 +38,8 @@ Do not force DDD terminology onto a simple domain.
 
 Propose a high-level architecture appropriate to the scale. Evaluate relevant deployment topology, module boundaries, dependency direction, APIs/events, authentication/authorization, asynchronous work, failure handling, idempotency, observability, and operations.
 
+Draw it as Mermaid `C4Context` + `C4Container` with a code map (planned paths), following `~/.claude/skills/architecture-review/diagrams.md`. This map is what every later agent reads first to select context.
+
 Explain meaningful alternatives and trade-offs. Avoid speculative microservices or abstractions without a concrete reason.
 
 ### 4. Architecture review
@@ -103,6 +105,9 @@ Datastore purpose, ownership, conceptual model, relationships, consistency, and 
 
 ## Domain Boundaries
 Capabilities, bounded contexts where relevant, actors, workflows, and business rules.
+
+## Architecture Diagrams
+`C4Context`, `C4Container` (Mermaid) and the code map table: Element | Path(s) | Entry point / tests. Update when a milestone adds, removes or renames a container or relationship.
 
 ## Modules
 Table: Module | Responsibility | Inputs/Outputs | Dependencies | Data Ownership.
