@@ -77,6 +77,17 @@ Start only when `feature-plan.md` approval status is `Approved` by the user. App
 Once approved, the plan files carry everything Execute needs, so suggest the user start Execute in a fresh context: `/clear`, then `/model sonnet` (coordination of an approved plan does not need Opus), then `tiếp tục`. A `SessionStart` hook points the new context at the active plan; continue with **Resume** below.
 
 ### Rules
+- **Division of work.** Everything you read or run stays in your context and is re-read on every later call, so you only decide; others do the work:
+
+  | Work | Who |
+  |---|---|
+  | Decide, talk to the user, update `implementation-plan.md`, read critical-path files before a decision | you |
+  | Search: locate files, call sites, conventions | `Explore` (`model: haiku`) |
+  | Write code and tests, run the task's `verify` and report it | `implementer` |
+  | Batches of routine commands or ones with long output (Resume git checks across tasks, env/data checks) | `runner` (haiku) |
+  | Review | `reviewer` / `security-reviewer` |
+
+  Run a single command with short output yourself (e.g. `git status --short`, `git diff --stat -- <files>`, the phase gate with `-q` or `| tail -5`): delegating it costs you two calls (spawn + notification) instead of one. Update plan files with `Edit` on the changed lines, never `Write`, `sed -i` or heredoc rewrites. Read files with `Read` (use `offset`/`limit` for long ones), not `cat`/`sed -n`.
 - **Single writer.** Only you edit `implementation-plan.md`. Subagents report status in their final message; you record it.
 - **Parallelism.** Within a phase, run tasks in parallel only if their `files` sets are disjoint and none depends on another. Always run sequentially any task touching shared files: lockfiles, dependency manifests, migrations, route/DI registries, shared config. Spawn parallel implementers in one message. Use `isolation: worktree` only when you judge it necessary.
 - **Models.** Never use a model above Opus. `implementer` always runs on sonnet; only the 2nd attempt of a rejected Core Domain or high-risk task gets `model: opus`. `reviewer` and `security-reviewer` get `model: opus` for Core Domain or high-risk tasks (cheap checker strength where it matters); otherwise their defaults.
@@ -84,13 +95,13 @@ Once approved, the plan files carry everything Execute needs, so suggest the use
 - **No polling.** Never wait with `sleep` loops or repeated status checks — background agents and commands notify you automatically when done; just end the turn. Subagents must not leave background work running when they hand back. If a finished agent keeps re-notifying with the same report, stop it with `TaskStop`. Only exception: waiting on something the harness cannot track (server startup, CI, deploy) — use ONE command with a stop condition and a timeout, e.g. `timeout 120 bash -c 'until curl -sf localhost:8000/health; do sleep 2; done'`, max ~10 minutes. A `PreToolUse` hook blocks bare `sleep` over 30s.
 
 ### Resume (new session after the previous one ended)
-The `SessionStart` hook (`hooks/active-plan.sh`) injects one line naming any plan with `Status: Approved` or `In Progress`; if absent, ask the user which plan. Read that `implementation-plan.md` first (and `CLAUDE.md` Known pitfalls). Subagents of the old session are gone, so for every task still `in_progress` or `completed` (not yet verified): inspect `git status`/`git diff` of its `files`, then either re-run `verify` and continue to review, or reset it to `pending` if the work is partial. Tell the user what you found before spawning anything.
+The `SessionStart` hook (`hooks/active-plan.sh`) injects one line naming any plan with `Status: Approved` or `In Progress`; if absent, ask the user which plan. Read that `implementation-plan.md` first (and `CLAUDE.md` Known pitfalls). Subagents of the old session are gone, so for every task still `in_progress` or `completed` (not yet verified): have one `runner` report `git status`/`git diff --stat` of its `files`; if the work looks complete, spawn `reviewer` (it runs `verify`), otherwise reset the task to `pending`. Tell the user what you found before spawning anything.
 
 ### Per-task loop
 1. Set status `in_progress`. Spawn `implementer` with a self-contained task packet: ID, deliverable, `files`, the 1–5 existing files/functions to read first (picked from the code map; include the map rows and any sequence diagram the task implements), `acceptance`, `verify`, constraints, the Known pitfalls that apply, and the previous review findings if this is a retry. End it with "Everything you need is here; do not read the plan files." Paste plan decisions it needs instead of pointing to the plan.
    - `owner: human` → do not spawn and do not write its files. Give the user the same task packet plus pointers: the existing files/functions to read first and the concepts involved (no solution code). Keep running independent tasks of the phase, then end the turn and wait. When the user says done, set `completed` and continue at step 2 with `review: reviewer` (or stricter). On `rejected`, give the user the findings; the user may retry or hand the task to `implementer`.
 2. On `completed`: record it. Then by `review`:
-   - `self` → you run `verify` and inspect the diff; pass → `verified`.
+   - `self` → take the `verify` result from the implementer's report (do not re-run it; the phase gate re-tests everything); check files changed outside the write-set with `git status --short`; you read `git diff` of the write-set (that is the review); pass → `verified`.
    - `reviewer` → spawn `reviewer` with ID, `acceptance`, `verify`, write-set, changed files. Do not pass the implementer's reasoning.
    - `reviewer+security` → spawn `reviewer` and `security-reviewer` in parallel; both must return `verified`.
 3. On `rejected`: increment `attempts`, set status back to `in_progress` with the findings (Core Domain / high risk: attempt 2 on `model: opus`). After 2 failed attempts, stop and ask the user. Record the root cause of every rejection for the lessons step in Finish.
@@ -98,7 +109,7 @@ The `SessionStart` hook (`hooks/active-plan.sh`) injects one line naming any pla
 5. Record evidence (verify command + result) on `verified`.
 
 ### Phase gate
-A phase is done when every task is `verified` and the project build plus full test suite pass on the combined result. If the gate fails, stop and ask the user with your diagnosis.
+A phase is done when every task is `verified` and the project build plus full test suite pass on the combined result (run it yourself with quiet output, e.g. `pytest -q | tail -5`). If the gate fails, stop and ask the user with your diagnosis.
 
 ### Checkpoint C — during Execute
 Stop and ask the user when: a task is rejected twice, a task is blocked, a file outside the write-set is needed, a new task not in the approved plan is needed, or a phase gate fails. Any material change to scope or design → revise the plan and request approval again.

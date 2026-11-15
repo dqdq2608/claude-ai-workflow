@@ -19,6 +19,7 @@ agents/
   implementer.md              # sonnet (opus chỉ ở lần thử 2 của task high-risk): làm 1 task
   reviewer.md                 # sonnet (opus cho Core Domain/high-risk), không Edit/Write: verify 1 task
   security-reviewer.md        # opus,   read-only: review bảo mật
+  runner.md                   # haiku,  không sửa file: nhiều lệnh lặt vặt hoặc output dài (git check khi Resume, env/data check), trả kết quả gọn cho Main
 skills/
   project-init/               # Lập kế hoạch project mới → thực thi theo milestone
   feature-workflow/           # Plan → duyệt → Execute cho tính năng trong project cũ
@@ -147,6 +148,7 @@ Quyết định quan trọng phải nằm trong file plan, vì `/clear` xoá l�
 | Main: lập plan, Checkpoint A/B | Opus (mặc định của bạn) |
 | Main: Execute plan đã duyệt | Sonnet (`/model sonnet`) |
 | Explore quét code ban đầu | Haiku. Main tự đọc lại file quan trọng trước khi quyết định |
+| `runner`: nhiều lệnh lặt vặt hoặc output dài thay Main (git check khi Resume, env/data check) | Haiku |
 | `implementer` | Sonnet. Task high-risk bị rejected lần 1 thì lần 2 dùng Opus |
 | `reviewer`, `security-reviewer` | Opus cho Core Domain/high-risk |
 | `architect-reviewer` | Opus |

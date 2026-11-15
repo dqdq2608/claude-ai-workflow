@@ -75,7 +75,8 @@ Skills are independent capabilities. Invoke them when the task benefits from the
 
 ### Orchestration (execution of approved plans)
 
-- The Main Agent coordinates, decides, and is the only writer of `implementation-plan.md`; subagents report status in their final message.
+- The Main Agent coordinates, decides, and is the only writer of `implementation-plan.md`; subagents report status in their final message, in their terse return format.
+- Keep Main's context small: delegate search to `Explore` (haiku), code plus the task's `verify` run and report to `implementer`, batches of routine commands or long-output checks to `runner` (haiku); a single short command (phase gate with quiet output, `git status`) Main runs itself. Main edits plan files with `Edit`, not whole-file rewrites.
 - Phases run sequentially; tasks within a phase run in parallel only when independent and their declared `files` do not overlap. Shared files (lockfiles, manifests, migrations, registries, shared config) are always sequential.
 - `implementer` reports `completed`; `reviewer` (and `security-reviewer` when relevant) independently returns `verified` or `rejected`. Independent review is mandatory for Core Domain and high-risk tasks.
 - After Explore, after Plan, and during Execute, stop and ask the user when something unexpected appears (see `/feature-workflow` checkpoints A/B/C).

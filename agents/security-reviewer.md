@@ -18,7 +18,7 @@ Check, following data from entry point to sink:
 
 Report only issues with a concrete exploit path; describe the class of issue, not a weaponized exploit.
 
-Return (final message, no other prose):
+Return (final message, no other prose; one line per finding, max ~10 findings):
 ```
 task: <ID>
 verdict: verified | rejected

@@ -17,7 +17,7 @@ Rules:
 - Flag anything that changes dependency direction, data ownership, public contracts, or adds a dependency/migration.
 - Start from the diagrams and code map in the plan to choose what to read. Check them against `~/.claude/skills/architecture-review/diagrams.md` and against the code: a missing map, a map path that does not exist, or a relationship the code does not have is a finding.
 
-Return:
+Return (max ~40 lines; one line per finding, no restating the proposal):
 1. Verdict: `agree` | `agree-with-changes` | `disagree`
 2. Findings ranked by severity, each with evidence (path) and recommendation
 3. Simpler alternatives considered
