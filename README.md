@@ -19,6 +19,7 @@ agents/
   implementer.md              # sonnet (opus chỉ ở lần thử 2 của task high-risk): làm 1 task
   reviewer.md                 # sonnet (opus cho Core Domain/high-risk), không Edit/Write: verify 1 task
   security-reviewer.md        # opus,   read-only: review bảo mật
+  runner.md                   # haiku,  không sửa file: nhiều lệnh lặt vặt hoặc output dài (git check khi Resume, env/data check), trả kết quả gọn cho Main
 skills/
   project-init/               # Lập kế hoạch project mới → thực thi theo milestone
   feature-workflow/           # Plan → duyệt → Execute cho tính năng trong project cũ
@@ -31,6 +32,7 @@ hooks/
   log-subagent.sh             # SubagentStop: ghi agents.log (token, chi phí)
   block-sleep-polling.sh      # PreToolUse: chặn poll bằng sleep
   active-plan.sh              # SessionStart: báo cho context mới plan nào đang chạy
+  git-guard.sh                # PreToolUse: fetch + rebase trước khi tạo nhánh; chặn merge/push vào main, phải qua PR
 docs/changes/                 # Báo cáo từng đợt thay đổi: vấn đề, nguyên nhân, cách sửa
 bin/
   cost-report.sh              # Báo cáo chi phí của một project (markdown)
@@ -147,6 +149,7 @@ Quyết định quan trọng phải nằm trong file plan, vì `/clear` xoá l�
 | Main: lập plan, Checkpoint A/B | Opus (mặc định của bạn) |
 | Main: Execute plan đã duyệt | Sonnet (`/model sonnet`) |
 | Explore quét code ban đầu | Haiku. Main tự đọc lại file quan trọng trước khi quyết định |
+| `runner`: nhiều lệnh lặt vặt hoặc output dài thay Main (git check khi Resume, env/data check) | Haiku |
 | `implementer` | Sonnet. Task high-risk bị rejected lần 1 thì lần 2 dùng Opus |
 | `reviewer`, `security-reviewer` | Opus cho Core Domain/high-risk |
 | `architect-reviewer` | Opus |
@@ -244,6 +247,22 @@ Subagent và lệnh chạy nền sẽ tự báo khi xong, nên agent **không đ
 Cài: thêm vào mục `PreToolUse` trong `~/.claude/settings.json`:
 ```json
 { "matcher": "Bash", "hooks": [ { "type": "command", "command": "~/claude-ai-workflow/hooks/block-sleep-polling.sh", "timeout": 5 } ] }
+```
+
+## Git: fetch + rebase trước khi tạo nhánh, chỉ merge qua PR
+
+Hook `hooks/git-guard.sh` (`PreToolUse`, matcher `Bash`):
+
+| Lệnh | Kết quả |
+|---|---|
+| `git checkout -b x`, `git switch -c x` | Chạy `git fetch` rồi `git rebase --autostash @{u}` nhánh hiện tại trước. Rebase lỗi → `rebase --abort` và chặn lệnh. Không có remote/upstream → bỏ qua bước đó |
+| `git merge ...` khi đang ở `main`/`master`, `gh pr merge` | Bị chặn: nhắc `git push -u origin <branch> && gh pr create`, bạn tự merge PR |
+| `git push` lên `main`/`master` (`origin main`, `HEAD:main`, `git push` hoặc `git push origin HEAD` khi đang ở main) | Bị chặn |
+| `git push -u origin feat`, `git merge` trên nhánh feature, `git merge --abort` | Cho chạy |
+
+Cài: thêm vào mục `PreToolUse` trong `~/.claude/settings.json`:
+```json
+{ "matcher": "Bash", "hooks": [ { "type": "command", "command": "~/claude-ai-workflow/hooks/git-guard.sh", "timeout": 60 } ] }
 ```
 
 ## Rút kinh nghiệm (lessons)

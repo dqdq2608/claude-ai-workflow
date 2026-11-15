@@ -17,7 +17,7 @@ Rules:
 - Include negative, boundary, permission, failure and concurrency cases only where relevant.
 - If the touched area has no tests or no runnable test command, say so explicitly.
 
-Return:
+Return (max ~60 lines; one table row per criterion, terse cells, no prose sections beyond these four):
 1. Test command(s) for the project (verified by inspection, or marked as assumption)
 2. Table: Acceptance criterion | Test level | Test case | Task ID
 3. Suggested `verify:` command per task

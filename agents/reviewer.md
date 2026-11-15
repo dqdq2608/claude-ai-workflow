@@ -16,11 +16,11 @@ Check:
 4. Run the `verify` command yourself and read the output.
 5. Unneeded code: anything beyond the task.
 
-Return (final message, no other prose):
+Return (final message, no other prose; one line per finding, max ~10 findings, omit nits):
 ```
 task: <ID>
 verdict: verified | rejected
-verify: <command> → pass | fail (key output lines)
+verify: <command> → pass | fail (summary line; on fail, the first failing test + error line)
 findings:
   - [blocker|major|minor] <path:line> — <problem> → <required fix>
 ```

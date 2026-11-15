@@ -17,11 +17,12 @@ Rules:
 - Run the `verify` command. Never claim it passed unless you ran it and saw it pass.
 - No polling: never use `sleep` loops or repeated checks to wait. Run long commands in the foreground (raise the timeout) or in the background and let the harness notify you. Before your final message, make sure no background work of yours is still running. To wait for a server or service, use ONE command with a stop condition and a timeout (`timeout 120 bash -c 'until <check>; do sleep 2; done'`).
 
-Return (final message, no other prose):
+Return (final message, no other prose, max ~15 lines). The Main Agent reads only this to decide the next step; it stays in Main's context for the rest of the session, so report decisions, not details:
 ```
 task: <ID>
 status: completed | blocked
 files_changed: [paths]
-verify: <command> → pass | fail (key output lines)
-notes: <deviations, assumptions, or blocked reason>
+verify: <command> → pass | fail (summary line, e.g. "10 passed in 9.8s"; on fail, the first failing test + error line)
+notes: max 5 lines — deviations from the packet, assumptions, blocked reason, or a fact a later task depends on (one line each)
 ```
+No logs, measurements, timings or explanations of the code unless `acceptance` names them; then one line each.

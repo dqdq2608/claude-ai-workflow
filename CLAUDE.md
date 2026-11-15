@@ -75,11 +75,13 @@ Skills are independent capabilities. Invoke them when the task benefits from the
 
 ### Orchestration (execution of approved plans)
 
-- The Main Agent coordinates, decides, and is the only writer of `implementation-plan.md`; subagents report status in their final message.
+- The Main Agent coordinates, decides, and is the only writer of `implementation-plan.md`; subagents report status in their final message, in their terse return format.
+- Keep Main's context small: delegate search to `Explore` (haiku), code plus the task's `verify` run and report to `implementer`, batches of routine commands or long-output checks to `runner` (haiku); a single short command (phase gate with quiet output, `git status`) Main runs itself. Main edits plan files with `Edit`, not whole-file rewrites.
 - Phases run sequentially; tasks within a phase run in parallel only when independent and their declared `files` do not overlap. Shared files (lockfiles, manifests, migrations, registries, shared config) are always sequential.
 - `implementer` reports `completed`; `reviewer` (and `security-reviewer` when relevant) independently returns `verified` or `rejected`. Independent review is mandatory for Core Domain and high-risk tasks.
 - After Explore, after Plan, and during Execute, stop and ask the user when something unexpected appears (see `/feature-workflow` checkpoints A/B/C).
 - Model ceiling: never use a model above Opus for any agent.
+- Git: before creating a branch, `git fetch` and rebase the current branch onto its upstream (the `git-guard.sh` hook does this). Never merge or push into `main`/`master` yourself, including `gh pr merge`: push the branch, open a PR, and let the user merge it.
 - No polling: never wait for subagents or background commands with `sleep` or repeated checks; the harness notifies on completion. For external waits (server, CI, deploy) use one command with a stop condition and a timeout.
 - Definition of Done: acceptance criteria met, `verify` passes (cite its output), and no files outside the task's `files` changed. Then stop:
   - no features, refactors, tests or docs beyond the acceptance criteria — note ideas as follow-ups instead;
