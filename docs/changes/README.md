@@ -14,5 +14,6 @@ Mỗi file là một đợt: vấn đề, nguyên nhân, cách sửa, bằng ch�
 | 8 | 2026-11-15 | [Diagram C4/sequence làm bản đồ code](08-diagrams-code-map.md) | `53bbd78` |
 | 9 | 2026-11-15 | [Skill `/code-map` cho codebase cũ](09-code-map-skill.md) | xem git log |
 | 10 | 2026-11-15 | [Giữ context của Main nhỏ](10-lean-main-context.md) | xem git log |
+| 11 | 2026-11-15 | [Git: fetch + rebase, chỉ merge qua PR](11-git-guard.md) | xem git log |
 
 Mẫu cho đợt mới: `## Vấn đề` · `## Nguyên nhân` · `## Cách sửa` · `## Bằng chứng / kiểm tra` · `## Chưa làm / rủi ro`.

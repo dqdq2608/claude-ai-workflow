@@ -32,6 +32,7 @@ hooks/
   log-subagent.sh             # SubagentStop: ghi agents.log (token, chi phí)
   block-sleep-polling.sh      # PreToolUse: chặn poll bằng sleep
   active-plan.sh              # SessionStart: báo cho context mới plan nào đang chạy
+  git-guard.sh                # PreToolUse: fetch + rebase trước khi tạo nhánh; chặn merge/push vào main, phải qua PR
 docs/changes/                 # Báo cáo từng đợt thay đổi: vấn đề, nguyên nhân, cách sửa
 bin/
   cost-report.sh              # Báo cáo chi phí của một project (markdown)
@@ -246,6 +247,22 @@ Subagent và lệnh chạy nền sẽ tự báo khi xong, nên agent **không đ
 Cài: thêm vào mục `PreToolUse` trong `~/.claude/settings.json`:
 ```json
 { "matcher": "Bash", "hooks": [ { "type": "command", "command": "~/claude-ai-workflow/hooks/block-sleep-polling.sh", "timeout": 5 } ] }
+```
+
+## Git: fetch + rebase trước khi tạo nhánh, chỉ merge qua PR
+
+Hook `hooks/git-guard.sh` (`PreToolUse`, matcher `Bash`):
+
+| Lệnh | Kết quả |
+|---|---|
+| `git checkout -b x`, `git switch -c x` | Chạy `git fetch` rồi `git rebase --autostash @{u}` nhánh hiện tại trước. Rebase lỗi → `rebase --abort` và chặn lệnh. Không có remote/upstream → bỏ qua bước đó |
+| `git merge ...` khi đang ở `main`/`master`, `gh pr merge` | Bị chặn: nhắc `git push -u origin <branch> && gh pr create`, bạn tự merge PR |
+| `git push` lên `main`/`master` (`origin main`, `HEAD:main`, `git push` hoặc `git push origin HEAD` khi đang ở main) | Bị chặn |
+| `git push -u origin feat`, `git merge` trên nhánh feature, `git merge --abort` | Cho chạy |
+
+Cài: thêm vào mục `PreToolUse` trong `~/.claude/settings.json`:
+```json
+{ "matcher": "Bash", "hooks": [ { "type": "command", "command": "~/claude-ai-workflow/hooks/git-guard.sh", "timeout": 60 } ] }
 ```
 
 ## Rút kinh nghiệm (lessons)
