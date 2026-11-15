@@ -1,0 +1,15 @@
+# Báo cáo các đợt thay đổi
+
+Mỗi file là một đợt: vấn đề, nguyên nhân, cách sửa, bằng chứng và cách kiểm tra. Số tiền là **ước tính** theo `lib/pricing.jq`, không phải hoá đơn.
+
+| # | Ngày | Đợt | Commit |
+|---|---|---|---|
+| 1 | 2026-11-14 | [Giám sát agent bằng hook log](01-hook-log.md) | `dc5340e`, `d6397d3`, `3256a1a` |
+| 2 | 2026-11-14 | [Chặn polling bằng `sleep`](02-block-sleep-polling.md) | `fc4a12c` |
+| 3 | 2026-11-14 | [Tách cột token, thêm chi phí, cách làm tiếp](03-cost-columns-resume.md) | `f89ab69` |
+| 4 | 2026-11-14 | [Cost report và `/cost-review`](04-cost-report.md) | `056b511` |
+| 5 | 2026-11-14 | [Definition of Done](05-definition-of-done.md) | `f1a8656` |
+| 6 | 2026-11-14 | [Vừa làm vừa học](06-learning.md) | `061d36d` |
+| 7 | 2026-11-15 | [Giảm chi phí, tăng tự chủ, sandbox](07-cost-autonomy-sandbox.md) | `a203dd7` + đợt này |
+
+Mẫu cho đợt mới: `## Vấn đề` · `## Nguyên nhân` · `## Cách sửa` · `## Bằng chứng / kiểm tra` · `## Chưa làm / rủi ro`.

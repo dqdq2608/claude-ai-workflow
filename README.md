@@ -256,6 +256,16 @@ Lệnh Bash của mọi agent (Main, implementer, reviewer) chạy chung một s
   }
 }
 ```
+**Yêu cầu trên Linux (đã gặp trên Ubuntu 24.04).** Thiếu một trong hai thứ sau thì Claude Code chỉ in `⚠ Sandbox disabled` rồi chạy **không có sandbox**:
+1. `sudo apt install -y bubblewrap socat`
+2. AppArmor cho phép `bwrap` tạo user namespace (khi `kernel.apparmor_restrict_unprivileged_userns = 1`):
+   ```bash
+   printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile bwrap /usr/bin/bwrap flags=(unconfined) {\n  userns,\n  include if exists <local/bwrap>\n}\n' | sudo tee /etc/apparmor.d/bwrap
+   sudo apparmor_parser -r /etc/apparmor.d/bwrap
+   ```
+
+Kiểm tra: khởi động `claude` trong project, không còn cảnh báo trên; một domain ngoài danh sách bị chặn (`deny network-outbound`) và ghi file ngoài project báo `Read-only file system`.
+
 Khi đã chạy ổn trên vài project thì chuyển phần chung (`enabled`, domain dùng chung, `denyRead`) lên `~/.claude/settings.json`, project chỉ giữ domain riêng. `git push` qua SSH và GPU có thể bị chặn; khi đó Claude xin chạy ngoài sandbox.
 
 ## Hook khởi động session
