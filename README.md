@@ -39,7 +39,10 @@ hooks/
   git-guard.sh                # PreToolUse: fetch + rebase trước khi tạo nhánh; chặn merge/push vào main, phải qua PR
 docs/changes/                 # Báo cáo từng đợt thay đổi: vấn đề, nguyên nhân, cách sửa
 bin/
-  cost-report.sh              # Báo cáo chi phí của một project (markdown)
+  cost-report.sh              # Báo cáo chi phí của một project (markdown), kèm Outcomes by workflow version
+  benchmark.sh                # run/compare: đo workflow trên task cố định (tốn tiền)
+bench/tasks/                  # 3 task mẫu (small, medium, bugfix): repo/, prompt.txt, check.sh
+tests/                        # test của git-guard, cost-report, benchmark (chạy ./tests/<tên>.sh)
 lib/
   pricing.jq                  # Bảng giá và cách tính chi phí (dùng chung)
   report.jq                   # Định dạng report
@@ -242,6 +245,15 @@ Claude đọc report và transcript của các lượt chạy đắt nhất, r�
 
 Bảng giá dùng chung nằm ở `lib/pricing.jq` (cả hook lẫn report đều đọc file này). Khi giá thay đổi thì sửa ở đó.
 
+**3. Kết quả theo phiên bản workflow (mục Outcomes by workflow version).** Report đọc `git log --all --no-merges` của project, nối commit task (trailer `Task:`) với session qua trailer `Session:`, rồi in N, L, C, Cn, FPA, R, M, E, T cho từng phiên bản và một dòng verdict. Verdict chỉ mang tính tham khảo: khối lượng việc mỗi lần khác nhau, squash-merge làm mất trailer, task bị bỏ làm FPA lệch. Muốn chắc thì xác nhận bằng `bin/benchmark.sh`. `/cost-review` đọc bảng này và áp dụng cùng quy tắc.
+
+## Theo dõi chi phí
+
+- **Mỗi feature (miễn phí):** `bin/cost-report.sh . > docs/cost-report-<ngày>.md`, rồi `/cost-review`. Verdict trong report chỉ mang tính tham khảo.
+- **Mỗi thay đổi workflow (tốn tiền):** checkout từng phiên bản, chạy `bin/benchmark.sh run` cho từng bản, rồi `bin/benchmark.sh compare <A> <B>` (`A`, `B` là cột `wf` trong `bench.tsv`). Mỗi task·rep tốn khoảng $0.7–5.
+- Artifact từng lần chạy (thư mục làm việc, JSON của session con) nằm ở `~/.claude/logs/bench/`, kết quả ở `~/.claude/logs/bench.tsv`.
+- Trong lúc benchmark không dùng phiên Claude nào khác: file workflow đổi giữa chừng thì script dừng.
+
 ## Chặn polling bằng sleep
 
 Subagent và lệnh chạy nền sẽ tự báo khi xong, nên agent **không được** poll bằng `sleep`. Quy tắc này được ghi trong `CLAUDE.md`, `feature-workflow`, `implementer` và `reviewer`, và còn được chặn cứng bằng hook `hooks/block-sleep-polling.sh` (`PreToolUse`, matcher `Bash`).
@@ -272,6 +284,10 @@ Cài: thêm vào mục `PreToolUse` trong `~/.claude/settings.json`:
 ```json
 { "matcher": "Bash", "hooks": [ { "type": "command", "command": "~/claude-ai-workflow/hooks/git-guard.sh", "timeout": 60 } ] }
 ```
+
+## Commit, push và PR
+
+Trong Execute, session con commit từng task sau khi `verified` (Conventional Commits, chỉ stage file của task + `implementation-plan.md`, trailer `Task`, `Attempts`, `Review`, `Plan`, `Session`) và push nhánh sau mỗi phase gate, không hỏi. Cuối cùng session con kết thúc bằng `HANDOFF: done` và câu hỏi "Open a PR?"; bạn đồng ý thì nó chạy `gh pr create`. Không agent nào merge hay push vào `main`. Subagent không bao giờ commit/push. `git-guard.sh` chặn `git add -A|--all|-u|.` và `git commit -a`.
 
 ## Rút kinh nghiệm (lessons)
 

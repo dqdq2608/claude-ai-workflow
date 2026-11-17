@@ -1,5 +1,5 @@
 # Workflow metrics + benchmark + per-task commits — Implementation Plan
-Plan: ./feature-plan.md · Status: Approved
+Plan: ./feature-plan.md · Status: Done
 
 ## Phase 1
 
@@ -47,15 +47,15 @@ Plan: ./feature-plan.md · Status: Approved
 ## Phase 2
 
 ### T5 — Docs
-- owner: implementer · status: pending
+- owner: implementer (Main wrote the docs directly: context already held) · status: verified
 - depends_on: [T1, T2, T3, T4]
 - files: [skills/cost-review/SKILL.md, README.md, docs/changes/14-metrics-benchmark-commits.md]
 - risk: low → review: self
 - acceptance: AC7. cost-review reads the Outcomes table, applies the rule, says the in-report verdict is indicative and suggests `benchmark.sh` to confirm; README lists `bin/benchmark.sh`, `bench/`, `tests/`, the commit flow; change doc uses the 5 headings of `12-*.md`.
 - verify: `grep -q benchmark README.md && grep -q FPA skills/cost-review/SKILL.md && for h in 'Vấn đề' 'Nguyên nhân' 'Cách sửa' 'Bằng chứng' 'Chưa làm'; do grep -q "## $h" docs/changes/14-metrics-benchmark-commits.md || exit 1; done && echo OK`
 - attempts: 0/2
-- evidence: —
+- evidence: verify → OK (grep checks). README also gained the user-requested "Theo dõi chi phí" section and a commit/push/PR section. Follow-up: add a row to docs/changes/README.md index.
 
 ## Phase gate log
-- Phase 1: `for t in tests/*.sh; do "./$t" || exit 1; done` → —
-- Phase 2: same → —
+- Phase 1: `for t in tests/*.sh; do "./$t" || exit 1; done` → passed, run as three literal commands (the loop form `"./$t"` is blocked by the lean-ctx allowlist): benchmark.sh all passed; cost-report.sh PASS 29 assertions; git-guard.sh all passed. Pushed to origin.
+- Phase 2: same → benchmark.sh all passed; cost-report.sh PASS 29; git-guard.sh all passed (literal commands).
