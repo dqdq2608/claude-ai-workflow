@@ -15,14 +15,14 @@ Plan: ./feature-plan.md · Status: Approved
 - evidence: verify → OK; reviewer(opus) verified; minor finding (parent step 4 PR relay) fixed by Main in SKILL.md
 
 ### T2 — git-guard blocks bulk staging/commit (optional, A3)
-- owner: implementer (user declined the learning task) · status: in_progress
+- owner: implementer (user declined the learning task) · status: verified
 - depends_on: []
 - files: [hooks/git-guard.sh, tests/git-guard.sh]
 - risk: high (runs on every Bash call; false positive blocks work) → review: reviewer
 - acceptance: AC3. Exit 2: `git add -A`, `git add --all`, `git add -u`, `git add .`, `git commit -a -m x`, `git commit -am x`, `git commit --all`, `git -C d add -A`, `cd x && git add -A`. Exit 0: `git add -- a b`, `git add a.sh`, `git add ./a.sh`, `git add .gitignore`, `git add src/.hidden`, `git add src/`, `git commit -m "add -A later"`, heredoc commit message containing `git add .`, `git commit --amend`, `git commit --allow-empty -m x`, `git commit --author="a <b>" -m x`, `git stash -a`. Accepted limit (documented in the hook): `echo "git add -A"` is blocked. Existing: push main / merge on main / `gh pr merge` → 2; push feature branch → 0. Payloads use `cwd` = temp repo with main + feature branch.
 - verify: `bash tests/git-guard.sh`
 - attempts: 0/2
-- evidence: —
+- evidence: `./tests/git-guard.sh` → all passed (nested `bash` blocked by lean-ctx allowlist); reviewer(opus) verified. Follow-ups (minor, outside AC3): 2nd `git add`/`commit` in a compound cmd not checked; `add --update`/`-fA` not blocked; `commit -m"..-a.."` false positive.
 
 ### T3 — Report: run attempt/verdict + Outcomes by workflow version
 - owner: implementer · status: in_progress
