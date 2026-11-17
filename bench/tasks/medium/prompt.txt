@@ -1,0 +1,1 @@
+In this todo CLI (`python3 cli.py add <title> | list`), add completion tracking. New command `done <id>` marks that item done and saves it; an unknown id prints an error to stderr and exits with code 1. `list` lines become `<id>. [x] <title>` for done items and `<id>. [ ] <title>` for the rest. `list --pending` prints only items that are not done, same line format.

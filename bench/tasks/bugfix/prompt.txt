@@ -1,0 +1,1 @@
+Bug report: `stats.median([1, 2, 3, 4])` returns 3 but the median is 2.5; every even-length list is wrong. Fix it. `median` must still not modify its input, and must still raise ValueError on an empty list.

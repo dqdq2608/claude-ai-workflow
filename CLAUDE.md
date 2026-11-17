@@ -84,7 +84,7 @@ Skills are independent capabilities. Invoke them when the task benefits from the
 - Planning does not stop to ask: unexpected findings go to `Assumptions to confirm` (PROTOCOL). During Execute, stop and ask at Checkpoint C.
 - After approval, Main hands Execute to a headless `claude -p --model sonnet` session (`/feature-workflow` `### Hand-off`), one session per plan/milestone, so the chat context stays small.
 - Model ceiling: never use a model above Opus for any agent.
-- Git: before creating a branch, `git fetch` and rebase the current branch onto its upstream (the `git-guard.sh` hook does this). Never merge or push into `main`/`master` yourself, including `gh pr merge`: push the branch, open a PR, and let the user merge it.
+- Git: before creating a branch, `git fetch` and rebase the current branch onto its upstream (the `git-guard.sh` hook does this). Pre-authorized, no ask: commit each verified task / logical change (Conventional Commits unless the project documents another; stage files by name) and `git push` of non-main branches (skip when no remote). Ask before `gh pr create`. Never merge or push into `main`/`master` yourself, including `gh pr merge`: the user merges the PR. Subagents never commit or push.
 - No polling: never wait for subagents or background commands with `sleep` or repeated checks; the harness notifies on completion. For external waits (server, CI, deploy) use one command with a stop condition and a timeout.
 - Definition of Done: acceptance criteria met, `verify` passes (cite its output), and no files outside the task's `files` changed. Then stop:
   - no features, refactors, tests or docs beyond the acceptance criteria — note ideas as follow-ups instead;

@@ -29,6 +29,13 @@ branch=$(git -C "$dir" symbolic-ref --short -q HEAD)
 protected() { [[ "$1" == main || "$1" == master ]]; }
 block() { echo "Blocked: $1 Never merge into main/master yourself: push the branch and open a PR (git push -u origin <branch> && gh pr create), then let the user merge it." >&2; exit 2; }
 
+# 3. Bulk staging/commit: stage the task's files by name (`git add -A|--all|-u|.`, `git commit -a|--all`)
+# shortcut: regex on the stripped command, so `echo "git add -A"` is blocked too (accepted); upgrade to real parsing if that bites.
+if { [[ "$cmd" =~ ${g}add([^;&|]*) ]] && [[ "${BASH_REMATCH[4]}" =~ (^|[[:space:]])(-A|--all|-u|\.)([[:space:]]|$) ]]; } ||
+   { [[ "$cmd" =~ ${g}commit([^;&|]*) ]] && [[ "${BASH_REMATCH[4]}" =~ (^|[[:space:]])(--all|-[a-zA-Z]*a[a-zA-Z]*)([[:space:]]|$) ]]; }; then
+  echo "Blocked: bulk staging/commit (git add -A/--all/-u/., git commit -a). Stage the task's files by name (git add -- <file>...)." >&2; exit 2
+fi
+
 # 2. Merges and pushes into protected branches
 if [[ "$cmd" =~ ${s}gh[[:space:]]+pr[[:space:]]+merge ]]; then block "'gh pr merge'."; fi
 if [[ "$cmd" =~ ${g}merge([[:space:]]|$) ]] && ! [[ "$cmd" =~ merge[[:space:]]+--(abort|quit) ]] && protected "$branch"; then
