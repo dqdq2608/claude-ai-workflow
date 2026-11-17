@@ -38,6 +38,10 @@ def run_summary($main):
   | [ $all[] | select(.type == "assistant" and .message.id != null) ]
   | unique_by(.message.id) as $m
   | [ .[] | .timestamp // empty ] as $t
+  # Verdict word in the last assistant report (text or SubagentHandback message); first one by position, else "-".
+  | ([ $all[] | select(.type == "assistant") | [.message.content[]? | if .type == "text" then .text
+        elif .type == "tool_use" and .name == "SubagentHandback" then (.input.message // empty | tostring) else empty end]
+      | select(length > 0) | join(" ") ] | last // "") as $lt
   | if ($m | length) == 0 then empty else {
       calls: ($m | length),
       model: ($m | group_by(.message.model) | max_by(length) | .[0].message.model),
@@ -52,6 +56,7 @@ def run_summary($main):
       compacts: ($all | map(select(.subtype == "compact_boundary")) | length),
       handbacks: ($hb | length),
       handback_tok: (($hb | add // 0) / 4 | floor),   # estimate: chars / 4
+      verdict: ([$lt | ascii_downcase | match("verified|rejected|completed|blocked")] | .[0].string // "-"),
       start: ($t | first // ""),
       dur: (if ($t | length) > 1 then (($t | last | ts) - ($t | first | ts)) else 0 end)
     } end;

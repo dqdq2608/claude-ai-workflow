@@ -35,5 +35,8 @@ log="$HOME/.claude/logs/workflow-version.log"
   | {session: .[1], v: (.[4] + (if .[6] == "dirty" then "+dirty" else "" end))})' > "$tmp/stamps.json"
 git -C "$lib/.." log --format='%ct %h' 2>/dev/null | jq -Rs 'split("\n") | map(select(. != "") | split(" ") | {t: (.[0] | tonumber), h: .[1]})' > "$tmp/commits.json"
 
-jq -rs --arg project "$dir" --slurpfile stamps "$tmp/stamps.json" --slurpfile commits "$tmp/commits.json" \
+# Task commits come from the PROJECT's history (not the workflow repo); no repo -> empty -> outcomes show "-".
+git -C "$dir" log --all --no-merges --numstat --format='%x1e%H%x1f%ct%x1f%B%x1f' > "$tmp/git.txt" 2>/dev/null || : > "$tmp/git.txt"
+
+jq -rs --arg project "$dir" --rawfile git "$tmp/git.txt" --slurpfile stamps "$tmp/stamps.json" --slurpfile commits "$tmp/commits.json" \
   -f "$lib/report.jq" "$tmp/runs.jsonl"
