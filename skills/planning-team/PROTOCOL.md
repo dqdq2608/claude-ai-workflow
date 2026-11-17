@@ -1,0 +1,66 @@
+# Planning team protocol
+
+Shared by the planning skills. Read it when the calling planning skill says to run the planning team.
+
+## 1. Purpose
+The user prompts once. The planning team critiques the draft among itself. The user receives one final plan at the existing approval gate. No questions to the user mid-planning.
+
+## 2. Profiles
+- `project`:
+  - always: architect-reviewer (Opus), test-strategist (Sonnet), requirements-critic (spawn with `model: opus`);
+  - security-reviewer when there is auth or sensitive data;
+  - Explore (`model: haiku`) only when reference code or docs exist.
+- `feature`:
+  - always: Explore (`model: haiku`) and requirements-critic (Sonnet, its default);
+  - architect-reviewer and test-strategist per the calling skill's triggers;
+  - security-reviewer when relevant.
+
+## 3. No mid-planning questions
+- Missing information: pick the safest/smallest reasonable default and record it as an assumption.
+- Only escape hatch: the prompt names no deliverable at all. Ask exactly one question before drafting.
+- Ambiguous project-vs-feature scope: default to `feature` if the cwd is a repo with code, else `project`; record it as an assumption. An explicitly invoked skill is always respected.
+
+## 4. Lessons (before Round 1)
+- Main reads the project's `CLAUDE.md` `## Known pitfalls` and the lines of `~/.claude/lessons.md` whose key starts with `plan-`.
+- Main pastes only the lines relevant to each reviewer's role into that reviewer's packet. Reviewers never read the ledger.
+- Lesson sources during planning:
+  - (a) the user corrects an assumption at the approval gate;
+  - (b) the user picks differently from Main's recommendation in Unresolved disagreements;
+  - (c) a reviewer repeats the same finding across plans;
+  - (d) an Execute failure whose root cause is in the plan (e.g. vague acceptance).
+- Record with the existing ledger format `date | project | key | root cause | fix`, key prefixed `plan-`. Promotion rules are unchanged (≥ 2 in a project → Known pitfalls; ≥ 2 projects or a workflow cause → propose a workflow diff).
+
+## 5. Round 1
+- All reviewers of the profile run in parallel and independently, spawned in one message.
+- Each receives the draft (path) + the user's request verbatim + its relevant lesson lines.
+- None sees another's output.
+- Main integrates the findings and revises the draft; findings are not accepted blindly.
+- Integrate all findings of a round in one pass: before approval, one rewrite of a plan file costs less than many small Edits (each one grows Main's context).
+
+## 6. Round 2
+Runs only if a reviewer returned `disagree`, a finding is a blocker (security-reviewer: `critical`/`high` counts as blocker; test-strategist: a criterion with no test), or two reviewers conflict. Otherwise stop after Round 1.
+- Conflict: each side receives the other side's point verbatim + Main's revised text.
+- A blocker or a lone `disagree` with no conflict goes back to the same reviewer with the delta only.
+- Reply format: `keep | concede` + 1 line per point.
+- Mechanism: `SendMessage` to the same reviewer (it keeps its context). If unavailable, spawn a fresh reviewer with only the disputed points + the relevant text.
+- There is no Round 3.
+
+## 7. Unresolved disagreements
+Whatever is still disputed after Round 2 goes into a plan section `Unresolved disagreements`: option A vs B, each side's reason, Main's recommendation. The user decides at the gate.
+
+## 8. Assumptions to confirm
+Required plan section, one line per assumption:
+`A<n>: assumption · basis · if wrong, what changes · impact small|large`
+
+It must include every trigger that formerly stopped planning:
+- work outside the request;
+- a new dependency;
+- a schema change/migration;
+- a breaking API change;
+- an architecture, dependency direction or data ownership change;
+- the codebase contradicting the request;
+- an unusual convention affecting the design;
+- no tests or no runnable test command (that task gets `verify: unverified`).
+
+## 9. Final response
+In chat, not only in the file, list every former-stop trigger, every large-impact assumption and the unresolved disagreements, so approval explicitly covers them and is never a rubber stamp. The approval gate itself is unchanged.

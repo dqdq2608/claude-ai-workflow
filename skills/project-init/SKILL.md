@@ -11,7 +11,7 @@ Create a decision-ready `plan.md` for a new project. This is a planning workflow
 
 ## Workflow
 
-Ask focused conversational questions one decision area at a time. Reuse information already supplied. If an answer is unknown, record it as an open question or propose a labeled default.
+Do not ask the user during planning; derive everything from the prompt. Follow `~/.claude/skills/planning-team/PROTOCOL.md` (profile `project`). Record unknowns as assumptions with a labeled default.
 
 ### 1. Project intent and constraints
 
@@ -22,6 +22,8 @@ Establish:
 - In-scope, out-of-scope, and likely future scope.
 - Constraints: deadline, budget, team capability, hosting, compliance, integrations, and operational limits.
 - Preferred stack versus hard technical constraints.
+
+The user's prompt should state the goal, users and constraints (stack, deadline, budget). A one-line prompt produces a long `Assumptions to confirm` list.
 
 ### 2. Domain boundaries
 
@@ -44,7 +46,7 @@ Explain meaningful alternatives and trade-offs. Avoid speculative microservices 
 
 ### 4. Architecture review
 
-When a meaningful architecture proposal exists, spawn the `architect-reviewer` subagent (it applies the `architecture-review` skill independently). Ask it to challenge:
+When a meaningful architecture proposal exists, run this as Round 1 of PROTOCOL profile `project`, in parallel with `test-strategist` (§7) and `requirements-critic` (spawn with `model: opus`). Spawn the `architect-reviewer` subagent (it applies the `architecture-review` skill independently). Ask it to challenge:
 - Boundary and responsibility allocation.
 - Coupling, cohesion, dependency direction.
 - Data ownership and consistency.
@@ -52,11 +54,11 @@ When a meaningful architecture proposal exists, spawn the `architect-reviewer` s
 - Failure modes, scaling assumptions, and operational complexity.
 - Simpler alternatives and likely overengineering.
 
-Integrate findings into the plan. Mark unresolved disagreements as open decisions; do not treat reviewer output as automatically correct.
+Integrate findings into the plan. Record unresolved disagreements under `Unresolved disagreements`; do not treat reviewer output as automatically correct.
 
 If the subagent is unavailable, invoke `/architecture-review` directly, or perform a clearly labeled lightweight review.
 
-If the reviewer returns `disagree`, or the design needs something the user did not ask for (extra service, datastore, external dependency), stop and ask the user with options and a recommendation before continuing.
+A `disagree`, a blocker or a conflict goes to PROTOCOL Round 2; anything still open goes to `Unresolved disagreements`; anything the user did not ask for (extra service, datastore, external dependency) goes to `Assumptions to confirm`.
 
 ### 5. Data store and conceptual model
 
@@ -68,7 +70,7 @@ For each module, state responsibility, inputs/outputs, dependencies, data owners
 
 ### 7. Test strategy
 
-Once core requirements and boundaries are clear, spawn the `test-strategist` subagent (or invoke `/test-strategy` directly if unavailable). It may run in parallel with `architect-reviewer` when both have enough input. Ask it to propose:
+Once core requirements and boundaries are clear, run this as Round 1 of PROTOCOL profile `project`, in parallel with `architect-reviewer` and `requirements-critic` (spawned with `model: opus`). Spawn the `test-strategist` subagent (or invoke `/test-strategy` directly if unavailable). Ask it to propose:
 - Test levels and what each level proves.
 - Critical business scenarios and acceptance tests.
 - Unit/integration/feature/API test boundaries.
@@ -127,6 +129,12 @@ Unanswered questions, assumptions to validate, material risks, and mitigations.
 ## Build Steps
 Ordered checklist with `--problem`, `--type`, dependencies, and completion criteria.
 
+## Assumptions to confirm
+Per the format in `~/.claude/skills/planning-team/PROTOCOL.md`.
+
+## Unresolved disagreements
+A vs B, reasons, and Main's recommendation.
+
 ## Facts, Assumptions, Recommendations, and Decisions
 Keep these categories distinct.
 
@@ -143,5 +151,5 @@ Once approved, approval covers only the reviewed scope. Confirm the first milest
 
 After approval:
 1. **Sandbox.** Propose `<project>/.claude/settings.json` with only the project-specific network domains the stack needs (dataset/model hosts, package registries not in the global list, APIs), e.g. `{"sandbox": {"network": {"allowedDomains": ["huggingface.co"]}}}`. The global `~/.claude/settings.json` holds `enabled`, shared domains and `denyRead`. Write it only after the user approves; note hardware access (GPU, USB) the sandbox may block. On Linux the sandbox silently turns off (`⚠ Sandbox disabled` at startup) unless `bubblewrap` and `socat` are installed and AppArmor allows `bwrap` user namespaces; if that warning appears, point the user to the README "Sandbox" section instead of assuming it is enforced.
-2. Break the first milestone into `docs/plans/milestone-<N>-implementation-plan.md` using the task schema, risk rules and template from `~/.claude/skills/feature-workflow/SKILL.md`, confirm it with the user, then run it with that skill's **Stage 2 — Execute** (single writer, parallel only on disjoint write-sets, independent review for high risk, phase gate, checkpoints, Finish incl. lessons).
-3. Repeat per milestone, each in a fresh context: at the end of a milestone tell the user to `/clear` and say `tiếp tục`; the `SessionStart` hook points the new context at the next active plan.
+2. Break the first milestone into `docs/plans/milestone-<N>-implementation-plan.md` using the task schema, risk rules and template from `~/.claude/skills/feature-workflow/SKILL.md`, confirm it with the user, then hand it off per that skill's Stage 2 `### Hand-off` (a headless Sonnet session runs **Stage 2 — Execute**: single writer, parallel only on disjoint write-sets, independent review for high risk, phase gate, checkpoints, Finish incl. lessons).
+3. Repeat per milestone: when the user says `tiếp tục`, start a new headless session for the next milestone via Hand-off; the `SessionStart` hook points it at the active plan.

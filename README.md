@@ -6,7 +6,8 @@ Gói cấu hình global cho Claude Code: lập kế hoạch có kiểm soát (ap
 - **Dependency-aware:** chỉ chạy song song khi task độc lập và không ghi trùng file.
 - **`implementation-plan.md`:** lưu task, dependencies, owner, trạng thái. Chỉ Main Agent được ghi.
 - **Review độc lập:** Implementer báo `completed`, Reviewer xác nhận `verified` hoặc `rejected`. Bắt buộc với Core Domain và thay đổi rủi ro cao.
-- **Checkpoint:** sau Explore, sau Plan và trong Execute, gặp điểm bất thường thì dừng lại hỏi user.
+- **Team plan tự phản biện:** khi lập plan, Main và các reviewer tự phản biện nhau theo `skills/planning-team/PROTOCOL.md`, không hỏi user giữa chừng. User chỉ thấy một plan cuối, có mục "Assumptions to confirm" và "Unresolved disagreements". Ngoại lệ: prompt không nêu sản phẩm cần làm thì Main hỏi đúng một câu.
+- **Checkpoint C:** trong Execute, gặp sự cố thì dừng lại hỏi user.
 - **Model ceiling:** không agent nào dùng model cao hơn Opus.
 
 ## Nội dung
@@ -16,6 +17,7 @@ CLAUDE.md                     # Policy global (planning gate, orchestration)
 agents/
   architect-reviewer.md       # opus,   read-only: challenge kiến trúc
   test-strategist.md          # sonnet, read-only: map acceptance → tests
+  requirements-critic.md      # sonnet, read-only: đối chiếu plan với yêu cầu
   implementer.md              # sonnet (opus chỉ ở lần thử 2 của task high-risk): làm 1 task
   reviewer.md                 # sonnet (opus cho Core Domain/high-risk), không Edit/Write: verify 1 task
   security-reviewer.md        # opus,   read-only: review bảo mật
@@ -28,6 +30,8 @@ skills/
   test-strategy/              # Phương pháp thiết kế test (agent đọc khi chạy)
   cost-review/                # Phân tích cost report, đề xuất giảm chi phí
   code-map/                   # Quét codebase cũ 1 lần → docs/architecture.md (C4 + code map)
+  planning-team/              # Team plan tự phản biện (không có SKILL.md, agent đọc khi chạy)
+    PROTOCOL.md               #   protocol team plan dùng chung
 hooks/
   log-subagent.sh             # SubagentStop: ghi agents.log (token, chi phí)
   block-sleep-polling.sh      # PreToolUse: chặn poll bằng sleep
@@ -64,7 +68,9 @@ for f in agents/*.md; do ln -sf "$PWD/$f" ~/.claude/agents/; done
 for d in skills/*/; do ln -sfn "$PWD/${d%/}" ~/.claude/skills/; done
 ```
 
-Mở phiên Claude Code mới, gõ `/agents` để thấy 5 agent, và gõ `/` để thấy các skill.
+Thư mục `skills/planning-team/` cũng cần symlink riêng: chạy lại vòng `for d in skills/*/` ở trên. Cài bằng `cp -r skills/*` thì đã có sẵn. Execute headless cần `claude` nằm trong allowlist của shell nếu bạn dùng lean-ctx (`lean-ctx allow claude`).
+
+Mở phiên Claude Code mới, gõ `/agents` để thấy các agent, và gõ `/` để thấy các skill.
 
 ## Sử dụng
 
@@ -81,10 +87,10 @@ claude
 ```
 
 1. Claude hỏi yêu cầu lần lượt từng mảng: mục tiêu, người dùng, ràng buộc, stack.
-2. Claude đề xuất kiến trúc. `architect-reviewer` và `test-strategist` review song song.
-3. Claude viết `plan.md` và **chờ bạn duyệt**. Đến bước này chưa có code.
+2. Claude đề xuất kiến trúc. `architect-reviewer`, `test-strategist` và `requirements-critic` (Opus ở profile project) phản biện song song (Round 1). Chỉ khi có bất đồng, blocker hoặc xung đột thì Main mới mở Round 2 qua SendMessage; không có Round 3.
+3. Claude viết `plan.md` và **chờ bạn duyệt**. Đến bước này chưa có code. Plan có mục "Assumptions to confirm" và "Unresolved disagreements".
 4. Sau khi duyệt, Claude tách milestone đầu thành `docs/plans/implementation-plan.md` để bạn xác nhận.
-5. Claude thực thi theo Stage 2 của `feature-workflow`, rồi lặp lại cho từng milestone.
+5. Main mở một session headless Sonnet (`claude -p --model sonnet`) để Execute theo Stage 2 của `feature-workflow`. Mỗi milestone là một session mới.
 
 ### Vào một codebase cũ lần đầu
 ```bash
@@ -109,14 +115,12 @@ cd existing-project && claude
 /feature-workflow Thêm <tính năng>: <hành vi mong muốn, tiêu chí chấp nhận>
 ```
 
-1. **Explore:** Claude đọc code liên quan.
-   - **Checkpoint A:** gặp điểm lạ thì hỏi bạn.
-2. **Plan:** Claude đưa ra thiết kế, review khi cần, rồi chia task.
-   - **Checkpoint B:** cần dependency mới, migration, thay đổi gây break API hoặc việc ngoài yêu cầu thì hỏi bạn.
+1. **Explore:** Claude đọc code liên quan. Điểm lạ không hỏi bạn ngay mà ghi vào "Assumptions to confirm".
+2. **Plan:** Claude đưa ra thiết kế rồi chia task. Các reviewer phản biện theo 2 vòng như mục A. Cần dependency mới, migration, thay đổi gây break API hoặc việc ngoài yêu cầu cũng vào "Assumptions to confirm" và được nêu lại trong câu trả lời cuối.
 3. Claude viết 2 file và **chờ bạn duyệt**:
    - `docs/plans/features/feature-<slug>/feature-plan.md`
    - `docs/plans/features/feature-<slug>/implementation-plan.md`
-4. **Execute:**
+4. **Execute:** sau khi duyệt, Main chạy nền `claude -p --model sonnet --permission-mode auto --session-id <uuid> --output-format stream-json --verbose "tiếp tục — headless Execute ..." < /dev/null`. Log ở `~/.claude/logs/exec/`. Dòng cuối của session con là `HANDOFF: done|checkpoint|blocked|failed`. Main chuyển checkpoint cho bạn rồi cho session con chạy tiếp bằng `--resume`. Mỗi milestone là một session mới. Nếu không chạy được headless: `/clear`, `/model sonnet`, rồi `tiếp tục — headless Execute`.
    - Các implementer chạy song song theo phase.
    - Task rủi ro cao qua reviewer, thêm security-reviewer khi liên quan bảo mật.
    - Cuối mỗi phase chạy build và toàn bộ test (phase gate).
@@ -146,14 +150,15 @@ Quyết định quan trọng phải nằm trong file plan, vì `/clear` xoá l�
 ### Phân bổ model
 | Vai trò | Model |
 |---|---|
-| Main: lập plan, Checkpoint A/B | Opus (mặc định của bạn) |
-| Main: Execute plan đã duyệt | Sonnet (`/model sonnet`) |
+| Main: lập plan, điều phối phản biện | Opus (mặc định của bạn) |
+| Execute plan đã duyệt | Sonnet, session headless do Main mở (`claude -p --model sonnet`) |
 | Explore quét code ban đầu | Haiku. Main tự đọc lại file quan trọng trước khi quyết định |
 | `runner`: nhiều lệnh lặt vặt hoặc output dài thay Main (git check khi Resume, env/data check) | Haiku |
 | `implementer` | Sonnet. Task high-risk bị rejected lần 1 thì lần 2 dùng Opus |
 | `reviewer`, `security-reviewer` | Opus cho Core Domain/high-risk |
 | `architect-reviewer` | Opus |
 | `test-strategist` | Sonnet |
+| `requirements-critic` | Sonnet (Opus cho project) |
 
 ## Quy tắc chính
 

@@ -10,7 +10,7 @@ Classify substantial requests before acting:
 - **Existing-project feature**: a meaningful new capability or cross-cutting change in an existing codebase. Use `/feature-workflow`.
 - **Small task**: a localized bug fix, typo, minor refactor, or simple configuration change. Do not force a full planning workflow unless the user requests it.
 
-If scope is ambiguous, ask one concise clarifying question. Respect explicit skill invocation.
+If project-vs-feature scope is ambiguous, default to feature when the cwd is a repo with code, otherwise project, and record it as an assumption with impact large, also stated in the first reply (per `~/.claude/skills/planning-team/PROTOCOL.md`). Respect explicit skill invocation.
 
 ## 2. Planning gate
 
@@ -62,6 +62,7 @@ Skills are independent capabilities. Invoke them when the task benefits from the
 - Use `/project-init` to gather requirements and produce the project baseline.
 - Spawn `architect-reviewer` (applies `/architecture-review`) after a meaningful architecture proposal exists, before finalizing the project plan.
 - Spawn `test-strategist` (applies `/test-strategy`) after requirements and major system boundaries are sufficiently clear, before finalizing the roadmap.
+- The planning team follows `~/.claude/skills/planning-team/PROTOCOL.md` (profile `project`: rounds ≤ 2, no mid-planning questions, lessons). `requirements-critic` always runs.
 - Integrate their findings into `plan.md`; avoid creating duplicate plans.
 
 ### During feature planning and execution
@@ -71,6 +72,7 @@ Skills are independent capabilities. Invoke them when the task benefits from the
 - Use `lean-context` principles: inspect narrowly, follow relevant dependencies, summarize evidence, and avoid loading unrelated files.
 - Spawn `architect-reviewer` when the feature crosses module boundaries, changes dependency direction, introduces abstractions, alters data ownership, or has meaningful reliability/security/performance implications.
 - Spawn `test-strategist` for features with business rules, persistence, API contracts, integrations, authorization, asynchronous behavior, or regression risk.
+- The planning team follows `~/.claude/skills/planning-team/PROTOCOL.md` (profile `feature`: rounds ≤ 2, no mid-planning questions, lessons). `requirements-critic` always runs.
 - Integrate findings into `feature-plan.md`. Do not create duplicate documents unless the user asks.
 
 ### Orchestration (execution of approved plans)
@@ -79,7 +81,8 @@ Skills are independent capabilities. Invoke them when the task benefits from the
 - Keep Main's context small: delegate search to `Explore` (haiku), code plus the task's `verify` run and report to `implementer`, batches of routine commands or long-output checks to `runner` (haiku); a single short command (phase gate with quiet output, `git status`) Main runs itself. Main edits plan files with `Edit`, not whole-file rewrites.
 - Phases run sequentially; tasks within a phase run in parallel only when independent and their declared `files` do not overlap. Shared files (lockfiles, manifests, migrations, registries, shared config) are always sequential.
 - `implementer` reports `completed`; `reviewer` (and `security-reviewer` when relevant) independently returns `verified` or `rejected`. Independent review is mandatory for Core Domain and high-risk tasks.
-- After Explore, after Plan, and during Execute, stop and ask the user when something unexpected appears (see `/feature-workflow` checkpoints A/B/C).
+- Planning does not stop to ask: unexpected findings go to `Assumptions to confirm` (PROTOCOL). During Execute, stop and ask at Checkpoint C.
+- After approval, Main hands Execute to a headless `claude -p --model sonnet` session (`/feature-workflow` `### Hand-off`), one session per plan/milestone, so the chat context stays small.
 - Model ceiling: never use a model above Opus for any agent.
 - Git: before creating a branch, `git fetch` and rebase the current branch onto its upstream (the `git-guard.sh` hook does this). Never merge or push into `main`/`master` yourself, including `gh pr merge`: push the branch, open a PR, and let the user merge it.
 - No polling: never wait for subagents or background commands with `sleep` or repeated checks; the harness notifies on completion. For external waits (server, CI, deploy) use one command with a stop condition and a timeout.
@@ -93,7 +96,7 @@ Skills are independent capabilities. Invoke them when the task benefits from the
 - Prefer an already installed skill when its description matches the task.
 - Do not duplicate or overwrite an installed skill with the same name without inspecting it and asking the user.
 - `ponytail` is not assigned a mandatory role by this policy. Inspect its actual description/instructions before deciding where it belongs.
-- Do not assume a skill exists merely because this policy references its name. If `/architecture-review` or `/test-strategy` is unavailable, tell the user and offer to create/install it or perform the analysis directly if they approve.
+- Do not assume a skill exists merely because this policy references its name. If `/architecture-review` or `/test-strategy` is unavailable, perform the analysis directly, record that under `Assumptions to confirm`, and offer to create/install it at the approval gate.
 
 ## 7. Adaptive planning
 
@@ -117,4 +120,4 @@ Do not silently expand scope.
 
 ## 9. Final planning response
 
-State the plan path, scope, major design decisions, risks, open questions, and whether architecture/test reviews were performed. Make clear that implementation has not started. Ask for explicit approval or requested revisions.
+State the plan path, scope, major design decisions, risks, open questions, `Assumptions to confirm` (every former stop trigger and large-impact assumption), `Unresolved disagreements`, and whether architecture/test reviews were performed. Make clear that implementation has not started. Ask for explicit approval or requested revisions.
