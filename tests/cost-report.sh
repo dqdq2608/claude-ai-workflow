@@ -70,6 +70,11 @@ verdict() { # texts... (one assistant message each) -> verdict of the run
 eq "verdict verified" "$(verdict 'ok, Verified.')" verified
 eq "verdict rejected" "$(verdict 'Rejected: bad')" rejected
 eq "verdict none" "$(verdict 'nothing')" -
+eq "verdict line wins over prose" "$(verdict 'the child stops at a blocker.
+Verdict: agree-with-changes')" agree-with-changes
+eq "status line" "$(verdict 'task: T1
+status: completed
+notes: was blocked earlier')" completed
 eq "verdict empty text" "$(verdict '')" -
 eq "verdict last text wins" "$(verdict 'verified' 'rejected')" rejected
 eq "verdict both words" "$(verdict 'blocked, then verified')" blocked

@@ -103,7 +103,7 @@ def parse_git: [ $git | split("\u001e")[] | select(length > 0) | split("\u001f")
   "- Output share of cost: \($T.usd_out | pct($T.usd))",
   "- Cache write share of input tokens: \($T.cw | pct($T.in + $T.cw + $T.cr))",
   "- Subagent runs with > 50 API calls (possible looping/polling): \($subs | map(select(.calls > 50)) | length)",
-  "- Repeated agent+task (possible rejected attempts): " + ($subs | group_by(.agent + "|" + (((.desc | capture("^(?<id>T[0-9]+)\\b") | .id)?) // .desc)) | map(select(length > 1) | "\(.[0].agent) “\(.[0].desc | cell)” ×\(length)") | if length == 0 then "none" else join("; ") end),
+  "- Repeated agent+task (possible rejected attempts): " + ($subs | group_by(.session + "|" + .agent + "|" + (((.desc | capture("^(?<id>T[0-9]+)\\b") | .id)?) // .desc)) | map(select(length > 1) | "\(.[0].agent) “\(.[0].desc | cell)” ×\(length)") | if length == 0 then "none" else join("; ") end),
   "",
   "## By workflow version",
   "Compare versions on these per-unit numbers, not totals (workload differs). `≈hash` = inferred from the workflow commit at session start; a plain hash = stamped by the SessionStart hook.",
