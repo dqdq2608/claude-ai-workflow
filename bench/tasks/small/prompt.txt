@@ -1,0 +1,1 @@
+Add a `--words` option to textstat.py: with `--words` the program prints the number of whitespace-separated words read from stdin instead of the line count. Without the option the behaviour stays the same.
