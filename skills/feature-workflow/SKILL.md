@@ -13,13 +13,13 @@ Small tasks (localized fix, typo, minor refactor, simple config) skip this skill
 
 ## Stage 1 — Plan
 
-Ask one focused question at a time when user input is needed. Reuse known context.
+Do not ask the user during Stage 1 (except the PROTOCOL's single no-deliverable question). Follow `~/.claude/skills/planning-team/PROTOCOL.md` (profile `feature`); record missing information as assumptions. Reuse known context.
 
 ### 1. Clarify intent
-Business problem, actors, expected behavior, business rules, acceptance criteria, in/out of scope, constraints, compatibility requirements. Separate what the user stated from your interpretation. Record the original request verbatim; it is the baseline for scope checks.
+Business problem, actors, expected behavior, business rules, acceptance criteria, in/out of scope, constraints, compatibility requirements. Derive these from the prompt instead of asking. Separate what the user stated from your interpretation. Record the original request verbatim; it is the baseline for scope checks.
 
 ### 2. Explore
-Read relevant `CLAUDE.md` (including its `## Known pitfalls`), `AGENTS.md`, README, architecture and contribution docs. **Map first:** if `docs/architecture.md` or `plan.md` has a code map, use it to pick the containers/paths the request touches and read those directly; send `Explore` only for what the map does not cover (or to check a map you suspect is stale). No map yet → suggest `/code-map` to the user (one-time map of the whole repo); if they decline, have `Explore` map only the affected area and put it in `feature-plan.md`. Delegate broad sweeps (locating files, call sites, conventions, test commands) to the built-in `Explore` agent with `model: haiku`; do not run that search yourself. Treat its findings as locations, not conclusions: before a design decision, read the critical-path files it pointed to yourself:
+Read relevant `CLAUDE.md` (including its `## Known pitfalls`), `AGENTS.md`, README, architecture and contribution docs. **Map first:** if `docs/architecture.md` or `plan.md` has a code map, use it to pick the containers/paths the request touches and read those directly; send `Explore` only for what the map does not cover (or to check a map you suspect is stale). No map yet → do not wait: `Explore` maps only the affected area into `feature-plan.md`, and you suggest `/code-map` (one-time map of the whole repo) in the final report. Delegate broad sweeps (locating files, call sites, conventions, test commands) to the built-in `Explore` agent with `model: haiku`; do not run that search yourself. Treat its findings as locations, not conclusions: before a design decision, read the critical-path files it pointed to yourself:
 - Entry points (routes, controllers, handlers, commands, consumers)
 - Application/domain services and models
 - Persistence: repositories, schema, migrations, indexes
@@ -28,14 +28,14 @@ Read relevant `CLAUDE.md` (including its `## Known pitfalls`), `AGENTS.md`, READ
 
 Follow the dependency path from entry point to persistence. Record evidence and gaps. Never invent paths or claim to have run something you did not run.
 
-### 3. Checkpoint A — after Explore
-Stop and ask the user (options + your recommendation) if any of these hold:
+### 3. Assumptions after Explore
+Record under `Assumptions to confirm` (see PROTOCOL) if any of these hold:
 - The codebase contradicts the request or an initial assumption
 - An unusual convention that affects the design
 - The area to change has no tests, or there is no runnable test command
 - A requirement has two or more readings that lead to different designs
 
-Otherwise continue without asking.
+Otherwise continue.
 
 ### 4. Impact and design
 Map the flow, e.g. `[Actor] --(request)--> [Entry] --(call)--> [Logic] --(read/write)--> [Data owner]`. When it crosses ≥ 3 components or has async/transaction/retry behavior, draw it as a Mermaid `sequenceDiagram` using the code-map aliases (`~/.claude/skills/architecture-review/diagrams.md`). If the design adds, removes or renames a container/component or relationship, include updating the diagram + code map (`docs/architecture.md` if it exists, else `plan.md`) in a task's `files`.
@@ -45,15 +45,16 @@ Present the recommended design and meaningful alternatives with trade-offs. Pref
 ### 5. Reviews
 - Spawn `architect-reviewer` when the feature crosses module boundaries, changes dependency direction or data ownership, adds a significant abstraction, or has security/reliability/performance implications.
 - Spawn `test-strategist` when the feature has business rules, persistence, APIs, integrations, authorization, async work, or regression risk.
-They are independent and may run in parallel. Integrate findings; do not accept them blindly. Record disagreements.
+- Spawn `requirements-critic` always.
+Rounds, stop rule and lessons follow PROTOCOL (profile `feature`). Reviewers are independent and run in parallel. Integrate findings; do not accept them blindly. Record disagreements under `Unresolved disagreements`.
 
 ### 6. Build the task list
 Split the work into tasks using the schema below. For each task set `files` (write-set), `depends_on`, `risk`, `acceptance`, `verify`. Group into phases: a phase contains tasks whose dependencies are all in earlier phases.
 
 Learning task: propose one task as `owner: human` — preferably a Core Domain or high-risk task small enough to finish in one sitting (≤ ~3 files), so the user learns the core logic. Its review is at least `reviewer`. The user can decline or pick another task at approval; then set it back to `implementer`.
 
-### 7. Checkpoint B — after Plan
-Stop and ask the user (options + recommendation) if any of these hold:
+### 7. Assumptions after Plan
+Record under `Assumptions to confirm` (see PROTOCOL) if any of these hold:
 - The plan contains work not in the original request (module, task, endpoint, migration outside the request)
 - A new dependency, schema change/migration, or breaking API change is needed
 - Architecture, dependency direction, or data ownership changes
@@ -64,7 +65,7 @@ Write, unless the repository has its own planning convention (inspect existing t
 - `docs/plans/features/feature-<slug>/feature-plan.md`
 - `docs/plans/features/feature-<slug>/implementation-plan.md`
 
-Then report: plan paths, scope, key design decisions, risks, open questions, which reviews ran. State that implementation has not started. Ask for explicit approval. Silence is not approval.
+Then report: plan paths, scope, key design decisions, risks, open questions, which reviews ran. In the chat response also list everything PROTOCOL requires: former-stop triggers, large-impact assumptions, unresolved disagreements; plus the `/code-map` suggestion when there was no map. State that implementation has not started. Ask for explicit approval. Silence is not approval.
 
 Do not edit application code, run migrations, or install dependencies before approval.
 
@@ -74,7 +75,32 @@ Do not edit application code, run migrations, or install dependencies before app
 
 Start only when `feature-plan.md` approval status is `Approved` by the user. Approval covers only the reviewed scope.
 
-Once approved, the plan files carry everything Execute needs, so suggest the user start Execute in a fresh context: `/clear`, then `/model sonnet` (coordination of an approved plan does not need Opus), then `tiếp tục`. A `SessionStart` hook points the new context at the active plan; continue with **Resume** below.
+### Hand-off
+**Role.** The child's launch prompt contains `headless Execute`.
+- Your prompt contains `headless Execute` → you are the **child**: skip the parent steps; follow **Resume**, then the rest of Stage 2, plus the child rules below.
+- Otherwise you are the **parent** (the chat session). Whenever Execute would start or continue (after approval, or when the user says `tiếp tục`, even though the `SessionStart` hook says "follow Resume"), do the parent steps instead. Never run Resume or the Per-task loop yourself; those belong to the child.
+
+**Parent steps** (a fresh headless Sonnet session runs Execute, so the chat context stays small):
+1. From the project root, Bash with `run_in_background: true`:
+   ```bash
+   u=$(cat /proc/sys/kernel/random/uuid)   # macOS: uuidgen
+   d=~/.claude/logs/exec; mkdir -p $d
+   claude -p --model sonnet --permission-mode auto --session-id $u --output-format stream-json --verbose "tiếp tục — headless Execute (Hand-off rule for the child)" < /dev/null > $d/$u.jsonl 2> $d/$u.err
+   ```
+   Shell variables do not persist between Bash calls: write the literal uuid in your reply to the user and reuse it (and `d=~/.claude/logs/exec`) in every later command.
+2. Wait for the completion notification; do not poll. Then read only the newest output file (`$d/$u.jsonl`, or `$d/$u-<n>.jsonl` after the n-th resume):
+   - `tail -1 <newest> | jq -r '.is_error, .subtype, .result'`
+   - `grep -c 'Sandbox disabled' $d/$u.err` — if > 0, tell the user the child ran without the sandbox and point them to the README "Sandbox" section.
+
+   Tell the user 3–5 lines. Read the stream file earlier only if the user asks for progress.
+3. The child's last line is `HANDOFF: done | checkpoint | blocked | failed`. If `is_error` is true, the subtype is not `success`, or the status is missing or unknown, treat it as `checkpoint`.
+4. On `checkpoint`/`blocked`: relay the question to the user. When the user answers (e.g. "done" for a human task), resume the child with that answer, in the background from the same cwd (sessions are stored per project): `claude -p --resume $u --model sonnet --permission-mode auto --output-format stream-json --verbose "<user's answer>" < /dev/null > $d/$u-<n>.jsonl 2>> $d/$u.err` (n = 2, 3, …). On `done`: report the result; for the next milestone or plan, start a new child with a new uuid.
+
+While the child runs, the parent writes no repo file and runs no git command; the child owns the working tree and the plan files (single writer). If closing the chat kills the child, the user says `tiếp tục` and the parent launches a new child (new uuid), which resumes from the plan files.
+
+**Child rules** (headless): ending a turn ends the process. Run subagents in the foreground: parallel tasks are several Agent calls in one message, never `run_in_background`. This overrides "just end the turn" in **No polling**. End only at Finish or at a Checkpoint C stop, with the `HANDOFF:` line last. Any need to ask the user — a task with `owner: human`, the Resume question "which plan?", or anything else — also ends the run with `HANDOFF: checkpoint` and the question; the parent relays it and resumes you with the answer.
+
+Fallback when headless is unavailable (e.g. `claude` is blocked by the shell allowlist): suggest the user start Execute in a fresh context: `/clear`, switch to Sonnet with the `/model` command, then send `tiếp tục — headless Execute` so that session acts as the child (no parent to relay: it asks the user directly); for the next milestone send `tiếp tục — headless Execute` again.
 
 ### Rules
 - **Division of work.** Everything you read or run stays in your context and is re-read on every later call, so you only decide; others do the work:
@@ -128,6 +154,7 @@ Then write `docs/plans/features/feature-<slug>/learning.md` (≤ 1 page, from th
 ```
 
 **Lessons** (from rejections, user corrections, Checkpoint C stops; count by root cause, not symptom):
+Lessons also come from planning, with keys prefixed `plan-`; sources and use are in PROTOCOL §Lessons.
 1. Append one line per lesson to `~/.claude/lessons.md`: `date | project | key | root cause | fix`. `key` is a short kebab-case name of the root cause; reuse an existing key when it is the same cause.
 2. Same key ≥ 2 times in this project → add/keep one line in the project `CLAUDE.md` under `## Known pitfalls` (max ~10 lines; drop lines no longer relevant). Tell the user.
 3. Same key in ≥ 2 projects, or the cause is the workflow itself → propose (do not apply) a diff to `~/claude-ai-workflow/`. Prefer a mechanical check (hook, test, lint) over a prose rule; when a check enforces it, delete the prose rule.
@@ -135,7 +162,7 @@ Then write `docs/plans/features/feature-<slug>/learning.md` (≤ 1 page, from th
 
 **Cost:** ask the user to run `~/claude-ai-workflow/bin/cost-report.sh . > docs/cost-report-<YYYY-MM-DD>.md`, then `/cost-review` (it compares against the previous report).
 
-**Next milestone / plan:** tell the user to `/clear` and say `tiếp tục`, so the next plan starts from the files, not this conversation.
+**Next milestone / plan:** the parent starts a new headless session (Hand-off) when the user says `tiếp tục`.
 
 ---
 
@@ -184,7 +211,8 @@ Plan: ./feature-plan.md · Status: Draft | Approved | In Progress | Done
 - **Data Store** — schema/migration/index implications, or "none identified"
 - **Test Strategy** — levels, criterion→test mapping, test data, regression; or "not performed"
 - **Key Design Decisions** — recommendation, alternatives, rationale, status
-- **Checkpoints Raised** — what was asked at A/B and the user's answer
+- **Assumptions to confirm** — per PROTOCOL format
+- **Unresolved disagreements** — A vs B, reasons, Main's recommendation
 - **Open Questions / Risks**
 - **Facts, Assumptions, Recommendations, Decisions** — kept distinct
 - **Approval** — Draft / Ready for Review / Approved, scope, date, explicit approval record
