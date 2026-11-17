@@ -56,7 +56,9 @@ def run_summary($main):
       compacts: ($all | map(select(.subtype == "compact_boundary")) | length),
       handbacks: ($hb | length),
       handback_tok: (($hb | add // 0) / 4 | floor),   # estimate: chars / 4
-      verdict: ([$lt | ascii_downcase | match("verified|rejected|completed|blocked")] | .[0].string // "-"),
+      # A `verdict:`/`status:` line of the agent's return format wins; else first keyword in the prose.
+      verdict: ($lt | ascii_downcase | (capture("(?m)^\\W*(verdict|status)\\W*:\\W*(?<v>agree-with-changes|agree|disagree|verified|rejected|completed|blocked)") | .v)
+                // ([match("verified|rejected|completed|blocked")] | .[0].string) // "-"),
       start: ($t | first // ""),
       dur: (if ($t | length) > 1 then (($t | last | ts) - ($t | first | ts)) else 0 end)
     } end;
