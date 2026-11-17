@@ -123,7 +123,7 @@ cd existing-project && claude
 3. Claude viết 2 file và **chờ bạn duyệt**:
    - `docs/plans/features/feature-<slug>/feature-plan.md`
    - `docs/plans/features/feature-<slug>/implementation-plan.md`
-4. **Execute:** sau khi duyệt, Main chạy nền `claude -p --model sonnet --permission-mode auto --session-id <uuid> --output-format stream-json --verbose "tiếp tục — headless Execute ..." < /dev/null`. Log ở `~/.claude/logs/exec/`. Dòng cuối của session con là `HANDOFF: done|checkpoint|blocked|failed`. Main chuyển checkpoint cho bạn rồi cho session con chạy tiếp bằng `--resume`. Mỗi milestone là một session mới. Nếu không chạy được headless: `/clear`, `/model sonnet`, rồi `tiếp tục — headless Execute`.
+4. **Execute:** mặc định sau khi duyệt, Main commit plan rồi nhắc bạn `/clear` → `/model sonnet` → `tiếp tục — headless Execute` (chạy trực tiếp, xem mục "Làm tiếp sau khi dừng"). Muốn chạy nền thì Main chạy `claude -p --model sonnet --permission-mode auto --session-id <uuid> --output-format stream-json --verbose "tiếp tục — headless Execute ..." < /dev/null`. Log ở `~/.claude/logs/exec/`. Dòng cuối của session con là `HANDOFF: done|checkpoint|blocked|failed`. Main chuyển checkpoint cho bạn rồi cho session con chạy tiếp bằng `--resume`. Mỗi milestone là một session mới. Nếu không chạy được headless: `/clear`, `/model sonnet`, rồi `tiếp tục — headless Execute`.
    - Các implementer chạy song song theo phase.
    - Task rủi ro cao qua reviewer, thêm security-reviewer khi liên quan bảo mật.
    - Cuối mỗi phase chạy build và toàn bộ test (phase gate).
@@ -144,9 +144,10 @@ tiếp tục
 ```
 Hook `active-plan.sh` báo cho Claude plan nào đang ở trạng thái `Approved`/`In Progress`. Trạng thái từng task nằm trong file, nên Claude chạy tiếp từ chỗ dừng theo bước Resume. Có nhiều plan đang chạy thì Claude hỏi bạn chọn plan nào.
 
-**Nên `/clear` ở các mốc này** để Main không mang theo lịch sử chat dài (trong word2vec, context từng phình tới ~245k token):
-- sau khi duyệt plan, trước khi Execute: `/clear` → `/model sonnet` → `tiếp tục`;
-- sau mỗi milestone: `/clear` → `tiếp tục`.
+**Nên `/clear` ở các mốc này.** Mỗi lượt gọi API gửi lại toàn bộ hội thoại, nên lịch sử lập plan làm mọi lượt sau đắt lên (trong word2vec context từng phình tới ~245k token):
+- sau khi duyệt plan (mặc định, chạy trực tiếp): `/clear` → `/model sonnet` → `tiếp tục — headless Execute`. Phiên này tự Execute và hỏi bạn ở checkpoint; bạn thấy mọi bước, không có tầng chuyển tiếp.
+- muốn Execute chạy nền (plan dài, bạn dùng chat việc khác): `/clear` → `/model sonnet` → `tiếp tục`. Phiên chat làm session cha, mở session con headless và chuyển checkpoint cho bạn.
+- sau khi Execute xong hoặc giữa các milestone: `/clear` trước khi hỏi việc khác.
 
 Quyết định quan trọng phải nằm trong file plan, vì `/clear` xoá lịch sử chat. `CLAUDE.md`, skill, agent và hook vẫn được nạp lại tự động.
 
