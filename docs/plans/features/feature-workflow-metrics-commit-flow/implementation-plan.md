@@ -4,7 +4,7 @@ Plan: ./feature-plan.md · Status: Approved
 ## Phase 1
 
 ### T1 — Commit/push/PR policy by role
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: []
 - files: [CLAUDE.md, skills/feature-workflow/SKILL.md, agents/implementer.md]
 - risk: high (workflow core; grants git autonomy) → review: reviewer
@@ -12,10 +12,10 @@ Plan: ./feature-plan.md · Status: Approved
 - acceptance: AC1, AC2 — every row of the feature-plan role table, the commit message format with the 5 trailers (`Attempts` = plan attempts + 1), `Session: <uuid>` in the parent's launch prompt, push skipped without remote, PR via HANDOFF + resume, fallback-mode line, spawn description `T<n> a<k>: <deliverable>`, convention check with `git log --no-merges`; implementer.md never commits/pushes.
 - verify: `for p in 'Task:' 'Attempts:' 'Review:' 'Plan:' 'Session:' 'git push -u' 'gh pr create' 'no-merges' 'a<k>'; do grep -qF "$p" skills/feature-workflow/SKILL.md || { echo "missing $p"; exit 1; }; done && grep -qi 'pr create' CLAUDE.md && grep -qi 'never.*\(commit\|push\)' agents/implementer.md && echo OK`
 - attempts: 0/2
-- evidence: —
+- evidence: verify → OK; reviewer(opus) verified; minor finding (parent step 4 PR relay) fixed by Main in SKILL.md
 
 ### T2 — git-guard blocks bulk staging/commit (optional, A3)
-- owner: implementer (user declined the learning task) · status: pending
+- owner: implementer (user declined the learning task) · status: in_progress
 - depends_on: []
 - files: [hooks/git-guard.sh, tests/git-guard.sh]
 - risk: high (runs on every Bash call; false positive blocks work) → review: reviewer
@@ -25,7 +25,7 @@ Plan: ./feature-plan.md · Status: Approved
 - evidence: —
 
 ### T3 — Report: run attempt/verdict + Outcomes by workflow version
-- owner: implementer · status: pending
+- owner: implementer · status: in_progress
 - depends_on: []
 - files: [bin/cost-report.sh, lib/pricing.jq, lib/report.jq, tests/cost-report.sh]
 - risk: high (metric decisions rely on it) → review: reviewer
@@ -35,7 +35,7 @@ Plan: ./feature-plan.md · Status: Approved
 - evidence: —
 
 ### T4 — Benchmark script + 3 fixture tasks
-- owner: implementer · status: pending
+- owner: implementer · status: in_progress
 - depends_on: []
 - files: [bin/benchmark.sh, bench/tasks/small/**, bench/tasks/medium/**, bench/tasks/bugfix/**, tests/benchmark.sh]
 - risk: low (new standalone script) → review: self

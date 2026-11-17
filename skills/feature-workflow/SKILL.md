@@ -80,12 +80,27 @@ Start only when `feature-plan.md` approval status is `Approved` by the user. App
 - Your prompt contains `headless Execute` → you are the **child**: skip the parent steps; follow **Resume**, then the rest of Stage 2, plus the child rules below.
 - Otherwise you are the **parent** (the chat session). Whenever Execute would start or continue (after approval, or when the user says `tiếp tục`, even though the `SessionStart` hook says "follow Resume"), do the parent steps instead. Never run Resume or the Per-task loop yourself; those belong to the child.
 
+**Git roles** (subagents never commit or push):
+
+| Step | Who | Asks user? |
+|---|---|---|
+| Create `feat/<slug>` (`git switch -c`) if on main/master; commit the approved plan docs | parent, before launch | no |
+| Commit each task after `verified` | child | no |
+| `git push -u origin <branch>` after each phase gate (skip if `git remote` is empty; never main) | child | no |
+| At Finish: end with `HANDOFF: done` + question "Open a PR?"; parent relays | child | yes |
+| `gh pr create` on yes | child, resumed with the answer | - |
+| Merge | user | - |
+| Fallback mode (no parent) | the session does both roles, asks the user directly | PR only |
+
+Commit message: Conventional Commits (`<type>(<scope>): <subject>`) unless the project documents another (check CONTRIBUTING, CLAUDE.md, `git log --no-merges`). Body: one line what/why. Trailers: `Task: T3`, `Attempts: <plan attempts + 1>`, `Review: self|reviewer|reviewer+security`, `Plan: <slug>`, `Session: <uuid>`, then the Co-Authored-By trailer from the system attribution. Stage that task's `files` + `implementation-plan.md` by name, never `-A`/`.`/`-a`.
+
 **Parent steps** (a fresh headless Sonnet session runs Execute, so the chat context stays small):
-1. From the project root, Bash with `run_in_background: true`:
+0. Before launching: branch and commit the approved plan docs as above.
+1. From the project root, Bash with `run_in_background: true` (put `Session: <uuid>` literally in the launch prompt, so the child can write the trailer):
    ```bash
    u=$(cat /proc/sys/kernel/random/uuid)   # macOS: uuidgen
    d=~/.claude/logs/exec; mkdir -p $d
-   claude -p --model sonnet --permission-mode auto --session-id $u --output-format stream-json --verbose "tiếp tục — headless Execute (Hand-off rule for the child)" < /dev/null > $d/$u.jsonl 2> $d/$u.err
+   claude -p --model sonnet --permission-mode auto --session-id $u --output-format stream-json --verbose "tiếp tục — headless Execute (Hand-off rule for the child). Session: $u" < /dev/null > $d/$u.jsonl 2> $d/$u.err
    ```
    Shell variables do not persist between Bash calls: write the literal uuid in your reply to the user and reuse it (and `d=~/.claude/logs/exec`) in every later command.
 2. Wait for the completion notification; do not poll. Then read only the newest output file (`$d/$u.jsonl`, or `$d/$u-<n>.jsonl` after the n-th resume):
@@ -94,7 +109,7 @@ Start only when `feature-plan.md` approval status is `Approved` by the user. App
 
    Tell the user 3–5 lines. Read the stream file earlier only if the user asks for progress.
 3. The child's last line is `HANDOFF: done | checkpoint | blocked | failed`. If `is_error` is true, the subtype is not `success`, or the status is missing or unknown, treat it as `checkpoint`.
-4. On `checkpoint`/`blocked`: relay the question to the user. When the user answers (e.g. "done" for a human task), resume the child with that answer, in the background from the same cwd (sessions are stored per project): `claude -p --resume $u --model sonnet --permission-mode auto --output-format stream-json --verbose "<user's answer>" < /dev/null > $d/$u-<n>.jsonl 2>> $d/$u.err` (n = 2, 3, …). On `done`: report the result; for the next milestone or plan, start a new child with a new uuid.
+4. On `checkpoint`/`blocked`: relay the question to the user. When the user answers (e.g. "done" for a human task), resume the child with that answer, in the background from the same cwd (sessions are stored per project): `claude -p --resume $u --model sonnet --permission-mode auto --output-format stream-json --verbose "<user's answer>" < /dev/null > $d/$u-<n>.jsonl 2>> $d/$u.err` (n = 2, 3, …). On `done`: report the result; if the child asked "Open a PR?", relay it and, on yes, resume the child with the answer (it runs `gh pr create`); for the next milestone or plan, start a new child with a new uuid.
 
 While the child runs, the parent writes no repo file and runs no git command; the child owns the working tree and the plan files (single writer). If closing the chat kills the child, the user says `tiếp tục` and the parent launches a new child (new uuid), which resumes from the plan files.
 
@@ -124,7 +139,7 @@ Fallback when headless is unavailable (e.g. `claude` is blocked by the shell all
 The `SessionStart` hook (`hooks/active-plan.sh`) injects one line naming any plan with `Status: Approved` or `In Progress`; if absent, ask the user which plan. Read that `implementation-plan.md` first (and `CLAUDE.md` Known pitfalls). Subagents of the old session are gone, so for every task still `in_progress` or `completed` (not yet verified): have one `runner` report `git status`/`git diff --stat` of its `files`; if the work looks complete, spawn `reviewer` (it runs `verify`), otherwise reset the task to `pending`. Tell the user what you found before spawning anything.
 
 ### Per-task loop
-1. Set status `in_progress`. Spawn `implementer` with a self-contained task packet: ID, deliverable, `files`, the 1–5 existing files/functions to read first (picked from the code map; include the map rows and any sequence diagram the task implements), `acceptance`, `verify`, constraints, the Known pitfalls that apply, and the previous review findings if this is a retry. End it with "Everything you need is here; do not read the plan files." Paste plan decisions it needs instead of pointing to the plan.
+1. Set status `in_progress`. Spawn `implementer` (description `T<n> a<k>: <deliverable>`, k = attempt number) with a self-contained task packet: ID, deliverable, `files`, the 1–5 existing files/functions to read first (picked from the code map; include the map rows and any sequence diagram the task implements), `acceptance`, `verify`, constraints, the Known pitfalls that apply, and the previous review findings if this is a retry. End it with "Everything you need is here; do not read the plan files." Paste plan decisions it needs instead of pointing to the plan.
    - `owner: human` → do not spawn and do not write its files. Give the user the same task packet plus pointers: the existing files/functions to read first and the concepts involved (no solution code). Keep running independent tasks of the phase, then end the turn and wait. When the user says done, set `completed` and continue at step 2 with `review: reviewer` (or stricter). On `rejected`, give the user the findings; the user may retry or hand the task to `implementer`.
 2. On `completed`: record it. Then by `review`:
    - `self` → take the `verify` result from the implementer's report (do not re-run it; the phase gate re-tests everything); check files changed outside the write-set with `git status --short`; you read `git diff` of the write-set (that is the review); pass → `verified`.
@@ -132,10 +147,10 @@ The `SessionStart` hook (`hooks/active-plan.sh`) injects one line naming any pla
    - `reviewer+security` → spawn `reviewer` and `security-reviewer` in parallel; both must return `verified`.
 3. On `rejected`: increment `attempts`, set status back to `in_progress` with the findings (Core Domain / high risk: attempt 2 on `model: opus`). After 2 failed attempts, stop and ask the user. Record the root cause of every rejection for the lessons step in Finish.
 4. On `blocked`: stop and ask the user (often: a file outside the write-set is needed).
-5. Record evidence (verify command + result) on `verified`.
+5. Record evidence (verify command + result) on `verified`, then commit the task (Git roles).
 
 ### Phase gate
-A phase is done when every task is `verified` and the project build plus full test suite pass on the combined result (run it yourself with quiet output, e.g. `pytest -q | tail -5`). If the gate fails, stop and ask the user with your diagnosis.
+A phase is done when every task is `verified` and the project build plus full test suite pass on the combined result (run it yourself with quiet output, e.g. `pytest -q | tail -5`). If the gate fails, stop and ask the user with your diagnosis. When it passes, `git push -u origin <branch>` (skip without a remote; never main).
 
 ### Checkpoint C — during Execute
 Stop and ask the user when: a task is rejected twice, a task is blocked, a file outside the write-set is needed, a new task not in the approved plan is needed, or a phase gate fails. Any material change to scope or design → revise the plan and request approval again.
@@ -161,6 +176,8 @@ Lessons also come from planning, with keys prefixed `plan-`; sources and use are
 4. A one-off that a clearer `acceptance`/task packet would have prevented → no rule; say so in the report.
 
 **Cost:** ask the user to run `~/claude-ai-workflow/bin/cost-report.sh . > docs/cost-report-<YYYY-MM-DD>.md`, then `/cost-review` (it compares against the previous report).
+
+**PR:** end with `HANDOFF: done` and the question "Open a PR?"; the parent relays it, and on yes resumes the child, which runs `gh pr create`. In fallback mode the session asks the user directly.
 
 **Next milestone / plan:** the parent starts a new headless session (Hand-off) when the user says `tiếp tục`.
 
