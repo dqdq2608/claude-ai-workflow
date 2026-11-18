@@ -5,6 +5,8 @@
 #    If the rebase fails, abort it and block the command.
 # 2. Never merge into main/master directly: block `git merge` while on main/master, `gh pr merge`,
 #    and `git push` to main/master. Changes go in through a PR.
+# 3. Block bulk staging/commit.
+# 4. Before `gh pr create`: fetch and block when the branch is behind origin/<base>.
 # Exit 2 = block the tool call; stderr is shown to the model.
 # shortcut: matches by regex on the command string and uses the hook's cwd (or `git -C <dir>`), not a `cd` earlier
 # in the same command; upgrade to real parsing if compound commands slip through.
@@ -61,6 +63,22 @@ if [[ "$cmd" =~ ${g}(checkout[[:space:]]+-[bB]|switch[[:space:]]+(-[cC]|--create
       git -C "$dir" rebase --abort >/dev/null 2>&1
       echo "Blocked: 'git rebase @{u}' on '$branch' failed (aborted, working tree restored): $out. Resolve with the user before creating the branch." >&2; exit 2
     fi
+  fi
+fi
+
+# 4. Before `gh pr create`: fetch; block when the branch is behind origin/<base>.
+# Block, not auto-rebase: after a squash merge only the new commits should be replayed (rebase --onto), which needs judgment.
+if [[ "$cmd" =~ ${s}gh[[:space:]]+pr[[:space:]]+create([^;&|]*) ]]; then
+  args=${BASH_REMATCH[2]}
+  git -C "$dir" remote get-url origin >/dev/null 2>&1 || exit 0
+  if ! out=$(git -C "$dir" fetch --quiet origin 2>&1); then
+    echo "Blocked: 'git fetch' failed before 'gh pr create': $out. Fix access or ask the user." >&2; exit 2
+  fi
+  if [[ "$args" =~ (^|[[:space:]])(--base|-B)(=|[[:space:]]+)([^[:space:]]+) ]]; then base=${BASH_REMATCH[4]//[\"\']/}
+  else base=$(git -C "$dir" symbolic-ref -q --short refs/remotes/origin/HEAD); base=${base#origin/}; base=${base:-main}; fi
+  if git -C "$dir" rev-parse -q --verify "origin/$base" >/dev/null &&
+     ! git -C "$dir" merge-base --is-ancestor "origin/$base" HEAD; then
+    echo "Blocked: '$branch' is behind origin/$base. Rebase onto origin/$base first (if $base squash-merged earlier commits of this branch: git rebase --onto origin/$base <last commit already in $base>), check tests, push with --force-with-lease, then 'gh pr create'." >&2; exit 2
   fi
 fi
 exit 0

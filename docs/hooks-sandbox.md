@@ -34,6 +34,7 @@ Hook `hooks/git-guard.sh` (`PreToolUse`, matcher `Bash`):
 | `git merge ...` khi đang ở `main`/`master`, `gh pr merge` | Bị chặn: nhắc `git push -u origin <branch> && gh pr create`, bạn tự merge PR |
 | `git push` lên `main`/`master` (`origin main`, `HEAD:main`, `git push` hoặc `git push origin HEAD` khi đang ở main) | Bị chặn |
 | `git add -A\|--all\|-u\|.`, `git commit -a` | Bị chặn: stage file theo tên |
+| `gh pr create` (base từ `--base`/`-B`, mặc định `origin/HEAD` hoặc `main`) | Chạy `git fetch origin`; nhánh đang sau `origin/<base>` → bị chặn, nhắc rebase (sau squash merge: `rebase --onto`) rồi push `--force-with-lease`. Không có `origin` hoặc base không có trên origin → cho chạy |
 | `git push -u origin feat`, `git merge` trên nhánh feature, `git merge --abort` | Cho chạy |
 
 Cài: thêm vào mục `PreToolUse`:
