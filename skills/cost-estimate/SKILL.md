@@ -1,6 +1,6 @@
 ---
 name: cost-estimate
-description: Estimate cost and resources before committing to a plan or change. Use for "cost estimate", "budget" (disk/RAM/VRAM/download/money/tokens), "đổi stack/tech" (stack change), "model có hợp không" (agent/model fit), "project tốn bao nhiêu" (project estimate). Read-only except the plan section the caller asks it to write. Never guesses: no data means `cannot estimate`.
+description: Estimate cost and resources before committing to a plan or change. Use for "cost estimate", "budget" (disk/RAM/VRAM/download/money/tokens), stack change: any request or plan that adds, removes or replaces runtime/infra (e.g. "đổi stack/tech", "chuyển sang X", "bỏ Docker/deploy", "chỉ chạy local", a new DB/web server/package), "model có hợp không" (agent/model fit), "project tốn bao nhiêu" (project estimate). Read-only except the plan section the caller asks it to write. Never guesses: no data means `cannot estimate`.
 ---
 
 # Cost Estimate
