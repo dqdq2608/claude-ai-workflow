@@ -197,4 +197,5 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
 - evidence: —
 
 ## Phase gate log
+- Phase 1: all 8 `tests/*.sh` executable and exit 0 (run per script; the loop form is blocked by the lean-ctx allowlist) → pass.
 Gate command (every phase): `for t in tests/*.sh; do test -x $t || { echo "not executable $t"; exit 1; }; done; for t in tests/*.sh; do ./$t >/dev/null 2>&1 || { echo "FAIL $t"; ./$t 2>&1 | tail -20; exit 1; }; done && echo ALL OK`. Phases 2–4 also re-run their tasks' static `verify`.
