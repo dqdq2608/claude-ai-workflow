@@ -17,6 +17,8 @@ Mỗi file là một đợt: vấn đề, nguyên nhân, cách sửa, bằng ch�
 | 11 | 2026-11-15 | [Git: fetch + rebase, chỉ merge qua PR](11-git-guard.md) | xem git log |
 | 12 | 2026-11-15 | [So sánh chi phí theo phiên bản workflow](12-workflow-version-metrics.md) | xem git log |
 | 13 | 2026-11-17 | [Team plan tự phản biện, Execute headless](13-planning-team.md) | xem git log |
+| 14 | 2026-11-17 | [Chỉ số kết quả, benchmark và commit theo task](14-metrics-benchmark-commits.md) | xem git log |
 | 15 | 2026-11-18 | [Quản lý chi phí tài nguyên](15-cost-resource-management.md) | xem git log |
+| 16 | 2026-11-18 | [Tự chạy cost-estimate, tự link skill, Options format](16-auto-estimate-skills-options.md) | `d74ca61`, `e0edcaf`, `3ea53db` |
 
 Mẫu cho đợt mới: `## Vấn đề` · `## Nguyên nhân` · `## Cách sửa` · `## Bằng chứng / kiểm tra` · `## Chưa làm / rủi ro`.

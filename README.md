@@ -37,7 +37,7 @@ hooks/
   log-subagent.sh             # SubagentStop: ghi agents.log (token, chi phí)
   block-sleep-polling.sh      # PreToolUse: chặn poll bằng sleep
   active-plan.sh              # SessionStart: báo cho context mới plan nào đang chạy; ghi phiên bản workflow của session
-  git-guard.sh                # PreToolUse: fetch + rebase trước khi tạo nhánh; chặn merge/push vào main, phải qua PR
+  git-guard.sh                # PreToolUse: fetch + rebase trước khi tạo nhánh; chặn `gh pr create` khi nhánh sau main; chặn merge/push vào main, phải qua PR
   resource-guard.sh           # PreToolUse: chặn lệnh nặng khi thiếu disk
   stack-change-detect.sh      # PreToolUse: chặn đổi manifest/dependency ngoài plan
   resource-ledger.sh          # PostToolUse: ghi image/volume/compose đã tạo
@@ -49,6 +49,7 @@ bin/
   machine-profile.sh          # Disk/RAM/GPU còn trống (Gate 0); --procs để chẩn đoán tiến trình
   task-stats.sh               # Dựng tasks.tsv: token và $ theo task
   resource-cleanup.sh         # Dọn tài nguyên theo ledger (dry-run mặc định, chỉ user chạy)
+  link-skills.sh              # Link skills/* vào ~/.claude/skills; tự chạy ở SessionStart (active-plan.sh)
 bench/tasks/                  # 3 task mẫu (small, medium, bugfix): repo/, prompt.txt, check.sh
 tests/                        # test của git-guard, cost-report, benchmark (chạy ./tests/<tên>.sh)
 lib/
@@ -79,7 +80,7 @@ for f in agents/*.md; do ln -sf "$PWD/$f" ~/.claude/agents/; done
 for d in skills/*/; do ln -sfn "$PWD/${d%/}" ~/.claude/skills/; done
 ```
 
-Thư mục `skills/planning-team/` cũng cần symlink riêng: chạy lại vòng `for d in skills/*/` ở trên. Cài bằng `cp -r skills/*` thì đã có sẵn. Execute headless cần `claude` nằm trong allowlist của shell nếu bạn dùng lean-ctx (`lean-ctx allow claude`).
+Khi đã đăng ký hook `active-plan.sh` (SessionStart), mỗi session tự chạy `bin/link-skills.sh`: skill mới trong repo được link vào `~/.claude/skills/`, link tới skill đã xoá được dọn, thư mục/link trùng tên của bạn thì không bị đè (Claude báo và hỏi). Execute headless cần `claude` nằm trong allowlist của shell nếu bạn dùng lean-ctx (`lean-ctx allow claude`).
 
 Mở phiên Claude Code mới, gõ `/agents` để thấy các agent, và gõ `/` để thấy các skill.
 

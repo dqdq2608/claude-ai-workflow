@@ -20,4 +20,17 @@ for c in 'git add -- a b' 'git add a.sh' 'git add ./a.sh' 'git add .gitignore' '
   'git commit --allow-empty -m x' 'git commit --author="a <b>" -m x' 'git stash -a' 'git push origin feat'; do run 0 feat "$c"; done
 run 2 main 'git push origin main'; run 2 feat 'git push origin main'; run 2 main 'git merge feat'
 run 2 feat 'gh pr merge 1'; run 0 feat 'git push -u origin feat'
+run 0 feat 'gh pr create --title x'   # no origin remote: nothing to compare
+
+# 4. gh pr create vs origin/<base>
+o="$t/origin.git"; git init -q --bare -b main "$o"; git -C "$r" remote add origin "$o"
+git -C "$r" push -q origin main feat
+run 0 feat 'gh pr create --title x'; run 0 feat 'gh pr create --base main'
+c="$t/clone"; git clone -q "$o" "$c"
+git -C "$c" -c user.name=t -c user.email=t@t commit -q --allow-empty -m "main moved"; git -C "$c" push -q origin main
+run 2 feat 'gh pr create --title x'; run 2 feat 'gh pr create -B main'; run 2 feat 'gh pr create --base=main'
+run 0 feat 'gh pr create --base other'   # base absent on origin: not checked
+run 0 feat 'gh pr list'
+git -C "$r" checkout -q feat && git -C "$r" rebase -q origin/main
+run 0 feat 'gh pr create --title x'
 [ $fail = 0 ] && echo "all passed"; exit $fail

@@ -3,6 +3,7 @@
 # 1. Stamp which workflow version this session runs, for bin/cost-report.sh:
 #    ~/.claude/logs/workflow-version.log  (TSV: time, session_id, source, project, workflow HEAD, branch, dirty)
 # 2. Point a fresh context at the active plan: prints one line (added to Claude's context) or nothing.
+# 3. Link repo skills into ~/.claude/skills (bin/link-skills.sh).
 # Never blocks: always exits 0.
 in=$(cat)
 field() { jq -r ".$1 // empty" <<<"$in" 2>/dev/null; }
@@ -15,6 +16,8 @@ if head=$(git -C "$wf" rev-parse --short HEAD 2>/dev/null); then
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$(field session_id)" "$(field source)" "${cwd:-?}" \
     "$head" "$(git -C "$wf" branch --show-current 2>/dev/null)" "$dirty" >> "$HOME/.claude/logs/workflow-version.log"
 fi
+# 3. Only conflicts reach Claude's context.
+"$wf/bin/link-skills.sh" 2>/dev/null | grep '^skip:' | sed 's/$/ — ask the user before replacing it./'
 
 cd "${cwd:-.}" 2>/dev/null || exit 0
 [ -d docs/plans ] || exit 0

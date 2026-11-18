@@ -46,7 +46,7 @@ Runs only if a reviewer returned `disagree`, a finding is a blocker (security-re
 - There is no Round 3.
 
 ## 7. Unresolved disagreements
-Whatever is still disputed after Round 2 goes into a plan section `Unresolved disagreements`: option A vs B, each side's reason, Main's recommendation. The user decides at the gate.
+Whatever is still disputed after Round 2 goes into a plan section `Unresolved disagreements`, in the §10 Options format (A vs B, each side's reason as pros/cons). The user decides at the gate.
 
 ## 8. Assumptions to confirm
 Required plan section, one line per assumption:
@@ -64,3 +64,16 @@ It must include every trigger that formerly stopped planning:
 
 ## 9. Final response
 In chat, not only in the file, list every former-stop trigger, every large-impact assumption and the unresolved disagreements, so approval explicitly covers them and is never a rubber stamp. The approval gate itself is unchanged.
+
+## 10. Options format
+Every choice with ≥ 2 credible options (Key Design Decisions, Unresolved disagreements, a choice asked of the user in chat):
+
+| Option | How it works | Pros | Cons | Cost/effort | Risk |
+|---|---|---|---|---|---|
+
+Then three lines:
+- **Recommendation:** the option.
+- **Beats the runner-up because:** the deciding trade-off, with its basis (fact or assumption).
+- **Would flip if:** the condition under which another option wins.
+
+One credible option: `no credible alternative: <reason>` instead of the table. A yes/no confirmation is not a choice; keep it short.

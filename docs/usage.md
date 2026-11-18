@@ -13,7 +13,7 @@ claude
 ```
 
 1. Claude hỏi yêu cầu lần lượt từng mảng: mục tiêu, người dùng, ràng buộc, stack.
-2. Claude đề xuất kiến trúc. `architect-reviewer`, `test-strategist` và `requirements-critic` (Opus ở profile project) phản biện song song (Round 1). Chỉ khi có bất đồng, blocker hoặc xung đột thì Main mới mở Round 2 qua SendMessage; không có Round 3.
+2. Claude đề xuất kiến trúc, tự chạy `/cost-estimate` (project estimate) để điền `Resource budget`. Mỗi lựa chọn có ≥ 2 phương án được so sánh theo Options format (PROTOCOL §10: bảng ưu/nhược/chi phí/rủi ro, khuyến nghị, vì sao thắng phương án kế, khi nào đổi). `architect-reviewer`, `test-strategist` và `requirements-critic` (Opus ở profile project) phản biện song song (Round 1). Chỉ khi có bất đồng, blocker hoặc xung đột thì Main mới mở Round 2 qua SendMessage; không có Round 3.
 3. Claude viết `plan.md` và **chờ bạn duyệt**. Đến bước này chưa có code. Plan có mục "Assumptions to confirm" và "Unresolved disagreements".
 4. Sau khi duyệt, Claude tách milestone đầu thành `docs/plans/implementation-plan.md` để bạn xác nhận.
 5. Main mở một session headless Sonnet (`claude -p --model sonnet`) để Execute theo Stage 2 của `feature-workflow`. Mỗi milestone là một session mới.
@@ -42,7 +42,7 @@ cd existing-project && claude
 ```
 
 1. **Explore:** Claude đọc code liên quan. Điểm lạ không hỏi bạn ngay mà ghi vào "Assumptions to confirm".
-2. **Plan:** Claude đưa ra thiết kế rồi chia task. Các reviewer phản biện theo 2 vòng như mục A. Cần dependency mới, migration, thay đổi gây break API hoặc việc ngoài yêu cầu cũng vào "Assumptions to confirm" và được nêu lại trong câu trả lời cuối.
+2. **Plan:** Claude đưa ra thiết kế (Options format như mục A; feature thêm Docker/GPU/deps/dịch vụ trả phí thì tự chạy `/cost-estimate` budget) rồi chia task. `requirements-critic` báo `missing-tradeoff` khi quyết định thiếu so sánh. Các reviewer phản biện theo 2 vòng như mục A. Cần dependency mới, migration, thay đổi gây break API hoặc việc ngoài yêu cầu cũng vào "Assumptions to confirm" và được nêu lại trong câu trả lời cuối.
 3. Claude viết 2 file và **chờ bạn duyệt**:
    - `docs/plans/features/feature-<slug>/feature-plan.md`
    - `docs/plans/features/feature-<slug>/implementation-plan.md`
