@@ -1,11 +1,11 @@
 # Cost & Resource Management — Implementation Plan
-Plan: ./feature-plan.md · Status: Approved
+Plan: ./feature-plan.md · Status: In Progress
 
 Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs `df`/`docker`/`nvidia-smi` on PATH (no real Docker/GPU), and ends with `[ $fail = 0 ] && echo "all passed"; exit $fail`. Run tests as `./tests/<name>.sh` (`bash tests/x.sh` is blocked by lean-ctx).
 
 ## Phase 1
 ### T1 — bin/machine-profile.sh
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: []
 - files: [bin/machine-profile.sh, tests/machine-profile.sh]
 - risk: low → review: self
@@ -17,11 +17,11 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
   - Exit 0 without docker/nvidia-smi.
   - `--procs` prints state, wchan, elapsed and command for processes in state D, and for descendants of `claude` processes in state S running > 60s other than `claude` itself; otherwise `none waiting`.
 - verify: `./tests/machine-profile.sh`
-- attempts: 0/2
-- evidence: —
+- attempts: 1/2
+- evidence: `./tests/machine-profile.sh` → all passed (16 checks; hanging docker stub 3s). `--procs` positive case not covered by tests (follow-up).
 
 ### T2 — hooks/resource-guard.sh
-- owner: implementer · status: pending
+- owner: implementer · status: in_progress
 - depends_on: []
 - files: [hooks/resource-guard.sh, tests/resource-guard.sh]
 - risk: high (a false positive blocks every agent's Bash) → review: reviewer
@@ -39,7 +39,7 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
 - evidence: —
 
 ### T3 — hooks/stack-change-detect.sh
-- owner: human · status: pending
+- owner: implementer · status: in_progress
 - depends_on: []
 - files: [hooks/stack-change-detect.sh, tests/stack-change-detect.sh]
 - risk: high (blocks Edit/Write during Execute) → review: reviewer
@@ -58,7 +58,7 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
 - evidence: —
 
 ### T4 — resource ledger + cleanup
-- owner: implementer · status: pending
+- owner: implementer · status: in_progress
 - depends_on: []
 - files: [hooks/resource-ledger.sh, bin/resource-cleanup.sh, tests/resource-ledger.sh]
 - risk: high (deletes Docker images/volumes) → review: reviewer
@@ -86,7 +86,7 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
 - evidence: —
 
 ### T5 — bin/task-stats.sh (tasks.tsv)
-- owner: implementer · status: pending
+- owner: implementer · status: in_progress
 - depends_on: []
 - files: [bin/task-stats.sh, tests/task-stats.sh]
 - risk: low (read-only over logs; writes only tasks.tsv) → review: self
