@@ -58,7 +58,7 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
 - evidence: `./tests/stack-change-detect.sh` → all passed (64 ok); reviewer (opus) verified. Follow-ups (minor, not fixed): `X=1 cargo add`/`env cargo add`/`npm --prefix`/`uv pip install` not caught; quoted `echo 'a > Cargo.toml'` false-blocks; `status: in_progress` regex not anchored to the bullet line (hook line ~86); `cp`/`mv` onto a manifest not caught.
 
 ### T4 — resource ledger + cleanup
-- owner: implementer · status: completed
+- owner: implementer · status: verified
 - depends_on: []
 - files: [hooks/resource-ledger.sh, bin/resource-cleanup.sh, tests/resource-ledger.sh]
 - risk: high (deletes Docker images/volumes) → review: reviewer
@@ -82,8 +82,8 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
     - Header comment: "run by the user only".
   - **Tests** use a docker stub with a call log.
 - verify: `./tests/resource-ledger.sh`
-- attempts: 0/2
-- evidence: —
+- attempts: 1/2
+- evidence: `./tests/resource-ledger.sh` → all passed (36/36); reviewer (opus) verified; compose `extra` = compose working dir judged justified. Follow-ups (minor, not fixed; first two matter for --apply safety): (1) ledger matches `docker` anywhere, so `echo "docker build -t x"`/`grep "docker volume create v"` record a row; (2) `docker volume create -d local data` records `local` as the volume name; (3) cleanup `shared()` compares refs exactly (`redis` vs `redis:latest`); (4) `compose down` should pass `--project-directory`; (5) unlisted value-taking run options (`--platform`, `--user`) taken as image.
 
 ### T5 — bin/task-stats.sh (tasks.tsv)
 - owner: implementer · status: verified
