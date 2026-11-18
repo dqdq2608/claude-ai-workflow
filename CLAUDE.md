@@ -79,7 +79,7 @@ Skills are independent capabilities. Invoke them when the task benefits from the
 
 - The Main Agent coordinates, decides, and is the only writer of `implementation-plan.md`; subagents report status in their final message, in their terse return format.
 - Keep Main's context small: delegate search to `Explore` (haiku), code plus the task's `verify` run and report to `implementer`, batches of routine commands or long-output checks to `runner` (haiku); a single short command (phase gate with quiet output, `git status`) Main runs itself. Main edits plan files with `Edit`, not whole-file rewrites.
-- Phases run sequentially; tasks within a phase run in parallel only when independent and their declared `files` do not overlap. Shared files (lockfiles, manifests, migrations, registries, shared config) are always sequential.
+- Phases run sequentially; tasks within a phase run in parallel only when independent and their declared `files` do not overlap. Shared files (lockfiles, manifests, migrations, registries, shared config) are always sequential. Docker build/pull/compose and large downloads are shared resources → sequential.
 - `implementer` reports `completed`; `reviewer` (and `security-reviewer` when relevant) independently returns `verified` or `rejected`. Independent review is mandatory for Core Domain and high-risk tasks.
 - Planning does not stop to ask: unexpected findings go to `Assumptions to confirm` (PROTOCOL). During Execute, stop and ask at Checkpoint C.
 - After approval, Main hands Execute to a headless `claude -p --model sonnet` session (`/feature-workflow` `### Hand-off`), one session per plan/milestone, so the chat context stays small.
@@ -121,3 +121,7 @@ Do not silently expand scope.
 ## 9. Final planning response
 
 State the plan path, scope, major design decisions, risks, open questions, `Assumptions to confirm` (every former stop trigger and large-impact assumption), `Unresolved disagreements`, and whether architecture/test reviews were performed. Make clear that implementation has not started. Ask for explicit approval or requested revisions.
+
+## Known pitfalls
+
+- Shell allowlist (lean-ctx) rejects the whole command when it runs `$var`, `bash <script>` or a loop of them: write `verify` and phase gates as literal `./tests/<name>.sh` calls, and keep `git commit` in its own call.

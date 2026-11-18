@@ -22,6 +22,7 @@ Establish:
 - In-scope, out-of-scope, and likely future scope.
 - Constraints: deadline, budget, team capability, hosting, compliance, integrations, and operational limits.
 - Preferred stack versus hard technical constraints.
+- Machine limits: run `~/claude-ai-workflow/bin/machine-profile.sh` (disk, RAM, GPU) and size the stack to it.
 
 The user's prompt should state the goal, users and constraints (stack, deadline, budget). A one-line prompt produces a long `Assumptions to confirm` list.
 
@@ -120,6 +121,9 @@ Decision, rationale, alternatives, trade-offs, and status.
 ## Architecture Review
 Review scope, findings, risks, accepted recommendations, and unresolved disagreements. State if not performed.
 
+## Resource budget
+Disk, RAM, GPU and money the stack needs vs `machine-profile.sh`; `/cost-estimate` project estimate.
+
 ## Test Strategy
 Test levels, critical scenarios, test data/dependency strategy, regression coverage, and CI gates. State if not performed.
 
@@ -150,6 +154,6 @@ Once approved, approval covers only the reviewed scope. Confirm the first milest
 ## Execution
 
 After approval:
-1. **Sandbox.** Propose `<project>/.claude/settings.json` with only the project-specific network domains the stack needs (dataset/model hosts, package registries not in the global list, APIs), e.g. `{"sandbox": {"network": {"allowedDomains": ["huggingface.co"]}}}`. The global `~/.claude/settings.json` holds `enabled`, shared domains and `denyRead`. Write it only after the user approves; note hardware access (GPU, USB) the sandbox may block. On Linux the sandbox silently turns off (`⚠ Sandbox disabled` at startup) unless `bubblewrap` and `socat` are installed and AppArmor allows `bwrap` user namespaces; if that warning appears, point the user to the README "Sandbox" section instead of assuming it is enforced.
+1. **Sandbox.** Propose `<project>/.claude/settings.json` with only the project-specific network domains the stack needs (dataset/model hosts, package registries not in the global list, APIs), e.g. `{"sandbox": {"network": {"allowedDomains": ["huggingface.co"]}}}`. The global `~/.claude/settings.json` holds `enabled`, shared domains and `denyRead`. Write it only after the user approves; note hardware access (GPU, USB) the sandbox may block. On Linux the sandbox silently turns off (`⚠ Sandbox disabled` at startup) unless `bubblewrap` and `socat` are installed and AppArmor allows `bwrap` user namespaces; if that warning appears, point the user to the "Sandbox" section of `~/claude-ai-workflow/docs/hooks-sandbox.md` instead of assuming it is enforced.
 2. Break the first milestone into `docs/plans/milestone-<N>-implementation-plan.md` using the task schema, risk rules and template from `~/.claude/skills/feature-workflow/SKILL.md`, confirm it with the user, then hand it off per that skill's Stage 2 `### Hand-off` (a headless Sonnet session runs **Stage 2 — Execute**: single writer, parallel only on disjoint write-sets, independent review for high risk, phase gate, checkpoints, Finish incl. lessons).
 3. Repeat per milestone: when the user says `tiếp tục`, start a new headless session for the next milestone via Hand-off; the `SessionStart` hook points it at the active plan.
