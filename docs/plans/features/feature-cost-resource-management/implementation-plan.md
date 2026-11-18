@@ -21,7 +21,7 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
 - evidence: `./tests/machine-profile.sh` → all passed (16 checks; hanging docker stub 3s). `--procs` positive case not covered by tests (follow-up).
 
 ### T2 — hooks/resource-guard.sh
-- owner: implementer · status: in_progress
+- owner: implementer · status: completed
 - depends_on: []
 - files: [hooks/resource-guard.sh, tests/resource-guard.sh]
 - risk: high (a false positive blocks every agent's Bash) → review: reviewer
@@ -39,7 +39,7 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
 - evidence: —
 
 ### T3 — hooks/stack-change-detect.sh
-- owner: implementer · status: in_progress
+- owner: implementer · status: completed
 - depends_on: []
 - files: [hooks/stack-change-detect.sh, tests/stack-change-detect.sh]
 - risk: high (blocks Edit/Write during Execute) → review: reviewer
@@ -86,7 +86,7 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
 - evidence: —
 
 ### T5 — bin/task-stats.sh (tasks.tsv)
-- owner: implementer · status: in_progress
+- owner: implementer · status: verified
 - depends_on: []
 - files: [bin/task-stats.sh, tests/task-stats.sh]
 - risk: low (read-only over logs; writes only tasks.tsv) → review: self
@@ -99,8 +99,8 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
   - Missing or empty data → `no task history yet`, exit 0.
   - **Tests**: hand-checked percentiles at n = 1, 2, 9, 10; `low data` at n = 9 and not at n = 10 (over-provisioned/under-powered are judged in /cost-estimate, not scripted); a rerun does not duplicate rows; changing a pricing fixture changes the $ output; `--wf` filter.
 - verify: `./tests/task-stats.sh`
-- attempts: 0/2
-- evidence: —
+- attempts: 1/2
+- evidence: `./tests/task-stats.sh` → all passed (12 ok lines).
 
 ## Phase 2
 ### T6 — skills/cost-estimate/SKILL.md
