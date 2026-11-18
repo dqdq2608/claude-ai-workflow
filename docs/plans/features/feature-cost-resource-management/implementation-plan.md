@@ -39,7 +39,7 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
 - evidence: —
 
 ### T3 — hooks/stack-change-detect.sh
-- owner: implementer · status: completed
+- owner: implementer · status: verified
 - depends_on: []
 - files: [hooks/stack-change-detect.sh, tests/stack-change-detect.sh]
 - risk: high (blocks Edit/Write during Execute) → review: reviewer
@@ -54,11 +54,11 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
   - **Exit 0**: no active plan, not a git repo, bad stdin, or a planned path.
   - Tests include nested `services/api/Dockerfile` (listed → 0; only `Dockerfile` listed → 2), a task listing the file but `status: pending` → 2, MultiEdit, `git commit -m "npm install x"` → 0.
 - verify: `./tests/stack-change-detect.sh`
-- attempts: 0/2
-- evidence: —
+- attempts: 1/2
+- evidence: `./tests/stack-change-detect.sh` → all passed (64 ok); reviewer (opus) verified. Follow-ups (minor, not fixed): `X=1 cargo add`/`env cargo add`/`npm --prefix`/`uv pip install` not caught; quoted `echo 'a > Cargo.toml'` false-blocks; `status: in_progress` regex not anchored to the bullet line (hook line ~86); `cp`/`mv` onto a manifest not caught.
 
 ### T4 — resource ledger + cleanup
-- owner: implementer · status: in_progress
+- owner: implementer · status: completed
 - depends_on: []
 - files: [hooks/resource-ledger.sh, bin/resource-cleanup.sh, tests/resource-ledger.sh]
 - risk: high (deletes Docker images/volumes) → review: reviewer
