@@ -17,6 +17,7 @@
 | Link skill tự động mỗi SessionStart; không đè thư mục/link trùng tên; dọn link tới skill đã xoá | `bin/link-skills.sh`, `hooks/active-plan.sh` |
 | Options format: bảng so sánh + khuyến nghị, vì sao thắng phương án kế, khi nào đổi | `skills/planning-team/PROTOCOL.md` §10, 2 template, `CLAUDE.md` §2.4 |
 | `requirements-critic` báo `missing-tradeoff` (major) | `agents/requirements-critic.md` |
+| `gh pr create` bị chặn khi nhánh sau `origin/<base>` (PR #8 từng tạo khi main đã squash-merge #7 → conflict) | `hooks/git-guard.sh`, `tests/git-guard.sh` |
 
 ## Bằng chứng / kiểm tra
 - `./tests/link-skills.sh` → `all passed` (HOME tạm: link mới, bỏ qua thư mục thật và link lạ, dọn link chết, chạy lại không đổi gì).
