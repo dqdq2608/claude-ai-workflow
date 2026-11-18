@@ -164,7 +164,7 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
 
 ## Phase 4
 ### T9 — register hooks
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: [T2, T3, T4, T8]
 - files: [~/.claude/settings.json]
 - risk: low (user config, backed up, reversible) → review: self
@@ -177,8 +177,8 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
   - Leave all existing entries unchanged.
   - Smoke: `echo '{"tool_input":{"command":"ls"},"cwd":"."}' | hooks/resource-guard.sh` → exit 0.
 - verify: `s=~/.claude/settings.json; test -f $s.bak-2026-11-18 && for h in resource-guard stack-change-detect; do jq -e --arg h $h '[.hooks.PreToolUse[].hooks[].command|select(contains($h))]|length==1' $s >/dev/null || { echo "bad $h"; exit 1; }; done && jq -e '[.hooks.PostToolUse[].hooks[].command|select(contains("resource-ledger"))]|length==1' $s >/dev/null && jq -e '[.hooks.PreToolUse[].hooks[].command|select(test("lean-ctx|block-sleep|git-guard"))]|length>=3' $s >/dev/null && echo OK`
-- attempts: 0/2
-- evidence: —
+- attempts: 1/2
+- evidence: jq verify → OK (implementer); Main diffed `jq -S` of backup vs new settings: only 3 entries added, existing unchanged; smoke `./hooks/resource-guard.sh` with `ls` → rc=0 (the absolute-path form is blocked by the lean-ctx allowlist, `./hooks/...` works). settings.json is outside the repo, so not committed.
 
 ### T10 — smoke: hooks fire for subagents and headless (A1)
 - owner: implementer · status: pending
