@@ -57,3 +57,5 @@ git -C "$dir" log --all --no-merges ${since:+--since="$since"} ${until:+--until=
 
 jq -rs --arg project "$dir" --rawfile git "$tmp/git.txt" --slurpfile stamps "$tmp/stamps.json" --slurpfile commits "$tmp/commits.json" \
   -f "$lib/report.jq" "$tmp/runs.jsonl"
+# The range a later milestone report starts from (its --since = this until, else this report's Generated).
+[ -z "$since$until" ] || printf '\n_Range: since %s · until %s_\n' "${since:--}" "${until:--}"
