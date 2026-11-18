@@ -94,7 +94,7 @@ Start only when `feature-plan.md` approval status is `Approved` by the user. App
 | Merge | user | - |
 | Fallback mode (no parent) | the session does both roles, asks the user directly | PR only |
 
-Commit message: Conventional Commits (`<type>(<scope>): <subject>`) unless the project documents another (check CONTRIBUTING, CLAUDE.md, `git log --no-merges`). Body: one line what/why. Trailers: `Task: T3`, `Attempts: <plan attempts + 1>`, `Review: self|reviewer|reviewer+security`, `Plan: <slug>`, `Session: <uuid>`, then the Co-Authored-By trailer from the system attribution. Stage that task's `files` + `implementation-plan.md` by name, never `-A`/`.`/`-a`.
+Commit message: Conventional Commits (`<type>(<scope>): <subject>`) unless the project documents another (check CONTRIBUTING, CLAUDE.md, `git log --no-merges`). Body: one line what/why. Trailers: `Task: T3`, `Attempts: <plan attempts + 1>`, `Review: self|reviewer|reviewer+security`, `Plan: <slug>`, `Session: <uuid>` (direct mode: the uuid in the scratchpad path of the system prompt, not a task-output directory name, which can belong to another session), then the Co-Authored-By trailer from the system attribution. Stage that task's `files` + `implementation-plan.md` by name, never `-A`/`.`/`-a`.
 
 **Parent steps** (a fresh headless Sonnet session runs Execute, so the chat context stays small):
 0. Before launching: branch and commit the approved plan docs as above.
@@ -147,7 +147,7 @@ The `SessionStart` hook (`hooks/active-plan.sh`) injects one line naming any pla
    - `self` → take the `verify` result from the implementer's report (do not re-run it; the phase gate re-tests everything); check files changed outside the write-set with `git status --short`; you read `git diff` of the write-set (that is the review); pass → `verified`.
    - `reviewer` → spawn `reviewer` with ID, `acceptance`, `verify`, write-set, changed files. Do not pass the implementer's reasoning.
    - `reviewer+security` → spawn `reviewer` and `security-reviewer` in parallel; both must return `verified`.
-3. On `rejected`: increment `attempts`, set status back to `in_progress` with the findings (Core Domain / high risk: attempt 2 on `model: opus`). After 2 failed attempts, stop and ask the user. Record the root cause of every rejection for the lessons step in Finish.
+3. On `rejected`: increment `attempts`, set status back to `in_progress` with the findings (Core Domain / high risk: attempt 2 on `model: opus`). The retry packet names the *class* of each finding (not only the reviewed examples) and tells the implementer to audit every similar branch/case for it. After 2 failed attempts, stop and ask the user. Record the root cause of every rejection for the lessons step in Finish.
 4. On `blocked`: stop and ask the user (often: a file outside the write-set is needed).
 5. Record evidence (verify command + result) on `verified`, then commit the task (Git roles).
 
