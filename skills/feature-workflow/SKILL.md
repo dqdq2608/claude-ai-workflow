@@ -165,6 +165,8 @@ Who acts: the session acting as Main (the Execute session) fills the Change impa
 ### Finish
 Report: tasks verified, evidence, deviations from plan, follow-ups. Propose (do not make) any roadmap update in the project `plan.md`.
 
+Cost report for this milestone/feature (free: reads transcripts, no API calls). `since` = the `Generated` time in the newest `docs/*-cost-report-*.md` written at a previous Finish; none → omit `--since`, so the first milestone starts at the project start. Run `~/claude-ai-workflow/bin/cost-report.sh . --since <that time> > docs/<milestone or feature slug>-cost-report-<YYYY-MM-DD>.md`. Give the user the path and suggest `/cost-review <path>`; do not run it yourself (it costs tokens). The whole-project report is the same command without `--since`.
+
 Then write `docs/plans/features/feature-<slug>/learning.md` (≤ 1 page, from the plan, review findings and diffs — cite files, do not paste code):
 
 ```markdown

@@ -62,6 +62,14 @@ ok "attempt a2/first word wins" '| implementer | T1 a2: x | 2 | completed |'
 ok "no attempt/no verdict word" '| implementer | T1: y | 1 | - |'
 ok "attempt N/blocked" '| implementer | T2 attempt 2: z | 2 | blocked |'
 
+# --- --since/--until: one milestone = sessions starting in [since, until) + task commits in that range ---
+no() { n=$((n+1)); if grep -qF -- "$2" <<<"$out"; then echo "FAIL: $1 — unexpected: $2"; fail=1; fi; }
+out=$(HOME=$H bash "$repo/bin/cost-report.sh" "$P" --since 2026-01-02T00:00:00Z)
+ok "since: sessions" 'Sessions: 1 '; ok "since: B1 row" '| B1 | 1 | $3 | 4 | 200 | $0.75 | $1.5 | 100% | 0% | $0.5 | 0% | 450s |'; no "since: no A1" '| A1 |'
+out=$(HOME=$H bash "$repo/bin/cost-report.sh" --until 2026-01-02T00:00:00Z "$P")
+ok "until: sessions" 'Sessions: 1 '; ok "until: A1 row" '| A1 | 1 | $6 | 4 | 200 | $1.5 | $3 | 75% | 16.67% | $1 | 25% | 900s |'; no "until: no B1" '| B1 |'
+out=$(HOME=$H bash "$repo/bin/cost-report.sh" "$P" --since nonsense 2>&1) && { echo "FAIL: bad time accepted"; fail=1; }; n=$((n+1))
+
 # --- AC5 jq unit: last assistant text, first verdict word by position ---
 verdict() { # texts... (one assistant message each) -> verdict of the run
   local f=$tmp/v.jsonl i=0; : > "$f"; for t in "$@"; do i=$((i+1)); msg "$f" "2026-01-01T00:00:0${i}Z" 1 "$t" "v$i"; done
