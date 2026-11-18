@@ -21,7 +21,7 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
 - evidence: `./tests/machine-profile.sh` → all passed (16 checks; hanging docker stub 3s). `--procs` positive case not covered by tests (follow-up).
 
 ### T2 — hooks/resource-guard.sh
-- owner: implementer · status: completed
+- owner: implementer · status: verified
 - depends_on: []
 - files: [hooks/resource-guard.sh, tests/resource-guard.sh]
 - risk: high (a false positive blocks every agent's Bash) → review: reviewer
@@ -35,8 +35,10 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
   - **Exit 0 with no output**: non-heavy commands (`docker ps|images|rm|compose ps|config`, `docker build --help`, `echo "docker build"`, `grep "docker pull"`, `git commit -m "docker run x"`, `pip install requests`, `pip install -r requirements.txt`, `huggingface-cli login`, `git lfs ls-files`, `cat Dockerfile`), free at or above the threshold, `df` failure, or bad stdin.
   - Boundaries: free = threshold → allow.
 - verify: `./tests/resource-guard.sh`
-- attempts: 0/2
-- evidence: —
+- attempts: 3/2 (attempt 3 user-approved)
+- evidence: attempt 3 verified (reviewer opus): `./tests/resource-guard.sh` → all passed (129 checks); bug-class audit found no remaining match-anywhere branch except the pip package-name check (by design). Follow-ups (minor): `pip install requests # torch` false-blocks (comments not stripped); `--help` anywhere skips the check (`docker run img app --help` unchecked).
+  history — attempt 2 rejected (reviewer opus; verify passes 113 ok): major — compose `build` branch (hooks/resource-guard.sh:70) still matches the word `build` anywhere, so `docker compose logs build`, `exec build sh`, `-p build ps` exit 2 at low disk; fix = `elif [ "$sub" = build ]`, plus tests. Minor — quoted-token exception allows mismatched quotes. Attempt 1 fixes (quoted pip, compose up) confirmed working. User approved attempt 3 beyond the 2-attempt limit, on sonnet (Checkpoint C, 2026-11-18). Root cause: implementer fixed the named examples, not the class (substring match instead of subcommand match).
+  attempt 1 rejected (reviewer opus): quoted pip packages (`pip install "torch>=2"`, `'jax[cuda]'`) not blocked because quoted strings are blanked before the package match; tests only covered the unquoted form. Minor: compose `up` matched anywhere after `compose`.
 
 ### T3 — hooks/stack-change-detect.sh
 - owner: implementer · status: verified
