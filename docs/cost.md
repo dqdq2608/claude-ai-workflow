@@ -2,7 +2,8 @@
 
 ## Theo dõi chi phí (tóm tắt)
 
-- **Mỗi feature (miễn phí):** `bin/cost-report.sh . > docs/cost-report-<ngày>.md`, rồi `/cost-review`. Verdict trong report chỉ mang tính tham khảo.
+- **Mỗi milestone/feature (miễn phí):** bước Finish của `feature-workflow` tự ghi `docs/<slug>-cost-report-<ngày>.md` (chỉ các session của milestone đó) và gợi ý `/cost-review <file>`. Verdict trong report chỉ mang tính tham khảo.
+- **Cả project:** `/cost-review <project_dir>` (chế độ project): so các milestone với nhau và với report tổng, tự tạo report còn thiếu.
 - **Mỗi thay đổi workflow (tốn tiền):** checkout từng phiên bản, chạy `bin/benchmark.sh run` cho từng bản, rồi `bin/benchmark.sh compare <A> <B>` (`A`, `B` là cột `wf` trong `bench.tsv`). Mỗi task·rep tốn khoảng $0.7–5.
 - Artifact từng lần chạy (thư mục làm việc, JSON của session con) nằm ở `~/.claude/logs/bench/`, kết quả ở `~/.claude/logs/bench.tsv`.
 - Trong lúc benchmark không dùng phiên Claude nào khác: file workflow đổi giữa chừng thì script dừng.
@@ -46,6 +47,10 @@ Mô hình chi phí tài nguyên đầy đủ: [cost-model.md](cost-model.md).
 ```bash
 ~/claude-ai-workflow/bin/cost-report.sh ~/path/to/project > ~/path/to/project/docs/cost-report.md
 ```
+Không có tham số thì report tính mọi session của project, tức report tổng. Report một milestone thêm `--since <T>` (và `--until <T>`): chỉ giữ các session **bắt đầu** trong khoảng [since, until) và các commit task trong khoảng đó; giờ không ghi múi giờ là giờ máy. Report lọc in thêm dòng `_Range: since … · until …_` ở cuối; milestone sau lấy `since` từ `until` của dòng này, không có thì từ dòng `Generated`. Finish tự làm việc này, tên file theo plan: `docs/milestone-2-cost-report-<ngày>.md`. Milestone cuối ghi thêm `docs/project-cost-report-<ngày>.md`.
+
+Transcript là nguồn dữ liệu duy nhất. Claude Code xoá transcript cũ sau `cleanupPeriodDays` ngày, nên đặt giá trị lớn trong `~/.claude/settings.json` (ví dụ `"cleanupPeriodDays": 365`). Report milestone đã ghi ra file vẫn giữ số liệu khi transcript không còn.
+
 Report gồm:
 - tổng chi phí, tách Main Agent và subagent;
 - bảng theo agent và theo model;
@@ -61,6 +66,8 @@ Phiên bản workflow của mỗi session lấy từ `~/.claude/logs/workflow-ve
 /cost-review docs/cost-report.md
 ```
 Claude đọc report và transcript của các lượt chạy đắt nhất, rồi đề xuất thay đổi kèm bằng chứng, file cần sửa trong repo này và mức tiết kiệm ước tính. Claude chỉ sửa sau khi bạn duyệt.
+
+**Chế độ project:** `/cost-review <project_dir>`. Claude đọc mọi report milestone và report tổng, dựng bảng xu hướng mỗi milestone một dòng ($, $/task, tỉ trọng Main, FPA, rework, lượt > 50 call), nối các thay đổi giữa hai milestone với commit workflow trong khoảng đó, và kiểm tổng các milestone khớp report tổng (±5%). Milestone (file `docs/plans/milestone-*-implementation-plan.md` hoặc plan feature đã Done) chưa có report thì: thiếu ở cuối → tự tạo; thiếu ở giữa → không tạo, vì report sau đã chứa các session đó (tạo nữa là đếm hai lần).
 
 Bảng giá dùng chung nằm ở `lib/pricing.jq` (cả hook lẫn report đều đọc file này). Khi giá thay đổi thì sửa ở đó.
 
