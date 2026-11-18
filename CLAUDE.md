@@ -105,7 +105,7 @@ When new evidence invalidates the initial design:
 1. Explain the evidence.
 2. Describe the consequence and alternatives.
 3. Update the relevant plan.
-4. Identify scope, cost, migration, and risk impacts.
+4. Identify scope, cost, migration, and risk impacts. If runtime/infra/deps are added, removed or replaced (Docker, DB, web server, system packages, deploy target, paid services), run `/cost-estimate` (stack change) and update the plan's `Resource budget`, even when `/feature-workflow` or `/project-init` is not loaded.
 5. Request approval before implementation.
 
 Do not silently expand scope.

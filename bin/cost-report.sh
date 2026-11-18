@@ -1,11 +1,22 @@
 #!/usr/bin/env bash
 # Cost report for one project from Claude Code transcripts (main agent + every subagent run).
-# Usage: cost-report.sh [project_dir] > cost-report.md      (default: current directory)
+# Usage: cost-report.sh [project_dir] [--since T] [--until T] > cost-report.md      (default: current directory)
+#   --since/--until keep only sessions that START in [since, until) and task commits in that range (one milestone).
+#   T is anything `date -d` reads; without a zone it is local time. No flags = the whole project.
 # Needs jq. Reads ~/.claude/projects/<encoded project path>/ — makes no API calls.
 set -euo pipefail
 lib="$(cd "$(dirname "$(readlink -f "$0")")/../lib" && pwd)"
-dir=$(cd "${1:-.}" && pwd -P)
-base="$HOME/.claude/projects/$(printf '%s' "$dir" | sed 's|[/.]|-|g')"
+pd=.; since=""; until=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --since|--until) [ $# -ge 2 ] || { echo "$1 needs a time" >&2; exit 2; }
+      t=$(date -u -d "$2" +%FT%TZ) || { echo "bad time for $1: $2" >&2; exit 2; }
+      if [ "$1" = --since ]; then since=$t; else until=$t; fi; shift 2 ;;
+    *) pd=$1; shift ;;
+  esac
+done
+dir=$(cd "$pd" && pwd -P)
+base="$HOME/.claude/projects/$(printf '%s' "$dir" | sed 's|[^A-Za-z0-9]|-|g')"  # Claude Code maps every non-alphanumeric char (/ . _ …) to -
 [ -d "$base" ] || { echo "No Claude Code transcripts for $dir (looked in $base)" >&2; exit 1; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
@@ -19,6 +30,12 @@ summ() { # file session agent desc main(true|false)
   for f in "$base"/*.jsonl; do
     [ -f "$f" ] || continue
     s=$(basename "$f" .jsonl)
+    if [ -n "$since$until" ]; then  # session start = its first timestamp, fraction dropped so the string compare is exact
+      t0=$(jq -Rrn 'first(inputs | fromjson? | .timestamp? // empty | select(type == "string")) | sub("\\.[0-9]+"; "")' "$f")
+      [ -n "$t0" ] || continue
+      [ -z "$since" ] || [[ ! "$t0" < "$since" ]] || continue
+      [ -z "$until" ] || [[ "$t0" < "$until" ]] || continue
+    fi
     summ "$f" "$s" main "" true
     for a in "$base/$s"/subagents/agent-*.jsonl; do
       [ -f "$a" ] || continue
@@ -36,7 +53,9 @@ log="$HOME/.claude/logs/workflow-version.log"
 git -C "$lib/.." log --format='%ct %h' 2>/dev/null | jq -Rs 'split("\n") | map(select(. != "") | split(" ") | {t: (.[0] | tonumber), h: .[1]})' > "$tmp/commits.json"
 
 # Task commits come from the PROJECT's history (not the workflow repo); no repo -> empty -> outcomes show "-".
-git -C "$dir" log --all --no-merges --numstat --format='%x1e%H%x1f%ct%x1f%B%x1f' > "$tmp/git.txt" 2>/dev/null || : > "$tmp/git.txt"
+git -C "$dir" log --all --no-merges ${since:+--since="$since"} ${until:+--until="$until"} --numstat --format='%x1e%H%x1f%ct%x1f%B%x1f' > "$tmp/git.txt" 2>/dev/null || : > "$tmp/git.txt"
 
 jq -rs --arg project "$dir" --rawfile git "$tmp/git.txt" --slurpfile stamps "$tmp/stamps.json" --slurpfile commits "$tmp/commits.json" \
   -f "$lib/report.jq" "$tmp/runs.jsonl"
+# The range a later milestone report starts from (its --since = this until, else this report's Generated).
+[ -z "$since$until" ] || printf '\n_Range: since %s · until %s_\n' "${since:--}" "${until:--}"

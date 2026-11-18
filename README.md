@@ -96,7 +96,8 @@ Cài các hook (log chi phí, chặn sleep, git-guard, khởi động session): 
 | Làm tiếp plan đang dở | `tiếp tục` |
 | Kiểm tra máy trước khi bắt đầu | `bin/machine-profile.sh` |
 | Ước tính tài nguyên cho plan | `/cost-estimate` |
-| Xem chi phí sau mỗi feature | `bin/cost-report.sh . > docs/cost-report-<ngày>.md` rồi `/cost-review` |
+| Xem chi phí sau mỗi milestone/feature | Finish tự ghi `docs/<slug>-cost-report-<ngày>.md`, rồi `/cost-review <file>` |
+| Xem chi phí cả project | `/cost-review <project_dir>` (so các milestone, tự tạo report thiếu) |
 
 Việc nhỏ (bug cục bộ, typo, config đơn giản) không cần workflow, cứ yêu cầu bình thường.
 
