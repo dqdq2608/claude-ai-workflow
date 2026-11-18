@@ -5,7 +5,7 @@
 set -euo pipefail
 lib="$(cd "$(dirname "$(readlink -f "$0")")/../lib" && pwd)"
 dir=$(cd "${1:-.}" && pwd -P)
-base="$HOME/.claude/projects/$(printf '%s' "$dir" | sed 's|[/.]|-|g')"
+base="$HOME/.claude/projects/$(printf '%s' "$dir" | sed 's|[^A-Za-z0-9]|-|g')"  # Claude Code maps every non-alphanumeric char (/ . _ …) to -
 [ -d "$base" ] || { echo "No Claude Code transcripts for $dir (looked in $base)" >&2; exit 1; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 

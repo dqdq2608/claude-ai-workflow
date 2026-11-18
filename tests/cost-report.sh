@@ -11,9 +11,9 @@ eq() { n=$((n+1)); if [ "$2" != "$3" ]; then echo "FAIL: $1 — got '$2', want '
 
 # --- fixture builders (globals: H=fake HOME, P=project dir, B=transcript dir, k=file counter) ---
 newproj() { # name [git]
-  H=$tmp/$1/home; P=$tmp/$1/proj; mkdir -p "$H" "$P"
+  H=$tmp/$1/home; P=$tmp/$1/my_proj; mkdir -p "$H" "$P"   # underscore: regression for the path encoding
   [ "${2:-git}" = git ] && git -C "$P" init -q -b main
-  B=$H/.claude/projects/$(printf '%s' "$(cd "$P" && pwd -P)" | sed 's|[/.]|-|g'); mkdir -p "$B"; k=0
+  B=$H/.claude/projects/$(printf '%s' "$(cd "$P" && pwd -P)" | sed 's|[^A-Za-z0-9]|-|g'); mkdir -p "$B"; k=0
 }
 msg() { # file ts out_tokens text id
   jq -nc --arg ts "$2" --argjson o "$3" --arg tx "$4" --arg id "$5" '{type:"assistant",timestamp:$ts,message:{id:$id,model:"claude-sonnet-4",
