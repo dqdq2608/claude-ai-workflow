@@ -43,7 +43,7 @@ Propose a high-level architecture appropriate to the scale. Evaluate relevant de
 
 Draw it as Mermaid `C4Context` + `C4Container` with a code map (planned paths), following `~/.claude/skills/architecture-review/diagrams.md`. This map is what every later agent reads first to select context.
 
-Explain meaningful alternatives and trade-offs. Avoid speculative microservices or abstractions without a concrete reason.
+Explain meaningful alternatives in the PROTOCOL §10 Options format (`~/.claude/skills/planning-team/PROTOCOL.md`). Avoid speculative microservices or abstractions without a concrete reason.
 
 Before §4, Main invokes `/cost-estimate` (mode: project estimate) itself and writes the `Resource budget` section, so `architect-reviewer` checks real numbers.
 
@@ -118,7 +118,7 @@ Capabilities, bounded contexts where relevant, actors, workflows, and business r
 Table: Module | Responsibility | Inputs/Outputs | Dependencies | Data Ownership.
 
 ## Key Design Decisions
-Decision, rationale, alternatives, trade-offs, and status.
+One entry per decision in the PROTOCOL §10 Options format, plus status.
 
 ## Architecture Review
 Review scope, findings, risks, accepted recommendations, and unresolved disagreements. State if not performed.
@@ -139,7 +139,7 @@ Ordered checklist with `--problem`, `--type`, dependencies, and completion crite
 Per the format in `~/.claude/skills/planning-team/PROTOCOL.md`.
 
 ## Unresolved disagreements
-A vs B, reasons, and Main's recommendation.
+PROTOCOL §10 Options format (A vs B, Main's recommendation).
 
 ## Facts, Assumptions, Recommendations, and Decisions
 Keep these categories distinct.

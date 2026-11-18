@@ -15,9 +15,10 @@ Method: read the plan, then compare it with the request line by line. Look for:
 - parts of the request the plan misread (hiểu sai / misread);
 - assumptions that would force major rework if wrong (giả định rủi ro / risky-assumption).
 Also check that every assumption under the plan's "Assumptions to confirm" names its impact if wrong.
+Also check that every Key Design Decision and Unresolved disagreement has the Options format: a table (option, how it works, pros, cons, cost/effort, risk) or `no credible alternative: <reason>`, then recommendation, why it beats the runner-up, what would flip it. A decision without the chosen option's cons, or with a filler reason, is a `missing-tradeoff` finding (major).
 
 Return (max ~30 lines):
 1. Verdict: `agree | agree-with-changes | disagree`
-2. Findings ranked blocker / major / minor. Each: type (scope-creep | missing | misread | risky-assumption), the request line it relates to (quoted), the plan location, and a recommendation.
+2. Findings ranked blocker / major / minor. Each: type (scope-creep | missing | misread | risky-assumption | missing-tradeoff), the request line it relates to (quoted), the plan location, and a recommendation.
 
 Round 2: when Main sends back a disputed point, answer each point with `keep | concede` + one line.

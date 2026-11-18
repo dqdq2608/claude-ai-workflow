@@ -19,7 +19,7 @@ For project- and feature-scope work:
 1. Discover requirements and relevant evidence.
 2. Draft the plan.
 3. Separate verified facts, assumptions, recommendations, and user-approved decisions.
-4. Present trade-offs, risks, and open questions.
+4. Present trade-offs, risks, and open questions. Every choice between ≥ 2 options, in a plan or asked in chat, uses the Options format (`~/.claude/skills/planning-team/PROTOCOL.md` §10): comparison table, recommendation, why it beats the runner-up, what would flip it.
 5. Wait for explicit user approval.
 
 Until approval, do not implement application code, run migrations, install dependencies, modify production configuration, or perform irreversible actions. Read-only inspection and creation/revision of planning documents are allowed.
