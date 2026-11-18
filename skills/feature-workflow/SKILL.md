@@ -41,6 +41,7 @@ Otherwise continue.
 Map the flow, e.g. `[Actor] --(request)--> [Entry] --(call)--> [Logic] --(read/write)--> [Data owner]`. When it crosses ≥ 3 components or has async/transaction/retry behavior, draw it as a Mermaid `sequenceDiagram` using the code-map aliases (`~/.claude/skills/architecture-review/diagrams.md`). If the design adds, removes or renames a container/component or relationship, include updating the diagram + code map (`docs/architecture.md` if it exists, else `plan.md`) in a task's `files`.
 Identify affected modules/files, responsibilities, coupling, schema/migration changes, API/event contracts, authorization, transaction/concurrency/idempotency, failure behavior, backward compatibility, rollout and rollback.
 Present the recommended design and meaningful alternatives with trade-offs. Prefer existing conventions and the simplest design that meets requirements.
+Before step 5: if the design adds Docker/GPU/deps/paid services, Main invokes `/cost-estimate` (mode: budget) itself and writes the `Resource budget` section; else write "no new resources". Reviewers check that section.
 
 ### 5. Reviews
 - Spawn `architect-reviewer` when the feature crosses module boundaries, changes dependency direction or data ownership, adds a significant abstraction, or has security/reliability/performance implications.

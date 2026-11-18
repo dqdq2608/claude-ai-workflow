@@ -45,6 +45,8 @@ Draw it as Mermaid `C4Context` + `C4Container` with a code map (planned paths), 
 
 Explain meaningful alternatives and trade-offs. Avoid speculative microservices or abstractions without a concrete reason.
 
+Before §4, Main invokes `/cost-estimate` (mode: project estimate) itself and writes the `Resource budget` section, so `architect-reviewer` checks real numbers.
+
 ### 4. Architecture review
 
 When a meaningful architecture proposal exists, run this as Round 1 of PROTOCOL profile `project`, in parallel with `test-strategist` (§7) and `requirements-critic` (spawn with `model: opus`). Spawn the `architect-reviewer` subagent (it applies the `architecture-review` skill independently). Ask it to challenge:
