@@ -41,6 +41,31 @@ Cài: thêm vào mục `PreToolUse`:
 { "matcher": "Bash", "hooks": [ { "type": "command", "command": "~/claude-ai-workflow/hooks/git-guard.sh", "timeout": 60 } ] }
 ```
 
+## Tài nguyên: disk, đổi stack, ledger
+
+Ba hook dưới đây thuộc mô hình chi phí tài nguyên, xem [cost-model.md](cost-model.md).
+
+**`hooks/resource-guard.sh`** (`PreToolUse`, matcher `Bash`): chặn (exit 2) lệnh nặng như `docker build`/`docker run` khi disk trống dưới ngưỡng, kèm `df` và `docker system df`. Cài: thêm vào mục `PreToolUse`:
+```json
+{ "matcher": "Bash", "hooks": [ { "type": "command", "command": "~/claude-ai-workflow/hooks/resource-guard.sh", "timeout": 10 } ] }
+```
+Ngưỡng đặt trong `settings.json` mục `env`: `RG_WARN_GB` (mặc định 30, áp cho build) và `RG_RESERVE_GB` (mặc định max(10% disk, 10), áp cho run). Ngưỡng chỉ được đọc từ môi trường của hook, không đọc từ nơi khác:
+```json
+"env": { "RG_WARN_GB": "30", "RG_RESERVE_GB": "15" }
+```
+
+**`hooks/stack-change-detect.sh`** (`PreToolUse`, matcher `Bash|Edit|Write|MultiEdit`): chặn sửa manifest/cài dependency không nằm trong `files:` của task `status: in_progress`. Chỉ hoạt động khi plan đang `Approved`/`In Progress`; đánh dấu plan xong là `Done`. Cài:
+```json
+{ "matcher": "Bash|Edit|Write|MultiEdit", "hooks": [ { "type": "command", "command": "~/claude-ai-workflow/hooks/stack-change-detect.sh", "timeout": 5 } ] }
+```
+
+**`hooks/resource-ledger.sh`** (`PostToolUse`, matcher `Bash`): ghi image/volume/compose vừa tạo vào ledger để `bin/resource-cleanup.sh` dọn sau. Cài: thêm vào mục `PostToolUse`:
+```json
+{ "matcher": "Bash", "hooks": [ { "type": "command", "command": "~/claude-ai-workflow/hooks/resource-ledger.sh", "timeout": 5 } ] }
+```
+
+Hook khớp bằng regex nên lệnh bọc ngoài (`make`, script) không bị bắt; xem mục Hạn chế trong cost-model.md.
+
 ## Sandbox
 
 Lệnh Bash của mọi agent (Main, implementer, reviewer) chạy chung một sandbox (bubblewrap trên Linux): chỉ ghi được trong project, mạng chỉ mở cho các domain được cho phép. Bật ở `<project>/.claude/settings.json`; `project-init` đề xuất file này theo stack:

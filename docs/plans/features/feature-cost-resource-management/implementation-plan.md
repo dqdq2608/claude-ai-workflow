@@ -146,7 +146,7 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
 - evidence: grep chain (12 checks) → OK; `git diff` of the 7 files read by Main, matches acceptance.
 
 ### T8 — documentation
-- owner: implementer · status: in_progress
+- owner: implementer · status: verified
 - depends_on: [T6]
 - files: [docs/cost-model.md, docs/hooks-sandbox.md, docs/cost.md, README.md, docs/changes/15-cost-resource-management.md, docs/changes/README.md]
 - risk: low → review: self
@@ -159,8 +159,8 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
   - **README**: layout lines for the new files, a Tài liệu row for cost-model.md, Bắt đầu nhanh rows for `machine-profile.sh` and `/cost-estimate`.
   - **Change doc**: `15-cost-resource-management.md` with the 5 headings, and the index row.
 - verify: `f=docs/cost-model.md; for s in 'Phần 1' 'Phần 2' 'Gate 0' 'Gate 4' '10–50%' 'Chi phí đầu vào' 'Chi phí đầu ra' 'D10' 'Change impact' 'Hạn chế'; do grep -q -- "$s" $f || { echo "missing $s"; exit 1; }; done; [ "$(grep -c '^```mermaid' $f)" -ge 2 ] || { echo "mermaid<2"; exit 1; }; [ "$(sed -n '/## Hạn chế/,$p' $f | grep -cE '^[0-9]+\.')" -ge 10 ] || { echo "limitations<10"; exit 1; }; for h in resource-guard stack-change-detect resource-ledger RG_WARN_GB; do grep -q $h docs/hooks-sandbox.md || { echo "missing $h"; exit 1; }; done; for s in tasks.tsv task-stats resource-cleanup; do grep -q $s docs/cost.md || exit 1; done; grep -q cost-model README.md && grep -q machine-profile.sh README.md && grep -q 15-cost-resource-management docs/changes/README.md && for h in 'Vấn đề' 'Nguyên nhân' 'Cách sửa' 'Bằng chứng' 'Chưa làm'; do grep -q "## $h" docs/changes/15-cost-resource-management.md || exit 1; done && echo OK`
-- attempts: 0/2
-- evidence: —
+- attempts: 1/2
+- evidence: static verify run by Main → OK; diff of README/cost.md/changes index read. Follow-up: `docs/changes/15` says hooks are registered "in a later task"; update the wording once T9 is done and flags/paths in docs were taken from the packet, not checked against the scripts.
 
 ## Phase 4
 ### T9 — register hooks
@@ -197,6 +197,7 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
 - evidence: —
 
 ## Phase gate log
+- Phase 3: T7 and T8 static verify → OK (T8 re-run by Main, T7 run by implementer and diff read by Main); only markdown changed, so the `tests/*.sh` result from Phase 1 stands.
 - Phase 2: T6 static verify → OK; no script changed since Phase 1 (only a markdown skill added), so the `tests/*.sh` result from Phase 1 stands.
 - Phase 1: all 8 `tests/*.sh` executable and exit 0 (run per script; the loop form is blocked by the lean-ctx allowlist) → pass.
 Gate command (every phase): `for t in tests/*.sh; do test -x $t || { echo "not executable $t"; exit 1; }; done; for t in tests/*.sh; do ./$t >/dev/null 2>&1 || { echo "FAIL $t"; ./$t 2>&1 | tail -20; exit 1; }; done && echo ALL OK`. Phases 2–4 also re-run their tasks' static `verify`.

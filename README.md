@@ -30,6 +30,7 @@ skills/
   test-strategy/              # Phương pháp thiết kế test (agent đọc khi chạy)
   cost-review/                # Phân tích cost report, đề xuất giảm chi phí
   code-map/                   # Quét codebase cũ 1 lần → docs/architecture.md (C4 + code map)
+  cost-estimate/              # Ước tính Resource budget (disk/RAM/GPU/tiền) trước khi duyệt plan
   planning-team/              # Team plan tự phản biện (không có SKILL.md, agent đọc khi chạy)
     PROTOCOL.md               #   protocol team plan dùng chung
 hooks/
@@ -37,11 +38,17 @@ hooks/
   block-sleep-polling.sh      # PreToolUse: chặn poll bằng sleep
   active-plan.sh              # SessionStart: báo cho context mới plan nào đang chạy; ghi phiên bản workflow của session
   git-guard.sh                # PreToolUse: fetch + rebase trước khi tạo nhánh; chặn merge/push vào main, phải qua PR
-docs/                         # usage, rules, hooks-sandbox, cost (hướng dẫn chi tiết)
+  resource-guard.sh           # PreToolUse: chặn lệnh nặng khi thiếu disk
+  stack-change-detect.sh      # PreToolUse: chặn đổi manifest/dependency ngoài plan
+  resource-ledger.sh          # PostToolUse: ghi image/volume/compose đã tạo
+docs/                         # usage, rules, hooks-sandbox, cost, cost-model (hướng dẫn chi tiết)
 docs/changes/                 # Báo cáo từng đợt thay đổi: vấn đề, nguyên nhân, cách sửa
 bin/
   cost-report.sh              # Báo cáo chi phí của một project (markdown), kèm Outcomes by workflow version
   benchmark.sh                # run/compare: đo workflow trên task cố định (tốn tiền)
+  machine-profile.sh          # Disk/RAM/GPU còn trống (Gate 0); --procs để chẩn đoán tiến trình
+  task-stats.sh               # Dựng tasks.tsv: token và $ theo task
+  resource-cleanup.sh         # Dọn tài nguyên theo ledger (dry-run mặc định, chỉ user chạy)
 bench/tasks/                  # 3 task mẫu (small, medium, bugfix): repo/, prompt.txt, check.sh
 tests/                        # test của git-guard, cost-report, benchmark (chạy ./tests/<tên>.sh)
 lib/
@@ -86,6 +93,8 @@ Cài các hook (log chi phí, chặn sleep, git-guard, khởi động session): 
 | Vào codebase cũ lần đầu | `/code-map` |
 | Tính năng mới trong project cũ | `/feature-workflow Thêm <tính năng>: <hành vi, tiêu chí chấp nhận>` |
 | Làm tiếp plan đang dở | `tiếp tục` |
+| Kiểm tra máy trước khi bắt đầu | `bin/machine-profile.sh` |
+| Ước tính tài nguyên cho plan | `/cost-estimate` |
 | Xem chi phí sau mỗi feature | `bin/cost-report.sh . > docs/cost-report-<ngày>.md` rồi `/cost-review` |
 
 Việc nhỏ (bug cục bộ, typo, config đơn giản) không cần workflow, cứ yêu cầu bình thường.
@@ -98,4 +107,5 @@ Việc nhỏ (bug cục bộ, typo, config đơn giản) không cần workflow, 
 | [docs/rules.md](docs/rules.md) | Quy tắc thực thi: vòng đời task, review độc lập, song song, mẫu task, commit/push/PR, lessons, lưu ý |
 | [docs/hooks-sandbox.md](docs/hooks-sandbox.md) | Các hook bảo vệ (sleep, git-guard, khởi động session) và sandbox, kèm cách cài |
 | [docs/cost.md](docs/cost.md) | Log agent, cost report, `/cost-review`, benchmark |
+| [docs/cost-model.md](docs/cost-model.md) | Mô hình chi phí tài nguyên: Gate 0–4, Change impact, công thức, hạn chế |
 | [docs/changes/](docs/changes/) | Báo cáo từng đợt thay đổi workflow |

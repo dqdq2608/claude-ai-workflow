@@ -33,6 +33,13 @@ Cài: thêm vào `~/.claude/settings.json` (gộp vào mục `hooks` nếu đã 
 ```
 Xem trực tiếp: `tail -f ~/.claude/logs/agents.log`. Payload thô của lần gần nhất nằm ở `~/.claude/logs/last-subagent-hook.json` (để debug). Cần có `jq`.
 
+## Thống kê task và dọn tài nguyên
+
+Mô hình chi phí tài nguyên đầy đủ: [cost-model.md](cost-model.md).
+
+- **`tasks.tsv`** do `bin/task-stats.sh` dựng từ log và git của project. File lưu token; $ tính lúc truy vấn nên đổi bảng giá không cần dựng lại. Dùng: `bin/task-stats.sh <project_dir>... [--wf V]` (`--wf` lọc theo phiên bản workflow). `/cost-estimate` đọc file này để ước tính $/task theo lớp.
+- **`bin/resource-cleanup.sh [project_dir] [--apply] [--include-pulled]`** dọn image/volume mà ledger ghi là do project tạo. Chỉ người dùng chạy, agent không chạy. Mặc định là dry-run, chỉ liệt kê; thêm `--apply` mới xoá. Không bao giờ xoá ref của project khác, image đang dùng, hay cache. `--include-pulled` thêm cả image `docker pull` (mặc định bỏ qua).
+
 ## Báo cáo chi phí và tối ưu
 
 **1. Tạo report** khi xong project hoặc feature. Script không gọi API nên không tốn token:
