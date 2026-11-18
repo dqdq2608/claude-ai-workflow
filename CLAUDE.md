@@ -121,3 +121,7 @@ Do not silently expand scope.
 ## 9. Final planning response
 
 State the plan path, scope, major design decisions, risks, open questions, `Assumptions to confirm` (every former stop trigger and large-impact assumption), `Unresolved disagreements`, and whether architecture/test reviews were performed. Make clear that implementation has not started. Ask for explicit approval or requested revisions.
+
+## Known pitfalls
+
+- Shell allowlist (lean-ctx) rejects the whole command when it runs `$var`, `bash <script>` or a loop of them: write `verify` and phase gates as literal `./tests/<name>.sh` calls, and keep `git commit` in its own call.

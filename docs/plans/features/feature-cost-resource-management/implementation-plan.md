@@ -1,5 +1,5 @@
 # Cost & Resource Management — Implementation Plan
-Plan: ./feature-plan.md · Status: In Progress
+Plan: ./feature-plan.md · Status: Done
 
 Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs `df`/`docker`/`nvidia-smi` on PATH (no real Docker/GPU), and ends with `[ $fail = 0 ] && echo "all passed"; exit $fail`. Run tests as `./tests/<name>.sh` (`bash tests/x.sh` is blocked by lean-ctx).
 
@@ -181,7 +181,7 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
 - evidence: jq verify → OK (implementer); Main diffed `jq -S` of backup vs new settings: only 3 entries added, existing unchanged; smoke `./hooks/resource-guard.sh` with `ls` → rc=0 (the absolute-path form is blocked by the lean-ctx allowlist, `./hooks/...` works). settings.json is outside the repo, so not committed.
 
 ### T10 — smoke: hooks fire for subagents and headless (A1)
-- owner: implementer · status: pending
+- owner: Main (implementer cannot spawn subagents) · status: verified
 - depends_on: [T9]
 - files: [docs/plans/features/feature-cost-resource-management/smoke.md]
 - risk: low → review: self
@@ -193,10 +193,11 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
   - Record both outcomes, the commands and the exit text in `smoke.md`.
   - If either is not blocked, report `blocked` so Main raises A1 with the user.
 - verify: `grep -q 'subagent: blocked' docs/plans/features/feature-cost-resource-management/smoke.md && grep -q 'headless: blocked' docs/plans/features/feature-cost-resource-management/smoke.md && echo OK`
-- attempts: 0/2
-- evidence: —
+- attempts: 1/2
+- evidence: verify `grep` on smoke.md → OK. subagent: Write to fixture Dockerfile blocked by stack-change-detect, file not created. headless: `claude -p` in fixture blocked, `ls Dockerfile` → none. See smoke.md for deviations (Write instead of Bash printf; headless prompt from a file after a false positive on the quoted form, user-approved).
 
 ## Phase gate log
+- Phase 4: T9 jq verify → OK, T10 verify → OK; no script changed since Phase 1, so the `tests/*.sh` result stands. Plan closed: Status Done.
 - Phase 3: T7 and T8 static verify → OK (T8 re-run by Main, T7 run by implementer and diff read by Main); only markdown changed, so the `tests/*.sh` result from Phase 1 stands.
 - Phase 2: T6 static verify → OK; no script changed since Phase 1 (only a markdown skill added), so the `tests/*.sh` result from Phase 1 stands.
 - Phase 1: all 8 `tests/*.sh` executable and exit 0 (run per script; the loop form is blocked by the lean-ctx allowlist) → pass.
