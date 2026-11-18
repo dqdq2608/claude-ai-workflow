@@ -106,7 +106,7 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
 
 ## Phase 2
 ### T6 — skills/cost-estimate/SKILL.md
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: [T1, T5]
 - files: [skills/cost-estimate/SKILL.md]
 - risk: low → review: self
@@ -121,8 +121,8 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
   - **Content**: formulas D1–D10 inline, thresholds marked as defaults, and a link to `~/claude-ai-workflow/docs/cost-model.md`.
   - **Limits**: read-only except the plan section the caller asks for.
 - verify: `for s in '^name: cost-estimate' 'Mode: budget' 'Mode: stack change' 'Mode: agent fit' 'Mode: project estimate' 'Resource budget' 'Change impact' 'cannot estimate' 'ADR' 'D9' 'D10' 'task-stats.sh' 'machine-profile.sh' 'p25'; do grep -q -- "$s" skills/cost-estimate/SKILL.md || { echo "missing $s"; exit 1; }; done && echo OK`
-- attempts: 0/2
-- evidence: —
+- attempts: 1/2
+- evidence: static verify (grep loop over 14 strings) → OK; diff read by Main, matches acceptance.
 
 ## Phase 3
 ### T7 — wire into policy, skills, agents
@@ -197,5 +197,6 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
 - evidence: —
 
 ## Phase gate log
+- Phase 2: T6 static verify → OK; no script changed since Phase 1 (only a markdown skill added), so the `tests/*.sh` result from Phase 1 stands.
 - Phase 1: all 8 `tests/*.sh` executable and exit 0 (run per script; the loop form is blocked by the lean-ctx allowlist) → pass.
 Gate command (every phase): `for t in tests/*.sh; do test -x $t || { echo "not executable $t"; exit 1; }; done; for t in tests/*.sh; do ./$t >/dev/null 2>&1 || { echo "FAIL $t"; ./$t 2>&1 | tail -20; exit 1; }; done && echo ALL OK`. Phases 2–4 also re-run their tasks' static `verify`.
