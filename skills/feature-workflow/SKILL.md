@@ -107,7 +107,7 @@ Commit message: Conventional Commits (`<type>(<scope>): <subject>`) unless the p
    Shell variables do not persist between Bash calls: write the literal uuid in your reply to the user and reuse it (and `d=~/.claude/logs/exec`) in every later command.
 2. Wait for the completion notification; do not poll. Then read only the newest output file (`$d/$u.jsonl`, or `$d/$u-<n>.jsonl` after the n-th resume):
    - `tail -1 <newest> | jq -r '.is_error, .subtype, .result'`
-   - `grep -c 'Sandbox disabled' $d/$u.err` — if > 0, tell the user the child ran without the sandbox and point them to the README "Sandbox" section.
+   - `grep -c 'Sandbox disabled' $d/$u.err` — if > 0, tell the user the child ran without the sandbox and point them to the "Sandbox" section of `~/claude-ai-workflow/docs/hooks-sandbox.md`.
 
    Tell the user 3–5 lines. Read the stream file earlier only if the user asks for progress.
 3. The child's last line is `HANDOFF: done | checkpoint | blocked | failed`. If `is_error` is true, the subtype is not `success`, or the status is missing or unknown, treat it as `checkpoint`.

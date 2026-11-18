@@ -1,0 +1,99 @@
+# Sử dụng
+
+Luôn mở Claude Code ở **thư mục gốc của project**. Project phải là **git repo**, vì reviewer dùng `git diff`.
+
+## A. Project mới
+
+```bash
+mkdir my-app && cd my-app && git init
+claude
+```
+```
+/project-init Tôi muốn xây <sản phẩm, người dùng, mục tiêu>
+```
+
+1. Claude hỏi yêu cầu lần lượt từng mảng: mục tiêu, người dùng, ràng buộc, stack.
+2. Claude đề xuất kiến trúc. `architect-reviewer`, `test-strategist` và `requirements-critic` (Opus ở profile project) phản biện song song (Round 1). Chỉ khi có bất đồng, blocker hoặc xung đột thì Main mới mở Round 2 qua SendMessage; không có Round 3.
+3. Claude viết `plan.md` và **chờ bạn duyệt**. Đến bước này chưa có code. Plan có mục "Assumptions to confirm" và "Unresolved disagreements".
+4. Sau khi duyệt, Claude tách milestone đầu thành `docs/plans/implementation-plan.md` để bạn xác nhận.
+5. Main mở một session headless Sonnet (`claude -p --model sonnet`) để Execute theo Stage 2 của `feature-workflow`. Mỗi milestone là một session mới.
+
+## Vào một codebase cũ lần đầu
+```bash
+cd old-repo && claude
+```
+```
+/code-map
+```
+1. Claude đọc README, manifest, config và cây thư mục 2 cấp (rẻ, chưa đọc source).
+2. `Explore` (Haiku) quét ở mức Container: thứ gì chạy/deploy được, entry point, test, hệ thống bên ngoài, lệnh build/test. Mỗi dòng phải có file làm bằng chứng.
+3. Claude tự mở lại các entry point để kiểm tra; dòng nào không xác nhận được thì ghi là Assumption.
+4. Claude cho bạn xem diagram, code map và danh sách assumption. Bạn sửa/duyệt rồi Claude mới ghi `docs/architecture.md`. Nên commit file này.
+
+Sau đó dùng `/feature-workflow` như mục B. Mọi agent đọc bản đồ này trước khi tìm file, và `feature-workflow` cập nhật nó khi thêm/đổi thành phần.
+
+## B. Tính năng mới trong project cũ
+
+```bash
+cd existing-project && claude
+```
+```
+/feature-workflow Thêm <tính năng>: <hành vi mong muốn, tiêu chí chấp nhận>
+```
+
+1. **Explore:** Claude đọc code liên quan. Điểm lạ không hỏi bạn ngay mà ghi vào "Assumptions to confirm".
+2. **Plan:** Claude đưa ra thiết kế rồi chia task. Các reviewer phản biện theo 2 vòng như mục A. Cần dependency mới, migration, thay đổi gây break API hoặc việc ngoài yêu cầu cũng vào "Assumptions to confirm" và được nêu lại trong câu trả lời cuối.
+3. Claude viết 2 file và **chờ bạn duyệt**:
+   - `docs/plans/features/feature-<slug>/feature-plan.md`
+   - `docs/plans/features/feature-<slug>/implementation-plan.md`
+4. **Execute:** mặc định sau khi duyệt, Main commit plan rồi nhắc bạn `/clear` → `/model sonnet` → `tiếp tục — headless Execute` (chạy trực tiếp, xem mục "Làm tiếp sau khi dừng"). Muốn chạy nền thì Main chạy `claude -p --model sonnet --permission-mode auto --session-id <uuid> --output-format stream-json --verbose "tiếp tục — headless Execute ..." < /dev/null`. Log ở `~/.claude/logs/exec/`. Dòng cuối của session con là `HANDOFF: done|checkpoint|blocked|failed`. Main chuyển checkpoint cho bạn rồi cho session con chạy tiếp bằng `--resume`. Mỗi milestone là một session mới. Nếu không chạy được headless: `/clear`, `/model sonnet`, rồi `tiếp tục — headless Execute`.
+   - Các implementer chạy song song theo phase.
+   - Task rủi ro cao qua reviewer, thêm security-reviewer khi liên quan bảo mật.
+   - Cuối mỗi phase chạy build và toàn bộ test (phase gate).
+   - **Checkpoint C:** gặp sự cố thì hỏi bạn.
+5. Claude báo cáo kết quả kèm bằng chứng. Nếu cần cập nhật roadmap thì chỉ đề xuất, không tự sửa.
+
+## Vừa làm vừa học
+- **Task của bạn (`owner: human`):** khi lập plan, Claude đề xuất 1 task Core Domain nhỏ (≤ ~3 file) để bạn tự làm. Lúc duyệt plan bạn có thể đổi task khác hoặc từ chối. Đến task đó, Claude đưa task packet kèm gợi ý file nên đọc (không đưa lời giải) và chạy tiếp các task độc lập khác. Bạn code xong thì nói "xong T3"; `reviewer` sẽ chấm như với implementer. Bị `rejected` thì bạn làm lại hoặc giao cho `implementer`.
+- **Ghi chú học tập:** khi xong feature, Claude viết `docs/plans/features/feature-<slug>/learning.md` (≤ 1 trang): quyết định chính và lý do, khái niệm kèm vị trí trong code, những gì review bắt được, các file nên đọc tiếp.
+
+Việc nhỏ (bug cục bộ, typo, config đơn giản) không cần workflow, cứ yêu cầu bình thường.
+
+## Làm tiếp sau khi dừng
+
+Mở phiên mới (hoặc gõ `/clear`) rồi nói:
+```
+tiếp tục
+```
+Hook `active-plan.sh` báo cho Claude plan nào đang ở trạng thái `Approved`/`In Progress`. Trạng thái từng task nằm trong file, nên Claude chạy tiếp từ chỗ dừng theo bước Resume. Có nhiều plan đang chạy thì Claude hỏi bạn chọn plan nào.
+
+**Nên `/clear` ở các mốc này.** Mỗi lượt gọi API gửi lại toàn bộ hội thoại, nên lịch sử lập plan làm mọi lượt sau đắt lên (trong word2vec context từng phình tới ~245k token):
+- sau khi duyệt plan (mặc định, chạy trực tiếp): `/clear` → `/model sonnet` → `tiếp tục — headless Execute`. Phiên này tự Execute và hỏi bạn ở checkpoint; bạn thấy mọi bước, không có tầng chuyển tiếp.
+- muốn Execute chạy nền (plan dài, bạn dùng chat việc khác): `/clear` → `/model sonnet` → `tiếp tục`. Phiên chat làm session cha, mở session con headless và chuyển checkpoint cho bạn.
+- sau khi Execute xong hoặc giữa các milestone: `/clear` trước khi hỏi việc khác.
+
+Quyết định quan trọng phải nằm trong file plan, vì `/clear` xoá lịch sử chat. `CLAUDE.md`, skill, agent và hook vẫn được nạp lại tự động.
+
+## Phân bổ model
+| Vai trò | Model |
+|---|---|
+| Main: lập plan, điều phối phản biện | Opus (mặc định của bạn) |
+| Execute plan đã duyệt | Sonnet, session headless do Main mở (`claude -p --model sonnet`) |
+| Explore quét code ban đầu | Haiku. Main tự đọc lại file quan trọng trước khi quyết định |
+| `runner`: nhiều lệnh lặt vặt hoặc output dài thay Main (git check khi Resume, env/data check) | Haiku |
+| `implementer` | Sonnet. Task high-risk bị rejected lần 1 thì lần 2 dùng Opus |
+| `reviewer`, `security-reviewer` | Opus cho Core Domain/high-risk |
+| `architect-reviewer` | Opus |
+| `test-strategist` | Sonnet |
+| `requirements-critic` | Sonnet (Opus cho project) |
+
+## Diagram và code map
+
+Diagram vừa để giải thích thiết kế, vừa là **bản đồ code** để agent chọn file cần đọc thay vì quét cả repo:
+- `project-init` vẽ `C4Context` + `C4Container` (Mermaid) vào `plan.md`, kèm bảng **code map**: `Element | Path(s) | Entry point / tests`.
+- Codebase cũ chưa có bản đồ: chạy `/code-map` một lần để tạo `docs/architecture.md`. Thứ tự agent tìm bản đồ: `docs/architecture.md` → `plan.md` → `feature-plan.md`.
+- `feature-workflow` đọc code map trước, chỉ gửi `Explore` cho phần bản đồ chưa có. Luồng đi qua ≥ 3 thành phần hoặc có async/transaction thì vẽ `sequenceDiagram` trong `feature-plan.md`.
+- Task packet của implementer kèm các dòng code map liên quan, nên implementer không phải tự tìm file.
+- Task nào thêm/xoá/đổi tên container hoặc quan hệ thì phải cập nhật diagram + code map; `architect-reviewer` coi bản đồ sai với code là một finding.
+
+Quy tắc vẽ: `skills/architecture-review/diagrams.md` (rút gọn từ softaworks/agent-toolkit `c4-architecture`, MIT). Chỉ đọc khi vẽ hoặc review, không có skill thường trực.
