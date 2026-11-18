@@ -4,7 +4,7 @@ Các hook dưới đây cài bằng cách thêm vào `~/.claude/settings.json` (
 
 ## Hook khởi động session
 
-`hooks/active-plan.sh` (`SessionStart`) tìm `docs/plans/**/*implementation-plan.md` có `Status: Approved` hoặc `In Progress` và chèn 1 dòng vào context. Không có plan nào đang chạy thì hook không làm gì. Hook cũng ghi phiên bản workflow của session (xem [cost.md](cost.md)). Cài: thêm vào mục `SessionStart`:
+`hooks/active-plan.sh` (`SessionStart`) tìm `docs/plans/**/*implementation-plan.md` có `Status: Approved` hoặc `In Progress` và chèn 1 dòng vào context. Không có plan nào đang chạy thì hook không làm gì. Hook cũng ghi phiên bản workflow của session (xem [cost.md](cost.md)) và chạy `bin/link-skills.sh` để link skill mới của repo vào `~/.claude/skills/` (chỉ báo vào context khi gặp thư mục/link trùng tên). Cài: thêm vào mục `SessionStart`:
 ```json
 { "hooks": [ { "type": "command", "command": "~/claude-ai-workflow/hooks/active-plan.sh", "timeout": 5 } ] }
 ```

@@ -80,7 +80,7 @@ for f in agents/*.md; do ln -sf "$PWD/$f" ~/.claude/agents/; done
 for d in skills/*/; do ln -sfn "$PWD/${d%/}" ~/.claude/skills/; done
 ```
 
-Thư mục `skills/planning-team/` cũng cần symlink riêng: chạy lại vòng `for d in skills/*/` ở trên. Cài bằng `cp -r skills/*` thì đã có sẵn. Execute headless cần `claude` nằm trong allowlist của shell nếu bạn dùng lean-ctx (`lean-ctx allow claude`).
+Khi đã đăng ký hook `active-plan.sh` (SessionStart), mỗi session tự chạy `bin/link-skills.sh`: skill mới trong repo được link vào `~/.claude/skills/`, link tới skill đã xoá được dọn, thư mục/link trùng tên của bạn thì không bị đè (Claude báo và hỏi). Execute headless cần `claude` nằm trong allowlist của shell nếu bạn dùng lean-ctx (`lean-ctx allow claude`).
 
 Mở phiên Claude Code mới, gõ `/agents` để thấy các agent, và gõ `/` để thấy các skill.
 
