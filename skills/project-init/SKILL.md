@@ -22,6 +22,7 @@ Establish:
 - In-scope, out-of-scope, and likely future scope.
 - Constraints: deadline, budget, team capability, hosting, compliance, integrations, and operational limits.
 - Preferred stack versus hard technical constraints.
+- Machine limits: run `~/claude-ai-workflow/bin/machine-profile.sh` (disk, RAM, GPU) and size the stack to it.
 
 The user's prompt should state the goal, users and constraints (stack, deadline, budget). A one-line prompt produces a long `Assumptions to confirm` list.
 
@@ -119,6 +120,9 @@ Decision, rationale, alternatives, trade-offs, and status.
 
 ## Architecture Review
 Review scope, findings, risks, accepted recommendations, and unresolved disagreements. State if not performed.
+
+## Resource budget
+Disk, RAM, GPU and money the stack needs vs `machine-profile.sh`; `/cost-estimate` project estimate.
 
 ## Test Strategy
 Test levels, critical scenarios, test data/dependency strategy, regression coverage, and CI gates. State if not performed.

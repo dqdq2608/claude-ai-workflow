@@ -132,7 +132,7 @@ Fallback when headless is unavailable (e.g. `claude` is blocked by the shell all
 
   Run a single command with short output yourself (e.g. `git status --short`, `git diff --stat -- <files>`, the phase gate with `-q` or `| tail -5`): delegating it costs you two calls (spawn + notification) instead of one. Update plan files with `Edit` on the changed lines, never `Write`, `sed -i` or heredoc rewrites. Read files with `Read` (use `offset`/`limit` for long ones), not `cat`/`sed -n`.
 - **Single writer.** Only you edit `implementation-plan.md`. Subagents report status in their final message; you record it.
-- **Parallelism.** Within a phase, run tasks in parallel only if their `files` sets are disjoint and none depends on another. Always run sequentially any task touching shared files: lockfiles, dependency manifests, migrations, route/DI registries, shared config. Spawn parallel implementers in one message. Use `isolation: worktree` only when you judge it necessary.
+- **Parallelism.** Within a phase, run tasks in parallel only if their `files` sets are disjoint and none depends on another. Always run sequentially any task touching shared files: lockfiles, dependency manifests, migrations, route/DI registries, shared config. Docker build/pull/compose and large downloads are shared resources → sequential. Spawn parallel implementers in one message. Use `isolation: worktree` only when you judge it necessary.
 - **Models.** Never use a model above Opus. `implementer` always runs on sonnet; only the 2nd attempt of a rejected Core Domain or high-risk task gets `model: opus`. `reviewer` and `security-reviewer` get `model: opus` for Core Domain or high-risk tasks (cheap checker strength where it matters); otherwise their defaults.
 - **Terse progress.** When a subagent finishes, tell the user 1–2 lines (task, verdict). Save details for the phase gate and Finish.
 - **No polling.** Never wait with `sleep` loops or repeated status checks — background agents and commands notify you automatically when done; just end the turn. Subagents must not leave background work running when they hand back. If a finished agent keeps re-notifying with the same report, stop it with `TaskStop`. Only exception: waiting on something the harness cannot track (server startup, CI, deploy) — use ONE command with a stop condition and a timeout, e.g. `timeout 120 bash -c 'until curl -sf localhost:8000/health; do sleep 2; done'`, max ~10 minutes. A `PreToolUse` hook blocks bare `sleep` over 30s.
@@ -155,7 +155,9 @@ The `SessionStart` hook (`hooks/active-plan.sh`) injects one line naming any pla
 A phase is done when every task is `verified` and the project build plus full test suite pass on the combined result (run it yourself with quiet output, e.g. `pytest -q | tail -5`). If the gate fails, stop and ask the user with your diagnosis. When it passes, `git push -u origin <branch>` (skip without a remote; never main).
 
 ### Checkpoint C — during Execute
-Stop and ask the user when: a task is rejected twice, a task is blocked, a file outside the write-set is needed, a new task not in the approved plan is needed, or a phase gate fails. Any material change to scope or design → revise the plan and request approval again.
+Stop and ask the user when: a task is rejected twice, a task is blocked, a file outside the write-set is needed, a new task not in the approved plan is needed, a phase gate fails, or a guard hook (resource-guard / stack-change-detect) blocked → Change impact via `/cost-estimate` → re-approval. Any material change to scope or design → revise the plan and request approval again.
+
+Who acts: the session acting as Main (the Execute session) fills the Change impact sheet; in parent+child mode the child writes it into the plan and ends with `HANDOFF: checkpoint`. Only the plan writer adds the manifest to the task's `files:`.
 
 ### Finish
 Report: tasks verified, evidence, deviations from plan, follow-ups. Propose (do not make) any roadmap update in the project `plan.md`.
@@ -228,6 +230,7 @@ Plan: ./feature-plan.md · Status: Draft | Approved | In Progress | Done
 - **Proposed Design** — flow (sequenceDiagram when ≥ 3 components or async/tx), code map of the affected area if `plan.md` has none, responsibilities, contracts, transaction and failure behavior
 - **Architecture Review** — findings, accepted, disagreements; or "not performed" and why
 - **Data Store** — schema/migration/index implications, or "none identified"
+- **Resource budget** — `/cost-estimate` budget mode when the feature adds Docker/GPU/deps/paid services, else "no new resources"
 - **Test Strategy** — levels, criterion→test mapping, test data, regression; or "not performed"
 - **Key Design Decisions** — recommendation, alternatives, rationale, status
 - **Assumptions to confirm** — per PROTOCOL format

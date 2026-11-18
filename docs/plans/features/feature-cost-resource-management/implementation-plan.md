@@ -126,7 +126,7 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
 
 ## Phase 3
 ### T7 — wire into policy, skills, agents
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: [T6]
 - files: [CLAUDE.md, skills/feature-workflow/SKILL.md, skills/project-init/SKILL.md, skills/cost-review/SKILL.md, agents/implementer.md, agents/runner.md, agents/architect-reviewer.md]
 - risk: low (prose) → review: self
@@ -142,11 +142,11 @@ Every new `tests/<name>.sh` is executable (`chmod +x`), uses a temp HOME, stubs 
   - **implementer/runner**: on a resource-guard or stack-change-detect block, report `blocked` with the hook message; never work around it; never run `resource-cleanup.sh --apply`.
   - **architect-reviewer**: one rule line: check disk/RAM/GPU/money against the Resource budget and propose a cheaper option.
 - verify: `chk(){ grep -qiE -- "$2" "$1" || { echo "missing '$2' in $1"; exit 1; }; }; chk skills/feature-workflow/SKILL.md 'Resource budget'; chk skills/feature-workflow/SKILL.md 'Change impact'; chk skills/feature-workflow/SKILL.md 'docker.*sequential|sequential.*docker'; chk skills/project-init/SKILL.md 'Resource budget'; chk skills/project-init/SKILL.md 'machine-profile.sh'; chk CLAUDE.md 'docker.*sequential|sequential.*docker'; chk skills/cost-review/SKILL.md 'k = actual'; chk skills/cost-review/SKILL.md 'task-stats.sh'; chk agents/implementer.md 'resource-guard|stack-change'; chk agents/runner.md 'resource-guard|stack-change'; chk agents/runner.md 'resource-cleanup'; chk agents/architect-reviewer.md 'Resource budget'; echo OK`
-- attempts: 0/2
-- evidence: —
+- attempts: 1/2
+- evidence: grep chain (12 checks) → OK; `git diff` of the 7 files read by Main, matches acceptance.
 
 ### T8 — documentation
-- owner: implementer · status: pending
+- owner: implementer · status: in_progress
 - depends_on: [T6]
 - files: [docs/cost-model.md, docs/hooks-sandbox.md, docs/cost.md, README.md, docs/changes/15-cost-resource-management.md, docs/changes/README.md]
 - risk: low → review: self
