@@ -39,7 +39,7 @@ Contracts, classification rules and test cases: feature-plan.md §Proposed Desig
 - evidence: `./tests/active-plan.sh` → all passed; self-review of git diff hooks/active-plan.sh
 
 ### T4 — feature-workflow SKILL.md: Finish, PR follow-up, roles
-- owner: implementer · status: in_progress
+- owner: implementer · status: verified
 - depends_on: [T1, T3]
 - files: [skills/feature-workflow/SKILL.md]
 - risk: high (every Execute run; force-push authority) → review: reviewer
@@ -53,8 +53,8 @@ Contracts, classification rules and test cases: feature-plan.md §Proposed Desig
   - Hand-off (KD7): default after approval = parent + child. Main commits the plan docs, then tells the user to send `/clear` and `tiếp tục` (no `/model` switch); that cleared session is the parent: it launches the headless Sonnet child and, at each `HANDOFF:`, relays a short summary of the question and resumes the child with the answer. Direct mode (`/model sonnet` + `tiếp tục — headless Execute`) stays as the fallback when `claude` is blocked. Update the "Default after approval: direct mode" paragraph and the reason (relay cost came from the planning context, which `/clear` removes).
   - Net growth ≤ ~30 lines.
 - verify: `grep -q "### PR follow-up" skills/feature-workflow/SKILL.md && grep -q "pr-status.sh watch" skills/feature-workflow/SKILL.md && grep -q "docs-check.sh" skills/feature-workflow/SKILL.md && grep -q "force-with-lease" skills/feature-workflow/SKILL.md && grep -q "Status: Done" skills/feature-workflow/SKILL.md && grep -q "Task: PR-fix" skills/feature-workflow/SKILL.md && grep -q "Steps:" skills/feature-workflow/SKILL.md && ! grep -q "Propose (do not make)" skills/feature-workflow/SKILL.md`
-- attempts: 0/2
-- evidence: —
+- attempts: 1/2
+- evidence: verify grep chain rc=0; reviewer (opus) verified on attempt 2 (a1 rejected: Models rule contradiction, Finish order)
 
 ### T5 — Policy and user docs
 - owner: implementer · status: verified
@@ -74,4 +74,5 @@ Gate (all phases): `./tests/pr-status.sh && ./tests/docs-check.sh && ./tests/act
 
 ## Follow-ups
 - pr-status.sh minors (review 4): silence bash "Killed" job message when gh ignores TERM; note in usage that --timeout <= 5 leaves the watch ~1 s; leading-zero PRS_* values accepted as decimal.
+- SKILL.md minors (T4 review): template `model:` line could mention the Finish opus exception; Git-roles push row could say "and at Finish"; Cost report: include path in the step 9 report.
 - Smoke test on the first real PR with CI (A8): run `pr-status.sh watch` and compare with the GitHub UI.

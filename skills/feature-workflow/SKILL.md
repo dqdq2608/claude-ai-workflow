@@ -79,10 +79,10 @@ Do not edit application code, run migrations, or install dependencies before app
 Start only when `feature-plan.md` approval status is `Approved` by the user. Approval covers only the reviewed scope.
 
 ### Hand-off
-**Default after approval: direct mode.** The approving chat holds the whole planning history, and every relay call would re-read it. So after approval, do step 0 of the parent steps (branch + commit the plan docs), then do not launch a child: tell the user to send `/clear`, `/model sonnet`, then `tiếp tục — headless Execute`. That fresh session acts as the child and asks the user directly at checkpoints (no parent, no relay). Use parent + child mode below only when the user asks to run Execute in the background, or for a later milestone started with plain `tiếp tục`.
+**Default after approval: parent + child.** Do step 0 of the parent steps (branch + commit the plan docs), then tell the user to send `/clear` and `tiếp tục` (no `/model` switch). That cleared session is the parent: it launches the headless Sonnet child and, at each `HANDOFF:`, relays a short summary of the question and resumes the child with the answer. The relay cost came from the planning context, which `/clear` removes. **Direct mode** (`/model sonnet` + `tiếp tục — headless Execute`; that session acts as the child and asks the user directly) is the fallback when `claude` is blocked.
 
 **Role.** The child's launch prompt contains `headless Execute`.
-- Your prompt contains `headless Execute` → you are the **child**: skip the parent steps; follow **Resume**, then the rest of Stage 2, plus the child rules below.
+- Your prompt contains `headless Execute` → you are the **child**: skip the parent steps; follow **Resume** (a `PR follow-up` prompt skips it: go to `### PR follow-up`), then the rest of Stage 2, plus the child rules below.
 - Otherwise you are the **parent** (the chat session). Whenever Execute would start or continue (after approval, or when the user says `tiếp tục`, even though the `SessionStart` hook says "follow Resume"), do the parent steps instead. Never run Resume or the Per-task loop yourself; those belong to the child.
 
 **Git roles** (subagents never commit or push):
@@ -92,6 +92,8 @@ Start only when `feature-plan.md` approval status is `Approved` by the user. App
 | Create `feat/<slug>` (`git switch -c`) if on main/master; commit the approved plan docs | parent, before launch | no |
 | Commit each task after `verified` | child | no |
 | `git push -u origin <branch>` after each phase gate (skip if `git remote` is empty; never main) | child | no |
+| Finish docs commit `docs(<slug>): finish sync` | child | no |
+| PR follow-up (CI/conflict fixes, see `### PR follow-up`) and PR-fix commits | child | no |
 | At Finish: end with `HANDOFF: done` + question "Open a PR?"; parent relays | child | yes |
 | `gh pr create` on yes | child, resumed with the answer | - |
 | Merge | user | - |
@@ -114,13 +116,13 @@ Commit message: Conventional Commits (`<type>(<scope>): <subject>`) unless the p
 
    Tell the user 3–5 lines. Read the stream file earlier only if the user asks for progress.
 3. The child's last line is `HANDOFF: done | checkpoint | blocked | failed`. If `is_error` is true, the subtype is not `success`, or the status is missing or unknown, treat it as `checkpoint`.
-4. On `checkpoint`/`blocked`: relay the question to the user. When the user answers (e.g. "done" for a human task), resume the child with that answer, in the background from the same cwd (sessions are stored per project): `claude -p --resume $u --model sonnet --permission-mode auto --output-format stream-json --verbose "<user's answer>" < /dev/null > $d/$u-<n>.jsonl 2>> $d/$u.err` (n = 2, 3, …). On `done`: report the result; if the child asked "Open a PR?", relay it and, on yes, resume the child with the answer (it runs `gh pr create`); for the next milestone or plan, start a new child with a new uuid.
+4. On `checkpoint`/`blocked`: relay the question to the user. When the user answers (e.g. "done" for a human task), resume the child with that answer, in the background from the same cwd (sessions are stored per project): `claude -p --resume $u --model sonnet --permission-mode auto --output-format stream-json --verbose "<user's answer>" < /dev/null > $d/$u-<n>.jsonl 2>> $d/$u.err` (n = 2, 3, …). On `done`: report the result; if the child asked "Open a PR?", relay it and, on yes, resume the child with the answer (it runs `gh pr create`, then PR follow-up); for the next milestone or plan, start a new child with a new uuid.
 
 While the child runs, the parent writes no repo file and runs no git command; the child owns the working tree and the plan files (single writer). If closing the chat kills the child, the user says `tiếp tục` and the parent launches a new child (new uuid), which resumes from the plan files.
 
-**Child rules** (headless): ending a turn ends the process. Run subagents in the foreground: parallel tasks are several Agent calls in one message, never `run_in_background`. This overrides "just end the turn" in **No polling**. End only at Finish or at a Checkpoint C stop, with the `HANDOFF:` line last. Any need to ask the user — a task with `owner: human`, the Resume question "which plan?", or anything else — also ends the run with `HANDOFF: checkpoint` and the question; the parent relays it and resumes you with the answer.
+**Child rules** (headless): ending a turn ends the process. Run subagents in the foreground: parallel tasks are several Agent calls in one message, never `run_in_background`. This overrides "just end the turn" in **No polling**. End only at Finish, at the end of PR follow-up, or at a Checkpoint C stop, with the `HANDOFF:` line last. Any need to ask the user — a task with `owner: human`, the Resume question "which plan?", or anything else — also ends the run with `HANDOFF: checkpoint` and the question; the parent relays it and resumes you with the answer.
 
-Fallback when headless is unavailable (e.g. `claude` is blocked by the shell allowlist): suggest the user start Execute in a fresh context: `/clear`, switch to Sonnet with the `/model` command, then send `tiếp tục — headless Execute` so that session acts as the child (no parent to relay: it asks the user directly); for the next milestone send `tiếp tục — headless Execute` again.
+Fallback when headless is unavailable (e.g. `claude` is blocked): direct mode above; for the next milestone send `tiếp tục — headless Execute` again.
 
 ### Rules
 - **Division of work.** Everything you read or run stays in your context and is re-read on every later call, so you only decide; others do the work:
@@ -136,7 +138,7 @@ Fallback when headless is unavailable (e.g. `claude` is blocked by the shell all
   Run a single command with short output yourself (e.g. `git status --short`, `git diff --stat -- <files>`, the phase gate with `-q` or `| tail -5`): delegating it costs you two calls (spawn + notification) instead of one. Update plan files with `Edit` on the changed lines, never `Write`, `sed -i` or heredoc rewrites. Read files with `Read` (use `offset`/`limit` for long ones), not `cat`/`sed -n`.
 - **Single writer.** Only you edit `implementation-plan.md`. Subagents report status in their final message; you record it.
 - **Parallelism.** Within a phase, run tasks in parallel only if their `files` sets are disjoint and none depends on another. Always run sequentially any task touching shared files: lockfiles, dependency manifests, migrations, route/DI registries, shared config. Docker build/pull/compose and large downloads are shared resources → sequential. Finish such long jobs in the foreground before spawning the tasks that depend on them: never hand a subagent a dependency on your own background job (the harness notifies only its owner, so the subagent ends up polling). Spawn parallel implementers in one message. Use `isolation: worktree` only when you judge it necessary.
-- **Models.** Never use a model above Opus. `implementer` always runs on sonnet; only the 2nd attempt of a rejected Core Domain or high-risk task gets `model: opus`. `reviewer` and `security-reviewer` get `model: opus` for Core Domain or high-risk tasks (cheap checker strength where it matters); otherwise their defaults.
+- **Models.** Never use a model above Opus. `implementer` always runs on sonnet; only the 2nd attempt of a rejected Core Domain or high-risk task and the Finish docs-sync implementer get `model: opus`. `reviewer` and `security-reviewer` get `model: opus` for Core Domain or high-risk tasks (cheap checker strength where it matters); otherwise their defaults.
 - **Terse progress.** When a subagent finishes, tell the user 1–2 lines (task, verdict). Save details for the phase gate and Finish.
 - **No polling.** Never wait with `sleep` loops or repeated status checks — background agents and commands notify you automatically when done; just end the turn. Subagents must not leave background work running when they hand back. If a finished agent keeps re-notifying with the same report, stop it with `TaskStop`. Only exception: waiting on something the harness cannot track (server startup, CI, deploy) — use ONE command with a stop condition and a timeout, e.g. `timeout 120 bash -c 'until curl -sf localhost:8000/health; do sleep 2; done'`, max ~10 minutes. A `PreToolUse` hook blocks bare `sleep` over 30s.
 
@@ -158,16 +160,23 @@ The `SessionStart` hook (`hooks/active-plan.sh`) injects one line naming any pla
 A phase is done when every task is `verified` and the project build plus full test suite pass on the combined result (run it yourself with quiet output, e.g. `pytest -q | tail -5`). If the gate fails, stop and ask the user with your diagnosis. When it passes, `git push -u origin <branch>` (skip without a remote; never main).
 
 ### Checkpoint C — during Execute
-Stop and ask the user when: a task is rejected twice, a task is blocked, a file outside the write-set is needed, a new task not in the approved plan is needed, a phase gate fails, or a guard hook (resource-guard / stack-change-detect) blocked → Change impact via `/cost-estimate` → re-approval. A hook block stops whoever hit it, you included; never skip the change as "minor". Before you edit a task's files yourself (user-approved fix), set that task `in_progress`: the hook only counts `in_progress` tasks' `files`. Any material change to scope or design → revise the plan and request approval again.
+Stop and ask the user when: a task is rejected twice, a task is blocked, a file outside the write-set is needed, a new task not in the approved plan is needed, a phase gate fails, or a guard hook (resource-guard / stack-change-detect) blocked → Change impact via `/cost-estimate` → re-approval. A hook block stops whoever hit it, you included; never skip the change as "minor". Before you edit a task's files yourself (user-approved fix), set that task `in_progress`: the hook only counts `in_progress` tasks' `files`. Any material change to scope or design → revise the plan and request approval again. In PR follow-up also stop for: a fix outside the PR write-set, a manifest fix (stack-change-detect blocks manifests after Done), a 2nd failed fix, `watch` exit 3.
 
 Who acts: the session acting as Main (the Execute session) fills the Change impact sheet; in parent+child mode the child writes it into the plan and ends with `HANDOFF: checkpoint`. Only the plan writer adds the manifest to the task's `files:`.
 
 ### Finish
-Report: tasks verified, evidence, deviations from plan, follow-ups. Propose (do not make) any roadmap update in the project `plan.md`.
+Run in this order; ask the user nothing before step 9:
+1. Set the plan `Status: Done`.
+2. Docs sync: Main spawns an `implementer` with `model: opus`. Packet: `git diff --stat origin/<base>...HEAD`, the plan's `Steps:`, the code-map and roadmap sections, the task deliverables. It edits the code map, README and roadmap (full edit authority) and returns the list of roadmap changes for the report.
+3. Cost report, 4. `learning.md`, 5. Lessons (incl. the `## Known pitfalls` edit) — each detailed below.
+6. Main commits all of it (repo files staged by name) as `docs(<slug>): finish sync`.
+7. Run `~/claude-ai-workflow/bin/docs-check.sh <plan>`. Fail → fix, commit, re-run once; still failing → Checkpoint C.
+8. Push (Git roles).
+9. Report: tasks verified, evidence, deviations from plan, follow-ups, the ticked steps + next step, the roadmap changes from step 2. Last, ask "Open a PR?" exactly once: the child ends with `HANDOFF: done` and the question; the parent relays it and on yes resumes the child, which runs `gh pr create`, then `### PR follow-up`. In direct/fallback mode the session asks the user directly.
 
-Cost report for this milestone/feature (free: reads transcripts, no API calls). `since` = the `until` of the `_Range:` line in the newest `docs/*-cost-report-*.md` (not `project-cost-report-*`), else its `Generated` time; none → omit `--since`, so the first milestone starts at the project start. Run `~/claude-ai-workflow/bin/cost-report.sh . --since <that time> > docs/<slug>-cost-report-<YYYY-MM-DD>.md` (slug = the plan file name without `-implementation-plan.md`, e.g. `milestone-2`; for a feature plan, `feature-<slug>`). Give the user the path and suggest `/cost-review <path>`; do not run it yourself (it costs tokens). The whole-project report is the same command without `--since`; at the Finish of the last milestone (none left in the `plan.md` roadmap) also write it to `docs/project-cost-report-<YYYY-MM-DD>.md` and suggest `/cost-review .` (project mode).
+**Cost report** for this milestone/feature (free: reads transcripts, no API calls). `since` = the `until` of the `_Range:` line in the newest `docs/*-cost-report-*.md` (not `project-cost-report-*`), else its `Generated` time; none → omit `--since`, so the first milestone starts at the project start. Run `~/claude-ai-workflow/bin/cost-report.sh . --since <that time> > docs/<slug>-cost-report-<YYYY-MM-DD>.md` (slug = the plan file name without `-implementation-plan.md`, e.g. `milestone-2`; for a feature plan, `feature-<slug>`). Give the user the path and suggest `/cost-review <path>`; do not run it yourself (it costs tokens). The whole-project report is the same command without `--since`; at the Finish of the last milestone (none left in the `plan.md` roadmap) also write it to `docs/project-cost-report-<YYYY-MM-DD>.md` and suggest `/cost-review .` (project mode).
 
-Then write `docs/plans/features/feature-<slug>/learning.md` (≤ 1 page, from the plan, review findings and diffs — cite files, do not paste code):
+**learning.md**: write `docs/plans/features/feature-<slug>/learning.md` (≤ 1 page, from the plan, review findings and diffs — cite files, do not paste code):
 
 ```markdown
 # <Feature> — What to learn
@@ -184,11 +193,15 @@ Lessons also come from planning, with keys prefixed `plan-`; sources and use are
 3. Same key in ≥ 2 projects, or the cause is the workflow itself → propose (do not apply) a diff to `~/claude-ai-workflow/`. Prefer a mechanical check (hook, test, lint) over a prose rule; when a check enforces it, delete the prose rule.
 4. A one-off that a clearer `acceptance`/task packet would have prevented → no rule; say so in the report.
 
-**Cost:** ask the user to run `~/claude-ai-workflow/bin/cost-report.sh . > docs/cost-report-<YYYY-MM-DD>.md`, then `/cost-review` (it compares against the previous report).
-
-**PR:** end with `HANDOFF: done` and the question "Open a PR?"; the parent relays it, and on yes resumes the child, which runs `gh pr create`. In fallback mode the session asks the user directly.
-
 **Next milestone / plan:** the parent starts a new headless session (Hand-off) when the user says `tiếp tục`.
+
+### PR follow-up
+Main = the child resumed with "yes", or the direct/fallback session; the parent only relays.
+1. After `gh pr create`: `~/claude-ai-workflow/bin/pr-status.sh watch <pr>` as ONE Bash call with `timeout: 600000`. Exit 0 → done; 2 (`pending`) → `HANDOFF: checkpoint` (direct/fallback: ask the user); 3 → Checkpoint C.
+2. PR write-set = `git diff --name-only origin/<base>...HEAD`.
+3. `ci-failed`: `gh run view <id> --log-failed | tail -80` → `implementer` packet (write-set only; do not weaken tests/CI config unless the failure is in them). `conflict`: `git rebase origin/<base>`, `implementer` edits the conflicted files, Main runs `git add <files>` and `git -c core.editor=true rebase --continue`.
+4. Phase gate, then commit with trailers `Task: PR-fix` (+ Attempts, Review, Plan, Session); review `reviewer` if a high-risk task's files are touched, else self. Push (`git push --force-with-lease` after a rebase). ≤ 2 attempts, then Checkpoint C.
+5. The SessionStart PR line (`hooks/active-plan.sh`) is information only: act when not mid-Execute and the tree is clean (switch to the PR head branch). Parent+child: tell the user; on yes launch child `headless Execute PR follow-up #<n>`, which skips Resume (the plan is Done) and goes straight to `### PR follow-up`.
 
 ---
 
@@ -208,6 +221,7 @@ High risk if the task touches any of: auth/authz, money/payments, migrations or 
 ```markdown
 # <Feature> — Implementation Plan
 Plan: ./feature-plan.md · Status: Draft | Approved | In Progress | Done
+Steps: <roadmap step numbers this plan delivers, e.g. 3, 4; required for milestone plans>
 
 ## Phase 1
 ### T1 — <deliverable>
