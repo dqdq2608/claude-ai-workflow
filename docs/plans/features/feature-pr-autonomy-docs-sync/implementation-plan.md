@@ -1,5 +1,5 @@
 # PR autonomy + milestone docs sync — Implementation Plan
-Plan: ./feature-plan.md · Status: In Progress
+Plan: ./feature-plan.md · Status: Done
 
 Contracts, classification rules and test cases: feature-plan.md §Proposed Design and §Test Strategy (paste the needed parts into each task packet).
 
