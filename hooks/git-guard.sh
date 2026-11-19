@@ -38,6 +38,24 @@ if { [[ "$cmd" =~ ${g}add([^;&|]*) ]] && [[ "${BASH_REMATCH[4]}" =~ (^|[[:space:
   echo "Blocked: bulk staging/commit (git add -A/--all/-u/., git commit -a). Stage the task's files by name (git add -- <file>...)." >&2; exit 2
 fi
 
+# 5. Secret scan (gitleaks): `git commit` scans staged changes, `git push` scans commits not on any remote yet.
+# Fail closed: no gitleaks → block.
+# shortcut: the commit scan sees the index when the hook runs, so `git add f && git commit` in one call misses f;
+# the push scan still catches it. Push scans HEAD only, not other refs named in its args; upgrade if that is used.
+scan=""
+if [[ "$cmd" =~ ${g}commit([[:space:]]|$) ]]; then scan=commit; fi
+if [[ "$cmd" =~ ${g}push([[:space:]]|$) ]]; then scan=push; fi
+if [ -n "$scan" ]; then
+  command -v gitleaks >/dev/null || { echo "Blocked: gitleaks is not installed; it scans for secrets before 'git $scan'. Install it (brew install gitleaks) or ask the user." >&2; exit 2; }
+  if [ "$scan" = commit ]; then opts=(--staged --pre-commit); else opts=(--log-opts="HEAD --not --remotes"); fi
+  top=$(git -C "$dir" rev-parse --show-toplevel)
+  [ -f "$top/.gitleaks.toml" ] || opts+=(--config "$(dirname "$(readlink -f "$0")")/gitleaks.toml")
+  if ! out=$(gitleaks git "$dir" "${opts[@]}" --redact --no-banner --no-color -v 2>&1); then
+    printf 'Blocked: gitleaks found possible secrets (or failed) before '\''git %s'\'':\n%s\nMove secrets to env vars or a gitignored .env. If already committed, amend/rewrite those commits before pushing, and rotate the key. Do not bypass this; ask the user if it is a false positive.\n' "$scan" "$out" >&2
+    exit 2
+  fi
+fi
+
 # 2. Merges and pushes into protected branches
 if [[ "$cmd" =~ ${s}gh[[:space:]]+pr[[:space:]]+merge ]]; then block "'gh pr merge'."; fi
 if [[ "$cmd" =~ ${g}merge([[:space:]]|$) ]] && ! [[ "$cmd" =~ merge[[:space:]]+--(abort|quit) ]] && protected "$branch"; then

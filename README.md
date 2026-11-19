@@ -37,7 +37,8 @@ hooks/
   log-subagent.sh             # SubagentStop: ghi agents.log (token, chi phí)
   block-sleep-polling.sh      # PreToolUse: chặn poll bằng sleep
   active-plan.sh              # SessionStart: báo cho context mới plan nào đang chạy; ghi phiên bản workflow của session
-  git-guard.sh                # PreToolUse: fetch + rebase trước khi tạo nhánh; chặn `gh pr create` khi nhánh sau main; chặn merge/push vào main, phải qua PR
+  git-guard.sh                # PreToolUse: fetch + rebase trước khi tạo nhánh; chặn `gh pr create` khi nhánh sau main; chặn merge/push vào main, phải qua PR; quét secret bằng gitleaks trước commit/push
+  gitleaks.toml               # rule gitleaks bổ sung: mật khẩu DB, URL có user:pass, file .env
   resource-guard.sh           # PreToolUse: chặn lệnh nặng khi thiếu disk
   stack-change-detect.sh      # PreToolUse: chặn đổi manifest/dependency ngoài plan
   resource-ledger.sh          # PostToolUse: ghi image/volume/compose đã tạo
@@ -49,6 +50,8 @@ bin/
   machine-profile.sh          # Disk/RAM/GPU còn trống (Gate 0); --procs để chẩn đoán tiến trình
   task-stats.sh               # Dựng tasks.tsv: token và $ theo task
   resource-cleanup.sh         # Dọn tài nguyên theo ledger (dry-run mặc định, chỉ user chạy)
+  pr-status.sh                # watch/list trạng thái CI và conflict của PR
+  docs-check.sh               # Cổng kiểm tra cấu trúc docs ở Finish của milestone
   link-skills.sh              # Link skills/* vào ~/.claude/skills; tự chạy ở SessionStart (active-plan.sh)
 bench/tasks/                  # 3 task mẫu (small, medium, bugfix): repo/, prompt.txt, check.sh
 tests/                        # test của git-guard, cost-report, benchmark (chạy ./tests/<tên>.sh)

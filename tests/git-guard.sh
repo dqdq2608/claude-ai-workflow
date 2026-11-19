@@ -33,4 +33,27 @@ run 0 feat 'gh pr create --base other'   # base absent on origin: not checked
 run 0 feat 'gh pr list'
 git -C "$r" checkout -q feat && git -C "$r" rebase -q origin/main
 run 0 feat 'gh pr create --title x'
+
+# 5. Secret scan. Token is split so this file itself does not trip gitleaks.
+run 0 feat 'git push origin feat'                    # nothing new, clean
+echo "token = \"gh""p_R7tKq2ZxW9mVb4NcL8yHs3JdF6gPa1Ue5Toi\"" > "$r/cfg.py"
+git -C "$r" add cfg.py
+run 2 feat 'git commit -m "add cfg"'                 # staged secret
+git -C "$r" -c user.name=t -c user.email=t@t commit -q -m leak   # simulate a commit made outside the hook
+run 2 feat 'git push origin feat'                    # unpushed commit has a secret
+run 2 feat "git -C $r push -u origin feat"
+git -C "$r" reset -q --hard HEAD~1
+run 0 feat 'git push origin feat'
+# hooks/gitleaks.toml rules: DB passwords, credential URLs, .env files; clean lookalikes pass.
+p="Xk9#pL2q""Rz7vWm4!"
+for line in "DB_PASS""WORD=\"$p\"" "url = \"postgres://app:$p""@db.prod:5432/app\""; do
+  echo "$line" > "$r/s.py"; git -C "$r" add s.py; run 2 feat 'git commit -m x'; git -C "$r" rm -q --cached s.py
+done
+echo "DEBUG=true" > "$r/.env"; git -C "$r" add .env; run 2 feat 'git commit -m x'; git -C "$r" rm -q --cached .env
+printf '%s\n' 'password = os.environ["DB_PASSWORD"]' 'DATABASE_URL=postgres://app:${DB_PASS}@db/app' \
+  'PASSWORD_MIN_LENGTH = 12' > "$r/s.py"; cp "$r/.env" "$r/.env.example"
+git -C "$r" add s.py .env.example; run 0 feat 'git commit -m x'; git -C "$r" reset -q
+jq -n --arg c 'git commit -m x' --arg d "$r" '{tool_input:{command:$c},cwd:$d}' |
+  PATH=/usr/bin:/bin "$BASH" "$hook" >/dev/null 2>&1
+[ $? = 2 ] || { echo "FAIL: commit without gitleaks must be blocked"; fail=1; }
 [ $fail = 0 ] && echo "all passed"; exit $fail

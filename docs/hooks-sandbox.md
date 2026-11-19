@@ -4,7 +4,7 @@ Các hook dưới đây cài bằng cách thêm vào `~/.claude/settings.json` (
 
 ## Hook khởi động session
 
-`hooks/active-plan.sh` (`SessionStart`) tìm `docs/plans/**/*implementation-plan.md` có `Status: Approved` hoặc `In Progress` và chèn 1 dòng vào context. Không có plan nào đang chạy thì hook không làm gì. Hook cũng ghi phiên bản workflow của session (xem [cost.md](cost.md)) và chạy `bin/link-skills.sh` để link skill mới của repo vào `~/.claude/skills/` (chỉ báo vào context khi gặp thư mục/link trùng tên). Cài: thêm vào mục `SessionStart`:
+`hooks/active-plan.sh` (`SessionStart`) tìm `docs/plans/**/*implementation-plan.md` có `Status: Approved` hoặc `In Progress` và chèn 1 dòng vào context. Không có plan nào đang chạy thì hook không làm gì. Hook cũng ghi phiên bản workflow của session (xem [cost.md](cost.md)) và chạy `bin/link-skills.sh` để link skill mới của repo vào `~/.claude/skills/` (chỉ báo vào context khi gặp thư mục/link trùng tên). Hook còn in mỗi PR đang mở của bạn có CI lỗi hoặc conflict thành một dòng `Open PR needs attention: …` (qua `bin/pr-status.sh list`, gh tối đa ~3 giây, bỏ qua khi source=compact, im lặng khi không có gh/remote). Cài: thêm vào mục `SessionStart`:
 ```json
 { "hooks": [ { "type": "command", "command": "~/claude-ai-workflow/hooks/active-plan.sh", "timeout": 5 } ] }
 ```
@@ -36,6 +36,9 @@ Hook `hooks/git-guard.sh` (`PreToolUse`, matcher `Bash`):
 | `git add -A\|--all\|-u\|.`, `git commit -a` | Bị chặn: stage file theo tên |
 | `gh pr create` (base từ `--base`/`-B`, mặc định `origin/HEAD` hoặc `main`) | Chạy `git fetch origin`; nhánh đang sau `origin/<base>` → bị chặn, nhắc rebase (sau squash merge: `rebase --onto`) rồi push `--force-with-lease`. Không có `origin` hoặc base không có trên origin → cho chạy |
 | `git push -u origin feat`, `git merge` trên nhánh feature, `git merge --abort` | Cho chạy |
+| `git commit` (quét phần đã stage), `git push` (quét các commit chưa có trên remote nào) | Chạy `gitleaks`; thấy secret → chặn, in rule/file/dòng (secret bị che). Chưa cài gitleaks → chặn. Repo có `.gitleaks.toml` riêng thì dùng file đó, không thì dùng `hooks/gitleaks.toml` (rule mặc định + mật khẩu DB, URL có user:pass, file `.env`; `.env.example` được phép) |
+
+Quét secret cần `gitleaks`: `brew install gitleaks` (hoặc tải binary từ GitHub releases). Hạn chế: `git add f && git commit` trong cùng một lệnh thì lúc commit hook chưa thấy `f`, nhưng bước push vẫn bắt được. Nếu secret đã lỡ được push lên trước đó thì phải đổi key đó; hook chỉ chặn secret mới.
 
 Cài: thêm vào mục `PreToolUse`:
 ```json

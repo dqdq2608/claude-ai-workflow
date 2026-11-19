@@ -32,7 +32,7 @@ Core Domain: src/billing, src/auth
 
 ## Commit, push và PR
 
-Trong Execute, session con commit từng task sau khi `verified` (Conventional Commits, chỉ stage file của task + `implementation-plan.md`, trailer `Task`, `Attempts`, `Review`, `Plan`, `Session`) và push nhánh sau mỗi phase gate, không hỏi. Cuối cùng session con kết thúc bằng `HANDOFF: done` và câu hỏi "Open a PR?"; bạn đồng ý thì nó chạy `gh pr create`. Không agent nào merge hay push vào `main`. Subagent không bao giờ commit/push. `git-guard.sh` chặn `git add -A|--all|-u|.` và `git commit -a` (xem [hooks-sandbox.md](hooks-sandbox.md)).
+Trong Execute, session con commit từng task sau khi `verified` (Conventional Commits, chỉ stage file của task + `implementation-plan.md`, trailer `Task`, `Attempts`, `Review`, `Plan`, `Session`) và push nhánh sau mỗi phase gate, không hỏi. Cuối cùng session con kết thúc bằng `HANDOFF: done` và câu hỏi "Open a PR?"; bạn đồng ý thì nó chạy `gh pr create`. Sau khi tạo PR, Main theo dõi CI (`bin/pr-status.sh watch`) và tự sửa lỗi CI/conflict trong phạm vi file của PR, tối đa 2 lần rồi hỏi bạn; sau rebase được `git push --force-with-lease` lên nhánh của chính session. Khi Finish, Main cập nhật roadmap `plan.md` và liệt kê thay đổi trong báo cáo. Không agent nào merge hay push vào `main`. Subagent không bao giờ commit/push. `git-guard.sh` chặn `git add -A|--all|-u|.` và `git commit -a` (xem [hooks-sandbox.md](hooks-sandbox.md)).
 
 ## Rút kinh nghiệm (lessons)
 

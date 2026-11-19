@@ -19,9 +19,15 @@ fi
 # 3. Only conflicts reach Claude's context.
 "$wf/bin/link-skills.sh" 2>/dev/null | grep '^skip:' | sed 's/$/ — ask the user before replacing it./'
 
-cd "${cwd:-.}" 2>/dev/null || exit 0
-[ -d docs/plans ] || exit 0
-plans=$(grep -rlE --include='*implementation-plan.md' 'Status: *(Approved|In Progress)' docs/plans 2>/dev/null | sort | paste -sd, -)
-[ -n "$plans" ] || exit 0
-echo "Active plan(s): ${plans//,/, }. When the user says \"tiếp tục\", follow Resume in /feature-workflow for it (ask which one if several). Do not read it before that."
+cd "${cwd:-.}" 2>/dev/null
+if [ -d docs/plans ]; then
+  plans=$(grep -rlE --include='*implementation-plan.md' 'Status: *(Approved|In Progress)' docs/plans 2>/dev/null | sort | paste -sd, -)
+  [ -z "$plans" ] || echo "Active plan(s): ${plans//,/, }. When the user says \"tiếp tục\", follow Resume in /feature-workflow for it (ask which one if several). Do not read it before that."
+fi
+# 4. Open PRs needing attention (skipped on compact: mid-session context reset).
+if [ "$(field source)" != compact ]; then
+  "$wf/bin/pr-status.sh" list 2>/dev/null | while read -r n b c; do
+    [ -n "$c" ] && echo "Open PR needs attention: $n $b ($c). Act only if not mid-Execute and the tree is clean: follow PR follow-up in /feature-workflow."
+  done
+fi
 exit 0
