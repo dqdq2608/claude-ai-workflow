@@ -1,11 +1,11 @@
 # PR autonomy + milestone docs sync — Implementation Plan
-Plan: ./feature-plan.md · Status: Approved
+Plan: ./feature-plan.md · Status: In Progress
 
 Contracts, classification rules and test cases: feature-plan.md §Proposed Design and §Test Strategy (paste the needed parts into each task packet).
 
 ## Phase 1
 ### T1 — `bin/pr-status.sh` (watch, list) + tests
-- owner: implementer · status: pending
+- owner: implementer · status: in_progress
 - depends_on: []
 - files: [bin/pr-status.sh, tests/pr-status.sh]
 - risk: high (a false `ok` defeats the feature) → review: reviewer
@@ -16,15 +16,15 @@ Contracts, classification rules and test cases: feature-plan.md §Proposed Desig
 - evidence: —
 
 ### T3 — `bin/docs-check.sh` + tests
-- owner: implementer (no learning task: lesson plan-human-task-declined) · status: pending
+- owner: implementer (no learning task: lesson plan-human-task-declined) · status: verified
 - depends_on: []
 - files: [bin/docs-check.sh, tests/docs-check.sh]
 - risk: high (a gate that passes falsely defeats the feature) → review: reviewer
 - model: sonnet
 - acceptance: AC4 with the docs-check contract (base fallback, map detection, token filter, `/`-boundary coverage, exemptions with a `shortcut:` comment, `--no-renames --diff-filter=A`, exact `Step <N>` match, ok line with ticked steps and next step). Tests: every AC4 row of the Test Strategy table.
 - verify: `./tests/docs-check.sh`
-- attempts: 0/2
-- evidence: —
+- attempts: 1/2
+- evidence: `./tests/docs-check.sh` → all passed; reviewer (opus) verified on attempt 2 (attempt 1 rejected: bad --base silent false pass)
 
 ## Phase 2
 ### T2 — PR line in `hooks/active-plan.sh` + first test
