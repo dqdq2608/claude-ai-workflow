@@ -4,7 +4,7 @@ Các hook dưới đây cài bằng cách thêm vào `~/.claude/settings.json` (
 
 ## Hook khởi động session
 
-`hooks/active-plan.sh` (`SessionStart`) tìm `docs/plans/**/*implementation-plan.md` có `Status: Approved` hoặc `In Progress` và chèn 1 dòng vào context. Không có plan nào đang chạy thì hook không làm gì. Hook cũng ghi phiên bản workflow của session (xem [cost.md](cost.md)) và chạy `bin/link-skills.sh` để link skill mới của repo vào `~/.claude/skills/` (chỉ báo vào context khi gặp thư mục/link trùng tên). Cài: thêm vào mục `SessionStart`:
+`hooks/active-plan.sh` (`SessionStart`) tìm `docs/plans/**/*implementation-plan.md` có `Status: Approved` hoặc `In Progress` và chèn 1 dòng vào context. Không có plan nào đang chạy thì hook không làm gì. Hook cũng ghi phiên bản workflow của session (xem [cost.md](cost.md)) và chạy `bin/link-skills.sh` để link skill mới của repo vào `~/.claude/skills/` (chỉ báo vào context khi gặp thư mục/link trùng tên). Hook còn in mỗi PR đang mở của bạn có CI lỗi hoặc conflict thành một dòng `Open PR needs attention: …` (qua `bin/pr-status.sh list`, gh tối đa ~3 giây, bỏ qua khi source=compact, im lặng khi không có gh/remote). Cài: thêm vào mục `SessionStart`:
 ```json
 { "hooks": [ { "type": "command", "command": "~/claude-ai-workflow/hooks/active-plan.sh", "timeout": 5 } ] }
 ```

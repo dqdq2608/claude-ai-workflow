@@ -51,7 +51,7 @@ cd existing-project && claude
    - Task rủi ro cao qua reviewer, thêm security-reviewer khi liên quan bảo mật.
    - Cuối mỗi phase chạy build và toàn bộ test (phase gate).
    - **Checkpoint C:** gặp sự cố thì hỏi bạn.
-5. Claude báo cáo kết quả kèm bằng chứng. Nếu cần cập nhật roadmap thì chỉ đề xuất, không tự sửa.
+5. Claude báo cáo kết quả kèm bằng chứng. Khi Finish, Main tự cập nhật roadmap trong `plan.md` (tick bước đã xong, thêm follow-up, chỉnh bước sau) và liệt kê mọi thay đổi trong báo cáo; bạn xem lại trong diff của PR. Sau `gh pr create`, Main theo dõi CI và tự sửa lỗi CI/conflict (tối đa 2 lần, rồi hỏi bạn); không bao giờ merge.
 
 ## Vừa làm vừa học
 - **Task của bạn (`owner: human`):** khi lập plan, Claude đề xuất 1 task Core Domain nhỏ (≤ ~3 file) để bạn tự làm. Lúc duyệt plan bạn có thể đổi task khác hoặc từ chối. Đến task đó, Claude đưa task packet kèm gợi ý file nên đọc (không đưa lời giải) và chạy tiếp các task độc lập khác. Bạn code xong thì nói "xong T3"; `reviewer` sẽ chấm như với implementer. Bị `rejected` thì bạn làm lại hoặc giao cho `implementer`.

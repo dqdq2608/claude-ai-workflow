@@ -57,7 +57,7 @@ Contracts, classification rules and test cases: feature-plan.md §Proposed Desig
 - evidence: —
 
 ### T5 — Policy and user docs
-- owner: implementer · status: in_progress
+- owner: implementer · status: verified
 - depends_on: [T1, T3]
 - files: [CLAUDE.md, skills/project-init/SKILL.md, README.md, docs/usage.md, docs/rules.md, docs/hooks-sandbox.md]
 - risk: high (global policy, symlinked) → review: reviewer
@@ -65,7 +65,7 @@ Contracts, classification rules and test cases: feature-plan.md §Proposed Desig
 - acceptance: AC6. CLAUDE.md §8: Main updates the roadmap at Finish (A2) and reports changes; Git line: `--force-with-lease` on own non-main branch after a rebase pre-authorized; Orchestration: PR follow-up ≤ 2 attempts, then ask. project-init:160 milestone plan header `Steps:`. usage.md:54 and rules.md:35 match. README lists `bin/pr-status.sh`, `bin/docs-check.sh`. hooks-sandbox.md documents the PR line of active-plan.sh.
 - verify: `! grep -q "only after feature approval and with the user's agreement" CLAUDE.md && grep -q "force-with-lease" CLAUDE.md && grep -q "Steps:" skills/project-init/SKILL.md && grep -q "pr-status.sh" README.md && grep -q "docs-check.sh" README.md && grep -q "pr-status.sh" docs/hooks-sandbox.md && ! grep -q "chỉ đề xuất, không tự sửa" docs/usage.md`
 - attempts: 0/2
-- evidence: —
+- evidence: verify grep chain rc=0; reviewer (opus) verified, no unrelated policy weakened
 
 ## Phase gate log
 Gate (all phases): `./tests/pr-status.sh && ./tests/docs-check.sh && ./tests/active-plan.sh && ./tests/git-guard.sh`

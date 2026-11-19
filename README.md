@@ -50,6 +50,8 @@ bin/
   machine-profile.sh          # Disk/RAM/GPU còn trống (Gate 0); --procs để chẩn đoán tiến trình
   task-stats.sh               # Dựng tasks.tsv: token và $ theo task
   resource-cleanup.sh         # Dọn tài nguyên theo ledger (dry-run mặc định, chỉ user chạy)
+  pr-status.sh                # watch/list trạng thái CI và conflict của PR
+  docs-check.sh               # Cổng kiểm tra cấu trúc docs ở Finish của milestone
   link-skills.sh              # Link skills/* vào ~/.claude/skills; tự chạy ở SessionStart (active-plan.sh)
 bench/tasks/                  # 3 task mẫu (small, medium, bugfix): repo/, prompt.txt, check.sh
 tests/                        # test của git-guard, cost-report, benchmark (chạy ./tests/<tên>.sh)
