@@ -5,15 +5,15 @@ Contracts, classification rules and test cases: feature-plan.md §Proposed Desig
 
 ## Phase 1
 ### T1 — `bin/pr-status.sh` (watch, list) + tests
-- owner: implementer · status: in_progress
+- owner: implementer · status: verified
 - depends_on: []
 - files: [bin/pr-status.sh, tests/pr-status.sh]
 - risk: high (a false `ok` defeats the feature) → review: reviewer
 - model: sonnet
 - acceptance: AC1, AC2 with the contracts in feature-plan (gh 2.45 has no `gh pr checks --json`; state from `gh pr view --json number,baseRefName,mergeable,statusCheckRollup`; `timeout -k 1`; `PRS_SLEEP` seam; one jq filter for parsing). Tests: every AC1/AC2 row of the Test Strategy table, strict stub gh.
 - verify: `./tests/pr-status.sh`
-- attempts: 0/2
-- evidence: —
+- attempts: 4 (3rd and 4th attempts user-approved, opus; review scope bounded to the 4 findings of review 3, new minors → follow-ups)
+- evidence: `./tests/pr-status.sh` → all passed; reviewer (opus, bounded scope) verified on attempt 4 (a1-a3 rejected; a3, a4 user-approved)
 
 ### T3 — `bin/docs-check.sh` + tests
 - owner: implementer (no learning task: lesson plan-human-task-declined) · status: verified
@@ -73,4 +73,5 @@ Gate (all phases): `./tests/pr-status.sh && ./tests/docs-check.sh && ./tests/act
 - Phase 2: —
 
 ## Follow-ups
+- pr-status.sh minors (review 4): silence bash "Killed" job message when gh ignores TERM; note in usage that --timeout <= 5 leaves the watch ~1 s; leading-zero PRS_* values accepted as decimal.
 - Smoke test on the first real PR with CI (A8): run `pr-status.sh watch` and compare with the GitHub UI.
