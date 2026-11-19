@@ -28,7 +28,7 @@ Contracts, classification rules and test cases: feature-plan.md §Proposed Desig
 
 ## Phase 2
 ### T2 — PR line in `hooks/active-plan.sh` + first test
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: [T1]
 - files: [hooks/active-plan.sh, tests/active-plan.sh]
 - risk: low → review: self
@@ -36,10 +36,10 @@ Contracts, classification rules and test cases: feature-plan.md §Proposed Desig
 - acceptance: AC3. Plan line printed first and unchanged; then `"$wf/bin/pr-status.sh" list` (also when `docs/plans` is missing: restructure the early exits); each line `Open PR needs attention: #<n> <branch> (<class>). Act only if not mid-Execute and the tree is clean: follow PR follow-up in /feature-workflow.`; skip on `source=compact`; exit 0 always.
 - verify: `./tests/active-plan.sh`
 - attempts: 0/2
-- evidence: —
+- evidence: `./tests/active-plan.sh` → all passed; self-review of git diff hooks/active-plan.sh
 
 ### T4 — feature-workflow SKILL.md: Finish, PR follow-up, roles
-- owner: implementer · status: pending
+- owner: implementer · status: in_progress
 - depends_on: [T1, T3]
 - files: [skills/feature-workflow/SKILL.md]
 - risk: high (every Execute run; force-push authority) → review: reviewer
@@ -57,7 +57,7 @@ Contracts, classification rules and test cases: feature-plan.md §Proposed Desig
 - evidence: —
 
 ### T5 — Policy and user docs
-- owner: implementer · status: pending
+- owner: implementer · status: in_progress
 - depends_on: [T1, T3]
 - files: [CLAUDE.md, skills/project-init/SKILL.md, README.md, docs/usage.md, docs/rules.md, docs/hooks-sandbox.md]
 - risk: high (global policy, symlinked) → review: reviewer
