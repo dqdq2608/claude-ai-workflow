@@ -37,7 +37,8 @@ hooks/
   log-subagent.sh             # SubagentStop: ghi agents.log (token, chi phí)
   block-sleep-polling.sh      # PreToolUse: chặn poll bằng sleep
   active-plan.sh              # SessionStart: báo cho context mới plan nào đang chạy; ghi phiên bản workflow của session
-  git-guard.sh                # PreToolUse: fetch + rebase trước khi tạo nhánh; chặn `gh pr create` khi nhánh sau main; chặn merge/push vào main, phải qua PR
+  git-guard.sh                # PreToolUse: fetch + rebase trước khi tạo nhánh; chặn `gh pr create` khi nhánh sau main; chặn merge/push vào main, phải qua PR; quét secret bằng gitleaks trước commit/push
+  gitleaks.toml               # rule gitleaks bổ sung: mật khẩu DB, URL có user:pass, file .env
   resource-guard.sh           # PreToolUse: chặn lệnh nặng khi thiếu disk
   stack-change-detect.sh      # PreToolUse: chặn đổi manifest/dependency ngoài plan
   resource-ledger.sh          # PostToolUse: ghi image/volume/compose đã tạo
