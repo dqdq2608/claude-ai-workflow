@@ -69,8 +69,8 @@ Contracts, classification rules and test cases: feature-plan.md §Proposed Desig
 
 ## Phase gate log
 Gate (all phases): `./tests/pr-status.sh && ./tests/docs-check.sh && ./tests/active-plan.sh && ./tests/git-guard.sh`
-- Phase 1: —
-- Phase 2: —
+- Phase 1: all four test scripts → passed (T1, T3 verified)
+- Phase 2: ./tests/pr-status.sh, docs-check.sh, active-plan.sh, git-guard.sh → all passed (T2, T4, T5 verified)
 
 ## Follow-ups
 - pr-status.sh minors (review 4): silence bash "Killed" job message when gh ignores TERM; note in usage that --timeout <= 5 leaves the watch ~1 s; leading-zero PRS_* values accepted as decimal.
