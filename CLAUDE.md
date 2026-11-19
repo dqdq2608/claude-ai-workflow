@@ -9,6 +9,10 @@ Classify substantial requests before acting:
 - **New project**: a new product, repository, application, or standalone system. Use `/project-init`.
 - **Existing-project feature**: a meaningful new capability or cross-cutting change in an existing codebase. Use `/feature-workflow`.
 - **Small task**: a localized bug fix, typo, minor refactor, or simple configuration change. Do not force a full planning workflow unless the user requests it.
+  - Plan in chat first: goal, files, acceptance, one verify command; wait for the user's "ok".
+  - Touches ≥ 2 files or needs a test/verify run → do not edit yourself. Launch one headless Sonnet session in the background, as the `/feature-workflow` parent step 1 does (same flags and log dir), but with the prompt `headless small task: <the agreed packet>. Edit only those files, run the verify, commit (branch first if on main/master; stage by name), reply one line: done|blocked, commit hash, verify result. Session: <uuid>`. Relay its result line; a `blocked` goes back to the user.
+  - Otherwise (1 file, no verify) → edit directly.
+  - ≥ 3 files, or a change across `skills/`, `hooks/`, `bin/` (with their tests) → not small: use `/feature-workflow`.
 
 If project-vs-feature scope is ambiguous, default to feature when the cwd is a repo with code, otherwise project, and record it as an assumption with impact large, also stated in the first reply (per `~/.claude/skills/planning-team/PROTOCOL.md`). Respect explicit skill invocation.
 
