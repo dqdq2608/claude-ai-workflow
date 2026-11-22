@@ -3,7 +3,8 @@
 # Cache write = input x1.25 (5m TTL) or x2 (1h TTL).
 # shortcut: matches model family only (older Opus/Sonnet/Haiku versions priced differently), ignores fast mode
 # and Haiku's >100K-prompt tier; update this table when prices or models change.
-def price: if test("opus") then [4, 0.20, 20]
+def price: if . == "<synthetic>" then [0, 0, 0]  # client-side message (e.g. usage-limit notice), no API call
+  elif test("opus") then [4, 0.20, 20]
   elif test("sonnet") then [2, 0.10, 10]
   elif test("haiku") then [0.10, 0.01, 0.50]
   else null end;

@@ -69,6 +69,13 @@ ok "since: sessions" 'Sessions: 1 '; ok "since: B1 row" '| B1 | 1 | $3 | 4 | 200
 out=$(HOME=$H bash "$repo/bin/cost-report.sh" --until 2026-01-02T00:00:00Z "$P")
 ok "until: sessions" 'Sessions: 1 '; ok "until: A1 row" '| A1 | 1 | $6 | 4 | 200 | $1.5 | $3 | 75% | 16.67% | $1 | 25% | 900s |'; no "until: no B1" '| B1 |'; ok "until: range footer" '_Range: since - · until 2026-01-02T00:00:00Z_'
 out=$(HOME=$H bash "$repo/bin/cost-report.sh" "$P" --since nonsense 2>&1) && { echo "FAIL: bad time accepted"; fail=1; }; n=$((n+1))
+# a session starting before --since is counted with only its after-since messages (100k tokens before, 200k after -> $2)
+newproj mid; msg "$B/sM.jsonl" 2026-01-01T23:00:00Z 100000 "" m1; msg "$B/sM.jsonl" 2026-01-02T01:00:00.500Z 200000 "" m2
+out=$(HOME=$H bash "$repo/bin/cost-report.sh" "$P" --since 2026-01-02T00:00:00Z); ok "since: mid-session tail" '| 1 | claude-sonnet-4 | 1 | 0 | 0 | 0 | 200k |'; ok "since: mid-session cost" '$2 |'; no "since: pre-since msg dropped" '300k'
+
+# <synthetic> message (client-side notice) costs $0 and no longer nulls the run's usd
+f=$tmp/syn.jsonl; msg "$f" 2026-01-01T00:00:01Z 1000000 "" y1; msg "$f" 2026-01-01T00:00:02Z 5 "" y2; sed -i '2s/claude-sonnet-4/<synthetic>/' "$f"
+eq "synthetic cost" "$(jq -cs -L "$repo/lib" 'include "pricing"; run_summary(false) | .usd' "$f")" 10
 
 # --- AC5 jq unit: last assistant text, first verdict word by position ---
 verdict() { # texts... (one assistant message each) -> verdict of the run
