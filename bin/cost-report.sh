@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cost report for one project from Claude Code transcripts (main agent + every subagent run).
 # Usage: cost-report.sh [project_dir] [--since T] [--until T] > cost-report.md      (default: current directory)
-#   --since/--until keep only sessions that START in [since, until) and task commits in that range (one milestone).
+#   --since/--until keep only messages timestamped in [since, until) and task commits in that range (one milestone).
 #   T is anything `date -d` reads; without a zone it is local time. No flags = the whole project.
 # Needs jq. Reads ~/.claude/projects/<encoded project path>/ — makes no API calls.
 set -euo pipefail
@@ -22,20 +22,16 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
 # One run record per transcript file. `fromjson?` skips a half-written last line.
 summ() { # file session agent desc main(true|false)
-  jq -cR 'fromjson? // empty' "$1" | jq -cs -L "$lib" --arg s "$2" --arg a "$3" --arg d "$4" --argjson main "$5" \
-    'include "pricing"; run_summary($main) | . + {session: $s, agent: $a, desc: $d}'
+  # Time filter on message timestamps, fraction dropped so the string compare is exact; lines without one are kept.
+  jq -cR 'fromjson? // empty' "$1" | jq -cs -L "$lib" --arg s "$2" --arg a "$3" --arg d "$4" --argjson main "$5" --arg since "$since" --arg until "$until" \
+    'include "pricing"; map(select((.timestamp | type) != "string" or (.timestamp | sub("\\.[0-9]+"; "")) as $t
+      | ($since == "" or $t >= $since) and ($until == "" or $t < $until))) | run_summary($main) | . + {session: $s, agent: $a, desc: $d}'
 }
 
 {
   for f in "$base"/*.jsonl; do
     [ -f "$f" ] || continue
     s=$(basename "$f" .jsonl)
-    if [ -n "$since$until" ]; then  # session start = its first timestamp, fraction dropped so the string compare is exact
-      t0=$(jq -Rrn 'first(inputs | fromjson? | .timestamp? // empty | select(type == "string")) | sub("\\.[0-9]+"; "")' "$f")
-      [ -n "$t0" ] || continue
-      [ -z "$since" ] || [[ ! "$t0" < "$since" ]] || continue
-      [ -z "$until" ] || [[ "$t0" < "$until" ]] || continue
-    fi
     summ "$f" "$s" main "" true
     for a in "$base/$s"/subagents/agent-*.jsonl; do
       [ -f "$a" ] || continue
