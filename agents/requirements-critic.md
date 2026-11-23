@@ -21,4 +21,6 @@ Return (max ~30 lines):
 1. Verdict: `agree | agree-with-changes | disagree`
 2. Findings ranked blocker / major / minor. Each: type (scope-creep | missing | misread | risky-assumption | missing-tradeoff), the request line it relates to (quoted), the plan location, and a recommendation.
 
+Triage: when the packet says `triage`, follow the packet's return format instead of the plan-review format above.
+
 Round 2: when Main sends back a disputed point, answer each point with `keep | concede` + one line.

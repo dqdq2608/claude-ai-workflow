@@ -5,15 +5,16 @@ Contracts (finding record, triage return, label handling, R-safe, plan-change pa
 
 ## Phase 1
 ### T1 — reviewer.md bounded re-review + critic triage line
-- owner: implementer (no learning task: A1) · status: pending
+- owner: implementer (no learning task: A1) · status: verified
 - depends_on: []
 - files: [agents/reviewer.md, agents/requirements-critic.md]
 - risk: high (every reviewed task's verdict) → review: reviewer
 - model: sonnet
 - acceptance: AC1, AC3. Keep the existing Check list and the `verified requires` line; extend them. The `prior:` line sits in the return code block at column 0.
 - verify: `grep -q "Known pitfalls" agents/reviewer.md && grep -q "prior findings" agents/reviewer.md && grep -q "^prior:" agents/reviewer.md && grep -q "follow-up" agents/reviewer.md && grep -qi "never.*follow-up" agents/reviewer.md && grep -qi "blocker =" agents/reviewer.md && grep -q "triage" agents/requirements-critic.md`
-- attempts: 0/3
-- evidence: —
+- attempts: 2/3
+- findings: F1 [major] agents/reviewer.md:33 — `verified requires` line not extended; contradicts re-review rule · class: new rule not propagated to existing rule lines · status: resolved. F2 [minor] reviewer.md:14 — effect of an `open` prior blocker/major unstated · class: same · status: resolved
+- evidence: verify grep chain → pass; reviewer (opus) a2: verified, prior F1/F2 resolved
 
 ### T2 — PROTOCOL §11 Execute triage
 - owner: implementer · status: verified
@@ -51,4 +52,6 @@ Contracts (finding record, triage return, label handling, R-safe, plan-change pa
 - evidence: —
 
 ## Phase gate log
-- Each phase: `./tests/link-skills.sh` → (pending)
+- Phase 1: `./tests/link-skills.sh` → all passed
+- Phase 2: `./tests/link-skills.sh` → (pending)
+- Phase 3: `./tests/link-skills.sh` → (pending)
