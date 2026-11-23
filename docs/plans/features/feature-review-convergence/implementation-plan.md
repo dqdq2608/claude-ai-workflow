@@ -1,5 +1,5 @@
 # Review convergence — Implementation Plan
-Plan: ./feature-plan.md · Status: Approved
+Plan: ./feature-plan.md · Status: Done
 
 Contracts (finding record, triage return, label handling, R-safe, plan-change path): feature-plan.md §Proposed Design and AC1–AC5 (paste the needed parts into each task packet).
 
@@ -42,17 +42,17 @@ Contracts (finding record, triage return, label handling, R-safe, plan-change pa
 
 ## Phase 3
 ### T4 — user docs + cross-file consistency
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: [T3]
 - files: [docs/rules.md, docs/usage.md, README.md]
 - risk: low → review: self
 - model: sonnet
 - acceptance: AC5. Vietnamese, matching the existing tone.
 - verify: `grep -q "0/3" docs/rules.md && ! grep -q "0/2" docs/rules.md && ! grep -q "tối đa 2 lần, sau đó" docs/rules.md && grep -qi "triage" docs/rules.md && grep -qi "triage" docs/usage.md && ! grep -q "opus chỉ ở lần thử 2" README.md && grep -q "real-defect" skills/feature-workflow/SKILL.md && grep -q "real-defect" skills/planning-team/PROTOCOL.md && grep -q "follow-up" agents/reviewer.md && grep -q "follow-up" skills/feature-workflow/SKILL.md`
-- attempts: 0/3
-- evidence: —
+- attempts: 1/3
+- evidence: verify grep chain → pass; Main read the diff
 
 ## Phase gate log
 - Phase 1: `./tests/link-skills.sh` → all passed
 - Phase 2: `./tests/link-skills.sh` → all passed
-- Phase 3: `./tests/link-skills.sh` → (pending)
+- Phase 3: `./tests/link-skills.sh` → all passed
