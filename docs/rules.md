@@ -1,7 +1,7 @@
 # Quy tắc thực thi
 
 ## Vòng đời task
-`pending → in_progress → completed → verified | rejected`, thêm trạng thái `blocked`. Task bị `rejected` được làm lại tối đa 2 lần, sau đó Claude hỏi bạn.
+`pending → in_progress → completed → verified | rejected`, thêm trạng thái `blocked`. Task bị `rejected` được làm tối đa 3 lần và 1 lần triage, sau đó Claude hỏi bạn. Sau lần reject thứ 2 (chỉ task `review: reviewer…`), Main chạy triage cùng `requirements-critic` và gắn nhãn từng finding `packet | out-of-acceptance | plan-change | real-defect`; chỉ `plan-change` được chuyển cho bạn (kèm đề xuất), còn lại tự xử lý. Lần 3 chạy Opus; re-review chỉ kiểm finding cũ, regression và acceptance, finding mới không chặn thành `follow-up` (liệt kê ở Finish).
 
 ## Khi nào bắt buộc review độc lập
 Task chạm vào một trong các mảng sau: auth/authz, tiền/thanh toán, migration hoặc xoá dữ liệu, public API/event contract, concurrency/transaction, input hoặc dữ liệu nhạy cảm, hoặc module được gắn nhãn Core Domain.
@@ -23,11 +23,12 @@ Core Domain: src/billing, src/auth
 - depends_on: [T1, T2]
 - files: [src/billing/refund.ts, tests/billing/refund.test.ts]
 - risk: high (money) → review: reviewer
-- model: sonnet (opus only on attempt 2 of a high-risk task)
+- model: sonnet (opus on attempt 2 of a high-risk task and on attempt 3)
 - acceptance: <tiêu chí kiểm chứng được>
 - verify: `npm test -- billing/refund`
-- attempts: 0/2
+- attempts: 0/3
 - evidence: —
+- findings: —
 ```
 
 ## Commit, push và PR

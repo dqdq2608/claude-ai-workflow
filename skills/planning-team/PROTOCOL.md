@@ -77,3 +77,22 @@ Then three lines:
 - **Would flip if:** the condition under which another option wins.
 
 One credible option: `no credible alternative: <reason>` instead of the table. A yes/no confirmation is not a choice; keep it short.
+
+## 11. Execute triage
+Used in Execute after a task's 2nd reviewer rejection. Main spawns the agents; triage agents never spawn. `requirements-critic` always runs; add `test-strategist` only when a finding is about tests/verify, `architect-reviewer` only when it is about design/boundaries.
+
+**Inputs** (pasted by Main): the verbatim request, the task's acceptance/constraints/decisions, all findings with `path:line`, and the relevant diff hunks. The packet says `triage`.
+
+**Labels** (one per finding):
+- `packet`: the implementer packet lacked info; add text to the next packet.
+- `out-of-acceptance`: the finding demands more than the task's acceptance; it becomes a follow-up.
+- `plan-change`: acceptance/verify/write-set/design must change; the user decides.
+- `real-defect`: implementer bug; keep in the packet with its class.
+
+**Return format** (max ~15 lines; not the plan-review format): `F<n> → packet|out-of-acceptance|plan-change|real-defect — <reason>`. Add the packet text for `packet`, and the proposed change (acceptance/verify/write-set/design) for `plan-change`.
+
+**Rules:**
+- Triage never changes a severity.
+- A blocker, a security `critical`/`high`, or a `major` about correctness or data loss can never be `out-of-acceptance`.
+- When agents disagree, the most restrictive label wins: `plan-change` > `real-defect` > `packet` > `out-of-acceptance`. `out-of-acceptance` needs every triage agent to agree.
+- Triage proposes, never approves.
