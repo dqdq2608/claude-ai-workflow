@@ -29,15 +29,16 @@ Contracts (finding record, triage return, label handling, R-safe, plan-change pa
 
 ## Phase 2
 ### T3 — feature-workflow SKILL.md loop, triage, cap, Resume
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: [T1, T2]
 - files: [skills/feature-workflow/SKILL.md]
 - risk: high (every Execute run) → review: reviewer
 - model: sonnet
 - acceptance: AC4. The new text must stay consistent with these existing rules (name them in the packet): the Models rule (Opus ceiling), Checkpoint C list, Task lifecycle, template, Finish step 9, `owner: human` flow (unchanged), PR follow-up `≤ 2 attempts` (unchanged), single writer / one plan write per transition, Resume. Use the label names from T2 and the `prior:` / `follow-up` / blocker wording from T1 verbatim. Net growth ≤ ~30 lines.
 - verify: `grep -q "triage: done" skills/feature-workflow/SKILL.md && grep -q "attempts: 0/3" skills/feature-workflow/SKILL.md && ! grep -q "attempts: 0/2" skills/feature-workflow/SKILL.md && grep -q "plan-change" skills/feature-workflow/SKILL.md && grep -q "max 3 attempts, 1 triage" skills/feature-workflow/SKILL.md && grep -q "rejected a 3rd time" skills/feature-workflow/SKILL.md && ! grep -q "rejected twice" skills/feature-workflow/SKILL.md && ! grep -q "max 2 attempts" skills/feature-workflow/SKILL.md && ! grep -q "After 2 failed attempts" skills/feature-workflow/SKILL.md && ! grep -q "opus only on attempt 2 of" skills/feature-workflow/SKILL.md && grep -q "prior findings" skills/feature-workflow/SKILL.md` (net growth: reviewer checks `git diff --numstat`; an awk `$1` clause would trip the shell allowlist)
-- attempts: 0/3
-- evidence: —
+- attempts: 1/3
+- findings: F1 [minor] SKILL.md:146 — Resume triage rule lacks "review: reviewer… only" · status: follow-up. F2 [minor] SKILL.md:146 — pre-existing "plan is written only at verified" now stale · status: follow-up
+- evidence: verify grep chain → pass; net +3 lines (numstat 13/10); reviewer (opus) a1: verified
 
 ## Phase 3
 ### T4 — user docs + cross-file consistency
@@ -53,5 +54,5 @@ Contracts (finding record, triage return, label handling, R-safe, plan-change pa
 
 ## Phase gate log
 - Phase 1: `./tests/link-skills.sh` → all passed
-- Phase 2: `./tests/link-skills.sh` → (pending)
+- Phase 2: `./tests/link-skills.sh` → all passed
 - Phase 3: `./tests/link-skills.sh` → (pending)
