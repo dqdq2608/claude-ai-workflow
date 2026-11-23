@@ -16,15 +16,15 @@ Contracts (finding record, triage return, label handling, R-safe, plan-change pa
 - evidence: —
 
 ### T2 — PROTOCOL §11 Execute triage
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: []
 - files: [skills/planning-team/PROTOCOL.md]
 - risk: low (append-only section) → review: self
 - model: sonnet
 - acceptance: AC2. Append only.
 - verify: `grep -q "^## 11. Execute triage" skills/planning-team/PROTOCOL.md && grep -q "out-of-acceptance" skills/planning-team/PROTOCOL.md && grep -q "plan-change" skills/planning-team/PROTOCOL.md && grep -q "real-defect" skills/planning-team/PROTOCOL.md && grep -q "never approves" skills/planning-team/PROTOCOL.md && grep -q "most restrictive" skills/planning-team/PROTOCOL.md && ! git diff -U0 skills/planning-team/PROTOCOL.md | grep -q "^-[^-]"`
-- attempts: 0/3
-- evidence: —
+- attempts: 1/3
+- evidence: verify grep chain incl. append-only diff check → pass (rc=0); Main read the diff
 
 ## Phase 2
 ### T3 — feature-workflow SKILL.md loop, triage, cap, Resume
