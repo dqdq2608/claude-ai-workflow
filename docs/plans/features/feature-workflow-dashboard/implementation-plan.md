@@ -1,5 +1,5 @@
 # Workflow dashboard + versioned pricing — Implementation Plan
-Plan: ./feature-plan.md · Status: Approved
+Plan: ./feature-plan.md · Status: Done
 
 ## Phase 1
 ### T1 — Price data file + update script

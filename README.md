@@ -36,7 +36,7 @@ skills/
 hooks/
   log-subagent.sh             # SubagentStop: ghi agents.log (token, chi phí)
   block-sleep-polling.sh      # PreToolUse: chặn poll bằng sleep
-  active-plan.sh              # SessionStart: báo cho context mới plan nào đang chạy; ghi phiên bản workflow của session
+  active-plan.sh              # SessionStart: báo cho context mới plan nào đang chạy; ghi phiên bản workflow của session; kiểm tra giá model nền mỗi tuần
   git-guard.sh                # PreToolUse: fetch + rebase trước khi tạo nhánh; chặn `gh pr create` khi nhánh sau main; chặn merge/push vào main, phải qua PR; quét secret bằng gitleaks trước commit/push
   gitleaks.toml               # rule gitleaks bổ sung: mật khẩu DB, URL có user:pass, file .env
   resource-guard.sh           # PreToolUse: chặn lệnh nặng khi thiếu disk
@@ -45,7 +45,9 @@ hooks/
 docs/                         # usage, rules, hooks-sandbox, cost, cost-model (hướng dẫn chi tiết)
 docs/changes/                 # Báo cáo từng đợt thay đổi: vấn đề, nguyên nhân, cách sửa
 bin/
-  cost-report.sh              # Báo cáo chi phí của một project (markdown), kèm Outcomes by workflow version
+  cost-report.sh              # Báo cáo chi phí của một project (markdown, --json), kèm Outcomes by workflow version
+  dashboard.sh                # Dashboard HTML chi phí/độ hội tụ nhiều project; --serve [--port N] chạy live cục bộ
+  update-prices.sh            # --check/--apply: so và cập nhật lib/prices.json theo trang giá chính thức
   benchmark.sh                # run/compare: đo workflow trên task cố định (tốn tiền)
   machine-profile.sh          # Disk/RAM/GPU còn trống (Gate 0); --procs để chẩn đoán tiến trình
   task-stats.sh               # Dựng tasks.tsv: token và $ theo task
@@ -54,10 +56,13 @@ bin/
   docs-check.sh               # Cổng kiểm tra cấu trúc docs ở Finish của milestone
   link-skills.sh              # Link skills/* vào ~/.claude/skills; tự chạy ở SessionStart (active-plan.sh)
 bench/tasks/                  # 3 task mẫu (small, medium, bugfix): repo/, prompt.txt, check.sh
-tests/                        # test của git-guard, cost-report, benchmark (chạy ./tests/<tên>.sh)
+tests/                        # test của script/hook (chạy ./tests/<tên>.sh); tests/golden/ là report mẫu
 lib/
-  pricing.jq                  # Bảng giá và cách tính chi phí (dùng chung)
+  prices.json                 # Bảng giá theo model và ngày `since` (chỉ thêm dòng)
+  pricing.jq                  # Tra giá price_at(model; ts) và cách tính chi phí (dùng chung)
   report.jq                   # Định dạng report
+  dashboard.jq                # Dựng dữ liệu/HTML cho dashboard
+  dashboard-server.py         # Server cục bộ của dashboard --serve (token + kiểm tra Host)
 ```
 
 ## Cài đặt
