@@ -29,5 +29,22 @@ if [ "$(field source)" != compact ]; then
   "$wf/bin/pr-status.sh" list 2>/dev/null | while read -r n b c; do
     [ -n "$c" ] && echo "Open PR needs attention: $n $b ($c). Act only if not mid-Execute and the tree is clean: follow PR follow-up in /feature-workflow."
   done
+  # 5. Weekly price check (1 day after a failure), detached so the hook never waits. touch first: one fetch per window.
+  pf="$HOME/.claude/logs/price-diff.txt"; win=10080
+  grep -q '^price check failed' "$pf" 2>/dev/null && win=1440
+  if [ ! -e "$pf" ] || [ -n "$(find "$pf" -mmin +$win 2>/dev/null)" ]; then
+    mkdir -p "${pf%/*}"; touch "$pf"
+    price_job() {
+      tmp="$pf.$$"
+      "$wf/bin/update-prices.sh" --check >"$tmp" 2>"$tmp.err" </dev/null
+      case $? in 0) : >"$tmp" ;; 10) ;; *) { printf 'price check failed: '; cat "$tmp.err"; } >"$tmp" ;; esac
+      mv "$tmp" "$pf"; rm -f "$tmp.err"
+    }
+    if [ -n "$PRICE_CHECK_SYNC" ]; then price_job; else (trap '' HUP; price_job) </dev/null >/dev/null 2>&1 & fi
+  fi
+fi
+if [ -s "${pf:=$HOME/.claude/logs/price-diff.txt}" ]; then
+  if grep -q '^price check failed' "$pf"; then echo "Model price check failed (details: $pf); retries daily."
+  else echo "Model price changes found (diff: $pf). Apply with: bin/update-prices.sh --apply"; fi
 fi
 exit 0
