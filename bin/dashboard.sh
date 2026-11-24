@@ -3,7 +3,8 @@
 # Usage: dashboard.sh [project_dir...] [--since T] > dashboard.html
 #        dashboard.sh --serve [--port N] [project_dir...] [--since T]   live page on 127.0.0.1 (default port 8765), URL carries a per-run token
 #   Default projects: unique cwds in ~/.claude/logs/workflow-version.log, minus benchmark dirs and dirs that no longer exist.
-# Needs jq (--serve also python3). Every $ is computed from transcript tokens (cost-report.sh --json); agents.log is never read.
+# Needs jq (--serve also python3). Every $ is computed from transcript tokens (cost-report.sh --json); agents.log is never used for $.
+# Only --serve reads child logs (exec/*.jsonl, agents.log) for the Logs view; log text never appears in the static file.
 # DASH_NOW fixes the generated-time stamp (deterministic output). DASH_INTERVAL = seconds between --serve refreshes (default 5).
 set -euo pipefail
 here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"; lib="$here/../lib"
@@ -27,6 +28,25 @@ fi
 
 root=$(mktemp -d)   # one tmp root for every render; removed on every exit path
 trap 'rm -rf "$root"' EXIT
+# Logs view data (--serve only). Bounded reads: events tail -c 256K, cwd head -c 64K, agents tail -c 64K. Raw text; dashboard.jq redacts, caps and escapes it.
+evjq='objects | if .type=="assistant" then (.message.content? // [] | arrays | .[] | objects
+    | if .type=="text" then {t: (.text | tostring)}
+      elif .type=="tool_use" then {t: ((.name | tostring) + " " + (((.input | objects | (.command // .file_path // .description // .skill // .pattern)) // "") | tostring))}
+      else empty end)
+  elif .type=="system" and (.subtype | IN("task_started", "task_progress", "task_notification")) then {t: "\(.subtype) [\(.subagent_type // "?")] \(.description // .status // "")"}
+  elif .type=="result" then {sub: (.subtype | tostring), err: (.is_error == true), h: (((.result // "") | tostring | split("\n") | map(select(startswith("HANDOFF:"))) | first) // "")}
+    | {r: ., t: "result \(.sub)\(if .err then " error" else "" end) \(.h)"}
+  else empty end'
+build_logs() { # sessions -> $1 (one JSON object per line), agents -> $2
+  local f mt cwd
+  find "$logs/exec" -maxdepth 1 -type f -name '*.jsonl' -printf '%T@\t%p\n' 2>/dev/null | sort -rn | head -n 10 | while IFS=$'\t' read -r _ f; do
+    mt=$(stat -c %Y "$f") || continue
+    cwd=$(head -c 65536 "$f" | jq -Rc 'fromjson? // empty | objects | select(.type == "system" and .subtype == "init") | .cwd' | head -n 1) || true
+    tail -c 262144 "$f" | jq -Rc "(fromjson? // empty) | $evjq" | jq -sc --arg s "$(basename "$f" .jsonl)" --argjson mt "$mt" --argjson cwd "${cwd:-null}" \
+      '{s: $s, mt: $mt, cwd: $cwd, res: (map(.r | select(. != null)) | last), ev: (.[-40:] | reverse | map(.t[:2000]))}' || true
+  done > "$1" || true
+  tail -c 65536 "$logs/agents.log" 2>/dev/null | tail -n 30 > "$2" || true
+}
 render() { # whole page to stdout. Called from `if` (set -e is off there): every step that matters returns its own status.
   local tmp=$root/r paths=() d p n f l e x rc=0
   rm -rf "$tmp"; mkdir "$tmp" || return
@@ -48,10 +68,13 @@ render() { # whole page to stdout. Called from `if` (set -e is off there): every
   for e in "$logs"/exec/*.err; do
     if [ -s "$e" ]; then jq -nc --arg f "$(basename "$e")" --arg t "$(head -c 300 "$e")" '{f: $f, t: $t}' || return; fi
   done > "$tmp/errs.jsonl" || return
+  : > "$tmp/logs.json" || return; : > "$tmp/agents.txt" || return
+  if [ -n "$serve" ]; then build_logs "$tmp/logs.json" "$tmp/agents.txt"; fi
   for x in bench.tsv tasks.tsv; do if [ -f "$logs/$x" ]; then cp "$logs/$x" "$tmp/$x" || return; else : > "$tmp/$x" || return; fi; done
   if ls "$tmp"/p*.json >/dev/null 2>&1; then jq -s . "$tmp"/p*.json > "$tmp/projects.json" || return; else echo '[]' > "$tmp/projects.json" || return; fi
 
   jq -nr --slurpfile projects "$tmp/projects.json" --slurpfile errs "$tmp/errs.jsonl" --slurpfile prices "$lib/prices.json" \
+    --slurpfile logs "$tmp/logs.json" --rawfile agents "$tmp/agents.txt" \
     --rawfile bench "$tmp/bench.tsv" --rawfile tasks "$tmp/tasks.tsv" --arg now "${DASH_NOW:-$(date -u +%FT%TZ)}" --arg since "$since" --arg live "$serve" \
     -f "$lib/dashboard.jq" || rc=$?
   rm -rf "$tmp"; return $rc

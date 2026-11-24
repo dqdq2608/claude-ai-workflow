@@ -56,6 +56,7 @@ printf 'x\ty\tz\t%s\th\tmain\tclean\n' "$tmp/gone_dir" >> "$L/workflow-version.l
 printf '%s\n' "$BAD" > "$L/exec/e1.err"; : > "$L/exec/e2.err"
 printf '2026-01-01T00:00:00Z\twfA\tt1\t1\t1.5\t3\t60\t1\t1\t1\n' > "$L/bench.tsv"
 printf 'a b proj_a x in=1 out=1 $99999 5s T1\n' > "$L/agents.log"
+printf '{"type":"system","subtype":"init","cwd":"/STATICLOGMARK"}\n' > "$L/exec/s1.jsonl"; echo STATICLOGMARK >> "$L/agents.log"
 html=$tmp/out.html
 dash() { (cd "$tmp" && HOME=$H DASH_NOW=2026-02-01T00:00:00Z bash "$wf/bin/dashboard.sh" "$@"); }
 dash > "$html" || { echo "FAIL: exit code"; fail=1; }
@@ -79,7 +80,7 @@ eq scripts "$(grep -o '<script' "$html" | wc -l)" 1
 n=$((n+1)); ! grep -qE '(href|src)=.?http' "$html" || { echo "FAIL: external ref"; fail=1; }
 ok preview 'Xem trước báo cáo'; ok pdf 'window.print()'; ok print-css '@media print'
 # Navigation, KPIs, design (UI1-UI6).
-eq nav-links "$(grep -oE 'href="#(overview|cost|convergence|outcomes|tasks|health|prices)"' "$html" | wc -l)" 7; ok nav '<nav'
+eq nav-links "$(grep -oE 'href="#(overview|cost|convergence|outcomes|tasks|health|prices|logs)"' "$html" | wc -l)" 8; ok nav '<nav'
 eq panel-views "$(grep -o 'class=panel data-view=' "$html" | wc -l)" "$(grep -o 'class=panel' "$html" | wc -l)"
 ok view-css 'body[data-view='; ok view-body '<body data-view=overview>'; ok hash-js 'onhashchange'; ok aria 'aria-current'
 ok enc 'encodeURIComponent'; ok dec 'decodeURIComponent'
@@ -94,6 +95,7 @@ no web-font 'fonts.googleapis'
 eq print-panels "$(grep -o '\.panel{display:block!important}' "$html" | wc -l)" 2
 ok link 'docs/cost-report-2026-01-01.md">'
 no ac9 99999
+no static-log STATICLOGMARK; ok logs-hint 'Logs: chạy `bin/dashboard.sh --serve` để xem'; ok logs-css 'body[data-view=logs] .panel:not([data-view=logs])'; ok logs-print '.panel[data-view=logs]{display:none!important}'
 ok since-base OLDMARK
 dash --since 2026-01-03 > "$html"; no since OLDMARK; ok since-keeps 'T2 late'
 d1=$(dash); d2=$(dash); eq deterministic "$d1" "$d2"

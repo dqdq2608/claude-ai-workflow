@@ -13,7 +13,7 @@ def bar($v; $t): if $t > 0 and $v > 0 then "<i class=bar style=\"width:\($v / $t
 def tdb($label; $v; $t): "<td class=n>\($label | esc)\(bar($v; $t))</td>";
 def table($heads; $rows): "<table><tr>" + ($heads | map("<th>\(esc)</th>") | join("")) + "</tr>"
   + ($rows | map("<tr>" + join("") + "</tr>") | join("")) + "</table>";
-def views: ["overview", "cost", "convergence", "outcomes", "tasks", "health", "prices"];
+def views: ["overview", "cost", "convergence", "outcomes", "tasks", "health", "prices", "logs"];
 def panel($view; $title; $body): "<div class=panel data-view=\($view)><h3>\($title | esc)</h3><div class=tw>\($body)</div></div>";
 def agg: {runs: length, usd: sum(.usd // 0), tok: sum(.in + .cw + .cr + .out)};
 def eff: if .tok > 0 then (.usd / .tok * 1e6 | usd) else "-" end;   # effective $/1M tokens
@@ -32,6 +32,25 @@ def prices_panel:
     [$prices[0] | group_by(.model)[] | sort_by(.since) as $h | $h[-1] as $p
      | [($p.model | td), ($p.since | td), ("$\($p.input)" | td), (pr($p; "cw5m") | td), (pr($p; "cw1h") | td), (pr($p; "cache_read") | td), (pr($p; "output") | td),
         ($h | map("\(.since): $\(.input)/\(.cw5m)/\(.cw1h)/\(.cache_read)/\(.output)") | join("; ") | td)]]));
+
+# ---- Logs view: --serve only; untrusted text -> redact BEFORE cap, then escape; only ever element text ----
+def redact: gsub("[\u0000-\u0008\u000b-\u001f\u007f‪-‮⁦-⁩]"; "")
+  | gsub("(?<k>(token|secret|passw(or)?d|api[_-]?key|authorization|bearer)\\s*[=:]?\\s*)(bearer\\s+)?\\S+"; "\(.k)***"; "i")
+  | gsub("sk-ant-\\S+|gh[pousr]_\\w+|AKIA[0-9A-Z]{16}|k=[0-9a-f]+"; "***");
+def lg: tostring | redact | .[:200] | esc;
+def logs_panel:
+  if $live == "" then panel("logs"; "Logs"; "<p>Logs: chạy `bin/dashboard.sh --serve` để xem</p>")
+  else
+    ($now | fromdateiso8601) as $n
+    | panel("logs"; "Sessions (exec logs)"; if ($logs | length) == 0 then "<p>(no logs)</p>" else
+        $logs | map(
+          (if .res then (if .res.err or .res.sub != "success" then "error" else "done" end)
+           elif $n - .mt < 300 then "running" else "idle" end) as $st
+          | "<p><b>\(.s | lg)</b> · \(.cwd | lg) · \(.mt | todate) · \($st)\(if .res and .res.h != "" then " · \(.res.h | lg)" else "" end)</p>"
+            + "<ul>" + (.ev | map("<li>\(lg)</li>") | join("")) + "</ul>") | join("") end)
+    + panel("logs"; "Subagents (agents.log)"; ($agents | split("\n") | map(select(. != "")) | reverse) as $a
+        | if ($a | length) == 0 then "<p>(no logs)</p>" else "<ul>" + ($a | map("<li>\(lg)</li>") | join("")) + "</ul>" end)
+  end;
 
 # ---- bench.tsv trend (P3) ----
 def bench_rows: [ $bench | split("\n")[] | split("\t") | select(length >= 10) | {t: .[0], wf: .[1], usd: (.[4] | tonumber? // empty), pass: (.[7] | tonumber? // 0)} ]
@@ -75,7 +94,7 @@ def section($tasks):
 
 # Print layout: one rule set, emitted under @media print and under body.pv (the preview button).
 def light: "--bg:#FFFFFF;--card:#F8FAFC;--mut:#F1F5F9;--mfg:#475569;--bd:#CBD5E1;--fg:#0F172A;--ac:#16A34A;--de:#DC2626";
-def prt: "@@.noprint{display:none!important}@@nav{display:none}@@.rh{display:block}@@section[hidden]{display:block}@@section{break-after:page}@@.panel{break-inside:avoid}@@.panel{display:block!important}";
+def prt: "@@.noprint{display:none!important}@@nav{display:none}@@.rh{display:block}@@section[hidden]{display:block}@@section{break-after:page}@@.panel{break-inside:avoid}@@.panel{display:block!important}@@.panel[data-view=logs]{display:none!important}";
 def mono: "\"JetBrains Mono\",ui-monospace,monospace";
 def css: "body{--bg:#0F172A;--card:#1B2336;--mut:#272F42;--mfg:#94A3B8;--bd:#475569;--fg:#F8FAFC;--ac:#22C55E;--de:#EF4444;background:var(--bg);color:var(--fg);font:14px/1.5 \"IBM Plex Sans\",system-ui,sans-serif;margin:0}"
   + "@media(prefers-color-scheme:light){body{\(light)}}"
@@ -141,5 +160,6 @@ $projects[0] as $projects
     [$sm[] | .p as $p | ($p | R) as $r
      | [($p.dir | td), (.a.runs | td), ($r.sessions | length | td), tdb(.a.usd | usd; .a.usd; $mx), (.a | eff | td), ($r.task_commits | fpa | frac | td), ($r.unknown_price_runs | td)]]))
 + prices_panel
++ logs_panel
 + ($projects | map(section($tasks)) | join(""))
 + "</div></main></div><script>\(js)</script>\(if $live != "" then "<script>\(livejs)</script>" else "" end)</body></html>"

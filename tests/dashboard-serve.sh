@@ -14,6 +14,7 @@ J
 fail=0; n=0
 eq() { n=$((n+1)); [ "$2" = "$3" ] || { echo "FAIL: $1 — got '$2', want '$3'"; fail=1; }; }
 yes() { n=$((n+1)); if eval "$2"; then :; else echo "FAIL: $1"; fail=1; fi; }
+export DASH_NOW=2026-02-01T00:00:00Z
 
 H=$tmp/home; live=$H/.claude/logs/dashboard-live; cache=$H/.claude/logs/dashboard-cache; P=$tmp/proj; mkdir -p "$P"
 B=$H/.claude/projects/$(printf '%s' "$(cd "$P" && pwd -P)" | sed 's|[^A-Za-z0-9]|-|g'); mkdir -p "$B/s1/subagents"
@@ -57,6 +58,7 @@ export tmp
 
 # --- serving and security ---
 start
+yes no-logs-yet '[ "$(grep -o "(no logs)" "$live/index.html" | wc -l)" = 2 ]'
 eq url "$url" "http://127.0.0.1:$port/?k=$tok"; yes token-hex '[[ $tok =~ ^[0-9a-f]{32}$ ]]'
 eq page "$(code "$base/?k=$tok")" 200; eq version "$(code "$base/version.json?k=$tok")" 200
 eq no-token "$(code "$base/")" 403; eq bad-token "$(code "$base/?k=nope")" 403
@@ -101,6 +103,57 @@ wait_for 10 '[ "$(total)" != "$t1" ]' || true; yes recovers '[ "$(total)" != "$t
 wait_for 10 no_tmp || true; yes no-tmp no_tmp
 (cd "$tmp" && HOME=$H bash "$wf/bin/dashboard.sh" "$P") > "$tmp/static.html"
 yes static-no-polling '! grep -qE "setInterval|fetch\(|id=st" "$tmp/static.html"'
+
+# --- Logs view (exec/*.jsonl + agents.log), --serve only. Secret-shaped fixtures are concatenated so gitleaks does not flag this file. ---
+E=$H/.claude/logs/exec; I=$live/index.html; mkdir -p "$E"; c0=$(fails)
+hv() { n=$((n+1)); grep -qF -- "$2" "$I" || { echo "FAIL: $1 — missing: $2"; fail=1; }; }
+nv() { n=$((n+1)); ! grep -qF -- "$2" "$I" || { echo "FAIL: $1 — unexpected: $2"; fail=1; }; }
+tx() { jq -nc --arg t "$1" '{type:"assistant",message:{content:[{type:"text",text:$t}]}}'; }
+tu() { jq -nc --arg n "$1" --argjson i "$2" '{type:"assistant",message:{content:[{type:"tool_use",name:$n,input:$i}]}}'; }
+sy() { jq -nc --arg s "$1" --arg a "$2" --arg d "$3" --arg st "$4" '{type:"system",subtype:$s,subagent_type:$a,prompt:"PROMPTMARK"} + (if $d != "" then {description:$d} else {status:$st} end)'; }
+res() { jq -nc --arg s "$1" --argjson e "$2" --arg r "$3" '{type:"result",subtype:$s,is_error:$e,result:$r}'; }
+init() { jq -nc --arg c "$1" '{type:"system",subtype:"init",cwd:$c}'; }
+mk() { cat > "$E/$1.jsonl"; touch -d "$2" "$E/$1.jsonl"; }   # stdin = content, $2 = absolute mtime
+st() { grep -oE "<b>$1</b>[^<]*" "$I" | sed 's/.* · //'; }
+iA=id000001-sess iC=id000002-ev iR=id000003-red iRu=id000004-run iId=id000005-idl iFu=id000006-fut iEr=id000007-err iDo=id000008-done iBg=id00000a-big iEm=id00000a-big-2
+AK="AK""IA"; ANT="sk-""ant-""api03xyz"; GHP="gh""p_abc123"
+{ echo '{"type":"system","subtype":"hook_started"}'; echo '{"type":"system","subtype":"hook_started"}'; echo '{"type":"system","subtype":"hook_started"}'
+  init "/work/CWDMARK\"'><img src=x onerror=alert(1)>"
+  tu Bash '{"command":"LOGCMD<script>alert(1)</script>"}'; tu Read '{"file_path":"/p/FPMARK"}'; tu Agent '{"description":"DESCMARK"}'; tu Skill '{"skill":"SKILLMARK"}'
+  tu Grep '{"pattern":"PATMARK"}'; tu Task '{"command":{"a":"OBJMARK"}}'
+  echo '{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"THINKMARK"}]}}'
+  echo '{"type":"user","message":{"content":[{"type":"tool_result","content":"RESULTMARK"}]}}'
+  sy task_started reviewer "T3 \"'><img src=x onerror=alert(1)>" ""; sy task_progress reviewer PROGMARK ""; sy task_notification reviewer "" NOTIFMARK
+  res success false $'done\nHANDOFF: checkpoint'; } | mk $iA "2026-01-25 10:00:00 UTC"
+{ for i in $(seq -w 1 45); do tx "EV$i"; done; } | mk $iC "2026-01-20 10:11:12 UTC"
+{ tx "$(printf 'y%.0s' $(seq 190))$ANT-SECRETSUFFIX tail"; tx "$(printf 'x%.0s' $(seq 250))TAILMARK"
+  tu Bash "$(jq -nc --arg c "GH_TOKEN=$GHP curl -H \"Authorization: Bearer xyz789\"" '{command:$c}')"
+  tx "see $ANT and ${AK}ABCDEFGHIJKLMNOP and k=deadbeef01 end"; tx $'a\xe2\x80\xaeb\x1bc BIDIOK'; } | mk $iR "2026-01-21 00:00:00 UTC"
+tx RUNNING | mk $iRu "2026-01-31 23:55:01 UTC"; tx IDLE | mk $iId "2026-01-31 23:54:59 UTC"; tx FUTURE | mk $iFu "2026-02-02 00:00:00 UTC"
+{ tx E1; res error_during_execution true "boom"; } | mk $iEr "2026-01-30 00:00:00 UTC"
+{ tx D1; res success false ok; printf '{"type":"assistant","message":{"content":[{"type":"text","text":"HALFMARK'; } | mk $iDo "2026-01-29 00:00:00 UTC"
+head -c 5000000 /dev/zero | tr '\0' x | mk $iBg "2026-01-22 00:00:00 UTC"; : | mk $iEm "2026-01-23 00:00:00 UTC"
+tx OLD1 | mk id0000f1-old "2026-01-01 00:00:00 UTC"; tx OLD2 | mk id0000f2-old "2026-01-02 00:00:00 UTC"
+tx SYMLINKMARK > "$tmp/linkmark"; ln -s "$tmp/linkmark" "$E/zz.jsonl"
+for i in $(seq -w 1 35); do echo "AGLINE$i hook line"; done > "$H/.claude/logs/agents.log"
+wait_for 10 'grep -qF AGLINE35 "$live/index.html"' || true
+for id in $iA $iC $iR $iRu $iId $iFu $iEr $iDo $iBg $iEm; do hv "shown $id" "<b>$id</b>"; done
+nv oldest1 id0000f1-old; nv oldest2 id0000f2-old; nv symlink SYMLINKMARK; hv mtime-utc 2026-01-20T10:11:12Z
+hv cwd CWDMARK; hv ev-cmd 'LOGCMD&lt;script&gt;alert(1)&lt;/script&gt;'; nv raw-script '<script>alert'; nv raw-img '<img'
+for m in FPMARK DESCMARK SKILLMARK PATMARK OBJMARK PROGMARK NOTIFMARK 'task_started [reviewer]' 'HANDOFF: checkpoint'; do hv "ev $m" "$m"; done
+for m in THINKMARK RESULTMARK PROMPTMARK; do nv "never $m" "$m"; done
+o45=$(grep -bo 'EV45' "$I" | head -1 | cut -d: -f1); o44=$(grep -bo 'EV44' "$I" | head -1 | cut -d: -f1)
+yes ev-order '[ -n "$o45" ] && [ -n "$o44" ] && [ "$o45" -lt "$o44" ]'; hv ev06 EV06; nv ev05 EV05; nv tail-cap TAILMARK
+nv secret-prefix 'sk-ant'; nv secret-suffix SECRETSUFFIX; hv redact-mark '***'; hv redact-env 'GH_TOKEN=***'; nv ghp "$GHP"; nv bearer xyz789; nv akia "$AK"; nv k-hex deadbeef01
+hv ctrl-stripped 'abc BIDIOK'; nv bidi $'\xe2\x80\xae'; nv esc-char $'\x1b'
+eq st-run "$(st $iRu)" running; eq st-idle "$(st $iId)" idle; eq st-fut "$(st $iFu)" running; eq st-err "$(st $iEr)" error; eq st-done "$(st $iDo)" done
+yes big-le-40 '[ "$(sed "s/<p><b>/\n&/g; s|</ul>|&\n|g" "$I" | grep -F "<b>$iBg</b>" | grep -o "<li>" | wc -l)" -le 40 ]'; nv half HALFMARK
+hv ag35 AGLINE35; nv ag05 AGLINE05; yes render-ok '[ "$(fails)" = "$c0" ]'
+yes logs-global 'tr -d "\n" < "$I" | sed "s/class=panel data-view=logs.*//" | { s=$(cat); [ "$(grep -o "<section" <<<"$s" | wc -l)" = "$(grep -o "</section>" <<<"$s" | wc -l)" ] && grep -q "<nav" <<<"$s"; }'
+yes logs-panels '[ "$(grep -o "class=panel data-view=logs" "$I" | wc -l)" = 2 ]'
+# live append shows up on the next tick
+export v=$(ver); tx LOGMARK >> "$E/$iA.jsonl"
+wait_for 10 'grep -qF LOGMARK "$live/index.html"' || true; hv live-append LOGMARK; yes live-version '[ "$(ver)" != "$v" ]'
 
 # --- startup errors ---
 python3 -c 'import socket,time,sys; s=socket.socket(); s.bind(("127.0.0.1",0)); s.listen(); print(s.getsockname()[1], flush=True); time.sleep(60)' > "$tmp/busy" &

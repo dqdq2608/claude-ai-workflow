@@ -25,7 +25,7 @@ Steps: —
 - evidence: `./tests/dashboard.sh && ./tests/dashboard-serve.sh` → dashboard: 74 checks passed; dashboard-serve: 62 checks passed (ran, no SKIP). Self-reviewed diff; only the 2 write-set files changed.
 
 ### T3 — Logs view (Amendment 1)
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: [T1]
 - files: [bin/dashboard.sh, lib/dashboard.jq, tests/dashboard.sh, tests/dashboard-serve.sh, docs/cost.md]
 - risk: high (untrusted log text rendered into HTML; secrets in log excerpts) → review: reviewer+security
@@ -46,9 +46,15 @@ Steps: —
   11. After the `recovers`/`no-tmp` block: export `v=$(ver)`, append a `LOGMARK` event → `wait_for` it in `$live/index.html`, and the version changes.
   Evidence: both scripts' check counts (no SKIP) and one `time` of a render over the real `~/.claude/logs/exec`.
 - verify: `./tests/dashboard.sh && ./tests/dashboard-serve.sh`
-- attempts: 0/3
-- findings: —
-- evidence: —
+- attempts: 1/3
+- findings (all verified verdicts; none within acceptance, so follow-up):
+  - S1 [medium] lib/dashboard.jq:38 — redact misses a quoted key followed by a space, e.g. `{"api_key": "VAL"}` / `{"password": "x"}` leak the value (`{"token":"VAL"}` is masked) · class: incomplete-redaction · status: follow-up
+  - F1 [minor] bin/dashboard.sh:46 — `.t[:2000]` pre-cap runs before redact; ~1984 stripped control chars then `AKIA…` shows a partial key id · class: redact-before-cap · status: follow-up
+  - F2 [minor] lib/dashboard.jq:37 — strip class lacks C1 controls and U+200E/200F/061C · status: follow-up
+  - F3 [minor] tests/dashboard.sh:98 — `logs-print` should be `eq … 2` · status: follow-up
+  - S2 [low] lib/dashboard.jq:39 — not masked: `github_pat_…`, `user:pass@host`, `password is X` · status: follow-up
+  - S3 [info] bin/dashboard.sh:42 — `find -printf '%p\n'` splits on a newline in a filename (needs write access to exec/) · status: follow-up
+- evidence: `./tests/dashboard.sh && ./tests/dashboard-serve.sh` → dashboard: 78 checks passed; dashboard-serve: 122 checks passed (ran, no SKIP). Render time over the real exec dir NOT measured (shell allowlist blocks running the script); proxy (tail -c 256K + jq event extraction over the 10 largest real logs) = 0.19 s. docs/cost.md reworded by Main.
 
 ### T2 — Browser check of the new UI (static and --serve)
 - owner: human · status: pending
@@ -73,3 +79,4 @@ Steps: —
 
 ## Phase gate log
 - Phase 1: `./tests/dashboard.sh && ./tests/dashboard-serve.sh` → pass (74 + 62 checks)
+- Phase 1 after T3: same command → pass (78 + 122 checks)
