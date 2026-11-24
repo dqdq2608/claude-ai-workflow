@@ -84,18 +84,28 @@ def css: "body{--bg:#fff;--fg:#111;--mut:#555;--bar:#9bbcf0;--bd:#ccc;background
 def js: "var s=document.getElementById('sel');s.onchange=function(){document.querySelectorAll('section[data-project]').forEach(function(e){e.hidden=!!s.value&&e.dataset.project!==s.value})};"
   + "function pv(){document.body.classList.toggle('pv')}document.onkeydown=function(e){if(e.key=='Escape')document.body.classList.remove('pv')};";
 
+# --serve only: poll version.json, swap the #lb content (summary, prices, sections) and the project list in place; selection, scroll and preview mode live outside #lb.
+def livejs: "var k=new URLSearchParams(location.search).get('k'),v=null,st=document.getElementById('st'),ag=document.getElementById('age');"
+  + "function q(f){return fetch(f+'?k='+encodeURIComponent(k),{cache:'no-store'})}"
+  + "function upd(t){var d=new DOMParser().parseFromString(t,'text/html'),y=window.scrollY,c=s.value,b=d.getElementById('lb');"
+  + "if(!b){v=null;st.textContent='stale';return}"
+  + "document.getElementById('lb').innerHTML=b.innerHTML;s.innerHTML=d.getElementById('sel').innerHTML;s.value=c;s.onchange();window.scrollTo(0,y)}"
+  + "function tick(){q('version.json').then(function(r){return r.json()}).then(function(j){st.textContent='live';ag.textContent='dữ liệu lúc '+j.ts;"
+  + "if(j.version!==v){v=j.version;return q('index.html').then(function(r){return r.text()}).then(upd)}}).catch(function(){st.textContent='offline'})}"
+  + "tick();setInterval(tick,5000);";
+
 $projects[0] as $projects
 | ($projects | map(R as $r | {p: ., a: ($r.runs | agg)})) as $sm
 | ($sm | map(.a.usd) | max // 0) as $mx
 | "<!DOCTYPE html><html lang=en><head><meta charset=utf-8><title>Workflow dashboard</title><style>\(css)</style></head><body>"
 + "<div class=noprint><h1>Workflow dashboard</h1><select id=sel><option value=\"\">All</option>"
 + ($projects | map("<option value=\"\(.dir | esc)\">\(.dir | esc)</option>") | join(""))
-+ "</select> <button onclick=\"pv()\">Xem trước báo cáo</button> <button onclick=\"window.print()\">Xuất PDF</button></div>"
-+ "<p class=rh>Workflow dashboard · Generated \($now | esc)</p>"
++ "</select> \(if $live != "" then "<b id=st>live</b> <span id=age></span> " else "" end)<button onclick=\"pv()\">Xem trước báo cáo</button> <button onclick=\"window.print()\">Xuất PDF</button></div>"
++ "<div id=lb><p class=rh>Workflow dashboard · Generated \($now | esc)</p>"
 + "<p>Generated \($now | esc)\(if $since != "" then " · since \($since | esc)" else "" end)</p>"
 + panel("Summary"; table(["Project", "runs", "sessions", "$", "$/1M tokens", "FPA", "unknown price"];
     [$sm[] | .p as $p | ($p | R) as $r
      | [($p.dir | td), (.a.runs | td), ($r.sessions | length | td), tdb(.a.usd | usd; .a.usd; $mx), (.a | eff | td), ($r.task_commits | fpa | frac | td), ($r.unknown_price_runs | td)]]))
 + prices_panel
 + ($projects | map(section($tasks)) | join(""))
-+ "<script>\(js)</script></body></html>"
++ "</div><script>\(js)</script>\(if $live != "" then "<script>\(livejs)</script>" else "" end)</body></html>"

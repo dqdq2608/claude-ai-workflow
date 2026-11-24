@@ -118,7 +118,7 @@ Plan: ./feature-plan.md · Status: Approved
 
 ## Phase 5
 ### T6 — Live local web server (`--serve`)
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: [T5]
 - files: [bin/dashboard.sh, lib/dashboard.jq, lib/dashboard-server.py, bin/cost-report.sh, tests/cost-report.sh, tests/dashboard-serve.sh, docs/cost.md]
 - risk: high (long-running process, serves private transcript data over HTTP, cache correctness of every $) → review: reviewer+security
@@ -153,13 +153,23 @@ Plan: ./feature-plan.md · Status: Approved
   - If the sandbox refuses a loopback bind, the test prints SKIP with the reason; it does not fail.
   - `tests/cost-report.sh`: output with `DASH_CACHE` set is identical to without, both cold and warm.
   - Manual (unverified, recorded in evidence): in your browser, the open page updates in place with no reload and keeps the selected project, scroll position and preview mode.
-- attempts: 0/3
-- findings: —
-- evidence: —
+- attempts: 2/3
+- findings:
+  - S1 [high] bin/dashboard.sh:79 — token passed to server in argv, readable via ps//proc by other local users · class: secret-in-argv · status: resolved (DASH_TOKEN env, popped)
+  - S2 [low] bin/dashboard.sh:76-80 — port TOCTOU; server start not checked before printing URL · class: unchecked-start · status: resolved (readiness check)
+  - S3 [low] lib/dashboard-server.py:8 — no Referrer-Policy/nosniff headers · class: missing-hardening-header · status: resolved
+  - F1 [major] bin/dashboard.sh:58-62,49-52 — render failure branch unreachable (`if render` disables set -e, rm -rf returns 0) · class: errexit-in-condition · status: resolved
+  - F2 [minor] bin/dashboard.sh:27-52 — tmp dir not cleaned on failure/kill · class: tmp-leak · status: resolved
+  - F3 [minor] bin/cost-report.sh:35-42 — DASH_CACHE never pruned · class: cache-growth · status: resolved
+  - F4 [minor] lib/dashboard.jq:91 — upd throws when #lb missing · class: js-null-guard · status: resolved
+  - F5 [minor] bin/dashboard.sh:58-74 — two concurrent --serve instances share dashboard-live/cache (prune/tmp races); a flock would refuse the 2nd · class: concurrent-instances · status: follow-up
+  - F6 [minor] bin/cost-report.sh:41 — `.tmp.*` left in DASH_CACHE if killed mid-write; prune skips dotfiles · class: cache-growth · status: follow-up
+  - F7 [low] bin/dashboard.sh:68-85 — readiness probe accepts any 404 / sends token to whatever answers; `kill 0` kills caller's process group if not session leader · class: probe-hardening · status: follow-up
+- evidence: `./tests/dashboard-serve.sh && ./tests/cost-report.sh` → 62 checks passed, PASS 69 assertions; `./tests/dashboard.sh` → 42 checks; reviewer + security-reviewer (opus) verified a2. MANUAL (unverified): browser live-swap (no reload; keeps select, scroll, preview; live/offline + data-age) never run in a browser.
 
 ## Phase gate log
 - Phase 1 gate: `./tests/update-prices.sh` → all passed (61 ok)
 - Phase 2 gate: `./tests/update-prices.sh && ./tests/cost-report.sh && ./tests/task-stats.sh && ./tests/active-plan.sh` → all passed
 - Phase 3 gate: same as phase 2 → all passed
 - Phase 4 gate: phase 2 gate `&& ./tests/dashboard.sh` → all passed
-- Phase 5 gate: phase 4 gate `&& ./tests/dashboard-serve.sh`
+- Phase 5 gate: phase 4 gate `&& ./tests/dashboard-serve.sh` → all passed

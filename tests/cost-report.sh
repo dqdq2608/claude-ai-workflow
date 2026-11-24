@@ -192,6 +192,11 @@ eq "json keys" "$(jq -c 'keys' <<<"$J")" '["outcomes","project","runs","sessions
 eq "json total = md total" "$(jq -r '[.runs[].usd // 0] | add' <<<"$J")" "$(cr "$P" | sed -n 's/^\*\*Total: \$\([0-9.]*\)\*\*.*/\1/p')"
 eq "json unknown 0" "$(jq .unknown_price_runs <<<"$J")" 0
 eq "json --since" "$(cr "$P" --json --since 2026-01-02T00:00:00Z | jq '.runs | length')" 0
+# --- DASH_CACHE: same output as without, cold and warm ---
+nogen() { sed 's/^Generated .*//'; }
+base=$(cr "$P" | nogen); C=$tmp/cache
+eq "cache cold = plain" "$(DASH_CACHE=$C cr "$P" | nogen)" "$base"; eq "cache warm = plain" "$(DASH_CACHE=$C cr "$P" | nogen)" "$base"
+eq "cache stats" "$(tr '\n' ' ' < "$C/stats")" "hits 0 misses 1 hits 1 misses 0 "
 newproj unk2; msg "$B/sU.jsonl" 2026-01-01T00:00:00Z 10 "" u1 claude-foo
 eq "json unknown>0" "$(cr "$P" --json | jq '.unknown_price_runs > 0')" true
 [ $fail = 0 ] && echo "PASS: $n assertions" || { echo "FAILED"; exit 1; }
