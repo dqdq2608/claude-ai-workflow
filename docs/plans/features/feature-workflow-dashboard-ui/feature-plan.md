@@ -214,3 +214,82 @@ None. In Round 2, test-strategist conceded D4 (node stub → D4-A). The remainin
 
 ## Approval
 Status: Approved · 2026-11-24 · user: "làm theo hướng A đi" (D1-A; plan as presented, A1–A9 accepted) · scope: UI1–UI6, T1–T2 · reviews: requirements-critic (agree-with-changes, integrated), test-strategist (disagree → round 2 concede; integrated); architect-reviewer not run (presentation only) · awaiting explicit approval.
+
+---
+
+# Amendment 1 — Logs view (Approved 2026-11-24)
+
+**Request (verbatim, 2026-11-24, after T1 was verified):** "chưa thấy màn hình để xem log realtime" → (Main offered: tail the child log, or a Logs view) → "Thêm view logs vào dashboard".
+
+## What it does
+- An 8th sidebar view `#logs` shows what headless child sessions and subagents are doing, newest first.
+- **Only in `--serve`** (security review S1): it refreshes with the existing live swap (every `DASH_INTERVAL`, default 5 s), so a running child's new events appear within ~5 s without a reload. The static `dashboard.html` (a shareable report, docs/cost.md) contains no log text, only the line "Logs: chạy `bin/dashboard.sh --serve` để xem".
+- Non-goals: interactive session transcripts (`~/.claude/projects`), full tool outputs, search/filter in logs, a streaming endpoint, a CSP meta (follow-up).
+
+### Acceptance (L1–L9)
+- L1: sidebar has a `Logs` link (`#logs`); the view works like the other 7 (hash, Back/Forward, unknown hash → Overview).
+- L2: in `--serve`, the Logs view lists the newest 10 `~/.claude/logs/exec/*.jsonl` regular files by mtime (`find -maxdepth 1 -type f -name '*.jsonl' -printf '%T@\t%p\n' | sort -rn | head -n 10`; no `ls -t`, no symlinks). Per session: id = file basename without `.jsonl` (so `<uuid>` and `<uuid>-2` differ), cwd (from a `system/init` event anywhere in the first 64 KB), last-modified time (UTC, `todate`), state = `done` / `error` (from the `result` event: `subtype`, `is_error`, plus its `HANDOFF:` line) or, with no result, `running` (age = `$now|fromdateiso8601` − `stat -c %Y` mtime < 300 s, a negative age included) / `idle` (no events for ≥ 300 s).
+- L3: per session, the last 40 events, newest first, one line each: assistant text; tool_use = tool name + one key input (`command` / `file_path` / `description` / `skill` / `pattern`, any JSON type → `tostring`); `system/task_started` / `task_progress` / `task_notification` = subagent type + description/status; `result`. Never rendered: `thinking`, `user`/`tool_result` content, `prompt` fields.
+- L4: a panel "Subagents (agents.log)" shows the last 30 lines of `~/.claude/logs/agents.log`.
+- L5: every log-derived string (event lines, agents.log lines, cwd, id, HANDOFF line) = `tostring | redact | .[:200] | esc`, in that order; values appear only as element text, never inside an attribute (`href`/`src`/`style`/`on*`/`data-*`); a cwd is never a link.
+- L6: byte bounds: events from `tail -c 262144` of each file, cwd from `head -c 65536`, agents from `tail -c 65536 | tail -n 30`; a malformed or half-written line is skipped (`fromjson?`) and never fails the render; missing `exec/` or `agents.log` → "(no logs)".
+- L7: the Logs panels are hidden in print/PDF and "Xem trước báo cáo" (`.panel[data-view=logs]{display:none!important}` in `prt`); they are global (not filtered by the project selector, not inside a `data-project` section), like Prices.
+- L8: `redact` replaces the value after `(?i)(token|secret|passw(or)?d|api[_-]?key|authorization|bearer)\s*[=:]?\s*` and whole matches of `sk-ant-\S+`, `gh[pousr]_\w+`, `AKIA[0-9A-Z]{16}`, `k=[0-9a-f]+` with `***`, and strips control and bidi chars (`\u0000-\u0008\u000b-\u001f\u007f‪-‮⁦-⁩`).
+- L9: in `--serve`, a line appended to a child log shows up in `index.html` on the next tick (version changes). T3 evidence quotes the check counts (no SKIP) and one render time over the real `~/.claude/logs/exec`.
+
+## Existing system context (verified by reading)
+- `bin/dashboard.sh` `render()` already reads `$logs/exec/*.err` (first 300 bytes → Health) and copies `bench.tsv`/`tasks.tsv`; passes them to `lib/dashboard.jq` via `--slurpfile`/`--rawfile`.
+- `lib/dashboard.jq`: `views` drives sidebar links + CSS hide rules + `go()`; `panel($view; …)`; `prt` print rules; `#lb` holds everything the live swap replaces.
+- `lib/dashboard-server.py` whitelists `/`, `/index.html`, `/version.json` only — unchanged by this amendment.
+- Child stream-json lines (inspected `exec/f1c3b015….jsonl`, 134 lines): types `assistant` (content: `thinking`/`text`/`tool_use`), `user` (`tool_result`), `system` (`init`, `task_started` with `prompt`, `task_progress` with `description`, `task_notification`, hooks…), `result` (`subtype`, `is_error`, `total_cost_usd`, `num_turns`, `result`). No per-event timestamp → file mtime only.
+- `agents.log`: one text line per finished subagent (`hooks/log-subagent.sh`).
+- 30 exec logs, 15 MB total; largest file 1.8 MB.
+
+## Design
+Only when `$serve` is set, `render()` builds `$tmp/logs.json` = `[{s, mt, cwd, res, ev:[…]}]` for the newest 10 jsonl: `head -c 65536 | jq -Rc 'fromjson? // empty | select(.subtype=="init") | .cwd'` for cwd, `tail -c 262144 | jq -Rc 'fromjson? // empty | <event → {k, t}>'` keeping the last 40 mapped events and the `result` event; `tail -c 65536 agents.log | tail -n 30` → `--rawfile agents`. Static mode passes empty values. `dashboard.jq` adds `"logs"` to `views`, a `redact` def and a `logs_panel` (global, after `prices_panel`; static → the `--serve` hint line) + the print-hide rule in `prt`. No server, whitelist or JS change: the live swap already replaces `#lb`. `bin/dashboard.sh` header and `docs/cost.md` are reworded: agents.log is shown only in the `--serve` Logs view and never used for `$`; logs never appear in the static file.
+
+### Key design decisions
+**DL1 — delivery**
+
+| Option | How it works | Pros | Cons | Cost/effort | Risk |
+|---|---|---|---|---|---|
+| A. Render in the page, refreshed by the live swap | logs panel inside `#lb`, rebuilt every tick (`--serve` only) | no server/JS change | ~5 s latency; whole page re-renders on each new event | small | low |
+| B. Streaming endpoint (SSE) in `dashboard-server.py` | new `/logs` route tails files | sub-second updates | widens the whitelist + token surface, new JS, new test harness | medium | medium |
+
+- **Recommendation:** A. **Beats B because:** the server whitelist and token check stay untouched (security surface unchanged), and 5 s is the cadence the dashboard already uses. **Would flip if:** you need sub-second updates or the page becomes too slow to re-render every 5 s.
+
+**DL2 — packaging**
+
+| Option | How it works | Pros | Cons | Cost/effort | Risk |
+|---|---|---|---|---|---|
+| A. Amend this plan: T3 before T2 | T2 checklist gets the Logs items | one browser pass, one Finish, one PR | re-opens an approved plan | small | low |
+| B. Separate feature plan after this Finish | new plan dir | clean history | second browser pass, second Finish/PR | medium | low |
+
+- **Recommendation:** A. **Beats B because:** T2 (your manual check) has not run yet, so you check the browser once. **Would flip if:** you want the sidebar UI merged before the Logs view. If the amendment is rejected, T2 runs as-is. T1 is already committed; approval covers only T3 and T2 items 9–10.
+
+**DL3 — what logs**: no credible alternative inside this scope: exec child logs + `agents.log` are the files a "realtime" view can show for headless runs; interactive transcripts are larger and more sensitive → follow-up if wanted.
+
+## Resource budget
+No new resources (D1–D7): no deps, no service; per `--serve` tick +~21 `jq`/`tail`/`head` calls over ≤ 10 files, each read ≤ 256 KB (≤ ~2.6 MB/tick). D8 tokens: cannot estimate (< 10 tasks per class).
+
+## Risks
+- Log excerpts (Bash commands, file paths, assistant text) are shown in `--serve` (files in `dashboard-live/`, mode 700; page token-gated). A secret in an unusual form may slip past `redact`. Mitigation: no static output, no tool_result/thinking/prompt, `redact` (L8), 200-char cap, hidden in print/PDF.
+- Untrusted text in HTML (prompt-injected content) → `esc` on every string, text-only placement (L5); fixture tests with `<script>` and attribute breakout. The live swap copies `#lb` markup, so it is only as safe as `esc` (no new sink).
+
+## Assumptions to confirm
+- A10: "log realtime" = headless child logs in `~/.claude/logs/exec/` + `agents.log`, ~5 s refresh in `--serve` counts as realtime · basis: the question came right after the child run; those are the only logs of headless runs · if wrong (you meant interactive session transcripts, or sub-second): another data source / DL1-B · **impact large**
+- A11: work outside the original dashboard-ui request (this amendment); the agents.log panel (L4) is an extra beyond "the child's log" · basis: your new request · if wrong: drop T3 / L4 · **impact large**
+- A12: Logs panels are global, not filtered by the project selector · basis: same as Prices; child cwd not always known · if wrong: filter by `cwd` (+~5 lines JS) · impact small
+- A13: Logs only in `--serve`; the static file gets a hint line · basis: security review S1 (static file is shareable, default umask) · if wrong: static would need mode 600 + the same redaction · **impact large**
+- A14: `running` = no `result` and mtime < 300 s, else `idle` · basis: no timestamps in stream-json · if wrong: a child inside a > 5 min tool call shows `idle`; a killed one shows `running` up to 5 min · impact medium
+
+## Architecture / security / test reviews (Round 1)
+- requirements-critic: agree-with-changes — integrated: running window 300 s + `idle` (#1), secrets (#2 → S1/L8), live-only (#3), extra test checks (#4), cost/turns dropped and L4 marked extra (#5), byte bounds + render time in evidence (#6), scroll kept in T2 item 9 (#7), A10 asked first (#8), approval scope (#9), reviewers listed (#10).
+- test-strategist: agree-with-changes — integrated: `nav-links` 7→8; deterministic mtimes vs `DASH_NOW` with 299/301 s boundaries; distinct ids; 40-cap/order/200-cap checks; "(no logs)" before fixtures exist; serve check after the `recovers`/`no-tmp` block with exported `v`; evidence quotes counts. Blocker #1 (`no ac9 99999` vs agents.log) is moot: static output has no logs; the serve fixture uses its own agents.log.
+- security-reviewer: rejected (planning) — integrated: S1 high live-only; redact (L8); byte bounds (L6); string order + text-only placement (L5); attribute-breakout and non-string fixtures; control/bidi strip; header + docs/cost.md wording (docs/cost.md added to T3 files); basename ids + `find -type f`; init searched in the first 64 KB. Not taken: CSP meta → follow-up (defense in depth, not needed for L1–L9).
+- architect-reviewer: not run — no server, whitelist, data-ownership or dependency change.
+- Round 2: security-reviewer → verified (CSP follow-up conceded). test-strategist → keep with additions, all integrated: fixed `DASH_NOW` + absolute mtimes (blocker: serve ticks used real time), negative age = `running`, symlink/`todate`/`skill`/`pattern`/extra-secret/control-char/redact-before-cap checks, fixtures after the `recovers` block. Optional "one source missing" variant skipped.
+- Unresolved disagreements: none.
+
+## Approval
+Status: Approved (Amendment 1) · 2026-11-24 · user: "ok, duyệt Amendment 1" (DL1-A, DL2-A, A10–A14 accepted) · scope: T3 + T2 items 9–10 · T1 already committed

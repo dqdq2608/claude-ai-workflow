@@ -1,5 +1,5 @@
 # Workflow Dashboard UI — Implementation Plan
-Plan: ./feature-plan.md · Status: Approved
+Plan: ./feature-plan.md · Status: In Progress (Amendment 1 approved 2026-11-24; T1 verified)
 Steps: —
 
 ## Phase 1
@@ -24,9 +24,35 @@ Steps: —
 - findings: —
 - evidence: `./tests/dashboard.sh && ./tests/dashboard-serve.sh` → dashboard: 74 checks passed; dashboard-serve: 62 checks passed (ran, no SKIP). Self-reviewed diff; only the 2 write-set files changed.
 
+### T3 — Logs view (Amendment 1)
+- owner: implementer · status: pending
+- depends_on: [T1]
+- files: [bin/dashboard.sh, lib/dashboard.jq, tests/dashboard.sh, tests/dashboard-serve.sh, docs/cost.md]
+- risk: high (untrusted log text rendered into HTML; secrets in log excerpts) → review: reviewer+security
+- model: sonnet (opus on attempt 2 and 3)
+- acceptance: L1–L9 of feature-plan.md Amendment 1.
+  `tests/dashboard.sh` (static): `eq nav-links` includes `logs`, count 7→8; `"logs"` in the CSS hide rules; print rule `.panel[data-view=logs]{display:none!important}` present; the `--serve` hint line present; with an exec log + agents.log fixture holding marker `STATICLOGMARK`, it is absent from the static html; existing `no ac9 99999`, `eq scripts 1`, `no web-font` still pass.
+  `tests/dashboard-serve.sh` (live; `export DASH_NOW=2026-02-01T00:00:00Z` before the first `start`, absolute `touch -d` times; checks 2–11 create their fixtures only after the `recovers`/`no-tmp` block, then `wait_for 10` on a fixture marker):
+  1. Right after `start`, before any exec/agents fixture: `(no logs)` count 2.
+  2. 11 exec jsonl with distinct mtimes and ids differing in the first 8 chars, plus `<uuid>-2.jsonl`: the newest 10 basenames shown, the oldest absent; all state fixtures among the newest 10. A symlink `zz.jsonl` → a marker file: marker absent. One file's UTC mtime string (`todate`) shown exactly.
+  3. One session holding: init cwd after 3 hook events; Bash tool_use command `LOGCMD<script>alert(1)</script>`; `file_path`, `description`, `skill` and `pattern` inputs; `task_started`/`task_progress`/`task_notification` lines; result with `HANDOFF: checkpoint`. Each shown; script only as `&lt;script&gt;`. cwd and a description containing `"'><img src=x onerror=alert(1)>` → no raw `<img`; a tool input that is a JSON object → render succeeds.
+  4. Markers in a `thinking` block, a `tool_result` and a `task_started.prompt` never appear.
+  5. 45 text events `EV01..EV45`: `EV45` shown before `EV44` (`grep -bo` offsets), `EV05` absent; a 300-char text event's tail marker absent; a secret straddling char 200 → no partial secret prefix (redact before cap).
+  6. States: no result + mtime `2026-01-31T23:55:01Z` (299 s) → `running`, `23:54:59Z` (301 s) → `idle`; mtime after `DASH_NOW` (negative age) → `running`; `is_error:true` → `error`; success → `done`.
+  7. Redaction: command `GH_TOKEN=ghp_abc123 curl -H "Authorization: Bearer xyz789"` → `***` shown; `ghp_abc123`, `xyz789` absent; a line with an `sk-ant-` token, an `AKIA` + 16 uppercase-alnum token and `k=deadbeef01` → all three absent (build secret-shaped fixtures by string concatenation at run time, e.g. `"AK""IA"…`, so gitleaks in `git-guard.sh` does not block the test file's commit); U+202E and a control char (e.g. `\u001b`) stripped.
+  8. A half-written last line, an empty file and one 5 MB single-line file (`head -c 5000000 /dev/zero | tr '\0' x`): render succeeds within the normal `wait_for 10`, that session shows ≤ 40 events.
+  9. agents.log with 35 lines `AGLINE01..35`: `AGLINE35` shown, `AGLINE05` absent.
+  10. Logs panel `class=panel data-view=logs` is not inside a `data-project` section.
+  11. After the `recovers`/`no-tmp` block: export `v=$(ver)`, append a `LOGMARK` event → `wait_for` it in `$live/index.html`, and the version changes.
+  Evidence: both scripts' check counts (no SKIP) and one `time` of a render over the real `~/.claude/logs/exec`.
+- verify: `./tests/dashboard.sh && ./tests/dashboard-serve.sh`
+- attempts: 0/3
+- findings: —
+- evidence: —
+
 ### T2 — Browser check of the new UI (static and --serve)
 - owner: human · status: pending
-- depends_on: [T1]
+- depends_on: [T1, T3]
 - files: []
 - risk: low → review: self
 - acceptance: one browser (Firefox is enough). Checklist:
@@ -38,6 +64,8 @@ Steps: —
   6. At 375px there is no horizontal page scroll, and the sidebar is a top bar.
   7. "Xem trước báo cáo" shows all panels without the nav.
   8. In `--serve`, wait for one refresh: the view, the project, the scroll position and preview mode are kept.
+  9. In `--serve`, Logs view: the newest child sessions are listed with state; while a child runs (or after `echo`-ing a line into a log), new events show within ~5 s without reload, and the scroll position stays. The static file shows only the `--serve` hint.
+  10. Logs panels do not appear in "Xem trước báo cáo" or the PDF.
 - verify: unverified (manual, browser) — evidence = your sign-off on the checklist; does not block T1's commit
 - attempts: 0/3
 - findings: —
