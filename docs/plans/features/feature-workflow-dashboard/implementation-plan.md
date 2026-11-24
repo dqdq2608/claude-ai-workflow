@@ -3,7 +3,7 @@ Plan: ./feature-plan.md · Status: Approved
 
 ## Phase 1
 ### T1 — Price data file + update script
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: []
 - files: [bin/update-prices.sh, lib/prices.json, tests/update-prices.sh]
 - risk: high (feeds every $ number; parses an external page) → review: reviewer
@@ -16,9 +16,14 @@ Plan: ./feature-plan.md · Status: Approved
   - Tests use only `PRICES_URL=file://…` fixtures: a trimmed copy of the real table plus broken variants. No network.
   - All AC4/AC5 cases in feature-plan "Test Strategy".
 - verify: `./tests/update-prices.sh`
-- attempts: 0/3
-- findings: —
-- evidence: —
+- attempts: 2/3
+- findings:
+  - F1 [major] bin/update-prices.sh:69 — price-diff.txt truncated before since check/validation/mv, so a failed --apply hides the pending change and resets the 7-day window · class: side-effect-before-commit · status: resolved
+  - F2 [minor] bin/update-prices.sh:73 — mktemp 0600 carried over by mv; prices.json loses read access · class: file-mode-after-mv · status: resolved
+  - F3 [minor] tests/update-prices.sh:67 — missing-file case does not assert file still absent · class: weak-assertion · status: resolved
+  - F4 [minor] bin/update-prices.sh:18 — --since digit glob accepts 2026-13-45 · class: input-validation · status: resolved
+  - F5 [minor] bin/update-prices.sh:73,83 — clear_pending return code ignored (logs dir unwritable → exit 0, stale diff) · class: ignored-rc · status: follow-up
+- evidence: `./tests/update-prices.sh` → all passed (61 ok); reviewer (opus) verified a2
 
 ## Phase 2
 ### T2 — Time-versioned lookup in pricing.jq + golden reports
@@ -141,7 +146,7 @@ Plan: ./feature-plan.md · Status: Approved
 - evidence: —
 
 ## Phase gate log
-- Phase 1 gate: `./tests/update-prices.sh`
+- Phase 1 gate: `./tests/update-prices.sh` → all passed (61 ok)
 - Phase 2 gate: `./tests/update-prices.sh && ./tests/cost-report.sh && ./tests/task-stats.sh && ./tests/active-plan.sh`
 - Phase 3 gate: same as phase 2
 - Phase 4 gate: phase 2 gate `&& ./tests/dashboard.sh`
