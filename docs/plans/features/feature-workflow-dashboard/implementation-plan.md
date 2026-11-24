@@ -75,7 +75,7 @@ Plan: ./feature-plan.md · Status: Approved
 
 ## Phase 3
 ### T4 — JSON output for cost-report
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: [T2]
 - files: [lib/report.jq, bin/cost-report.sh, tests/cost-report.sh]
 - risk: high (the report every workflow comparison uses) → review: reviewer
@@ -85,9 +85,11 @@ Plan: ./feature-plan.md · Status: Approved
   - `cost-report.sh --json` passes `--arg fmt json` to the same `report.jq`. Markdown output passes `diff` against `tests/golden/*`.
   - JSON has keys `{project, runs, sessions, outcomes, verdict, task_commits, unknown_price_runs}`. Its total $ equals the markdown total, and `unknown_price_runs > 0` for a `claude-foo` fixture.
 - verify: `./tests/cost-report.sh`
-- attempts: 0/3
-- findings: —
-- evidence: —
+- attempts: 1/3
+- findings:
+  - F1 [minor] lib/report.jq:77 — `task_commits: [$tc[] | {wf, c}]` rebuilds `$tc` · class: redundant-code · status: follow-up
+  - F2 [minor] tests/cost-report.sh:190 — json vs md total compared as string, float-sum fragile · class: weak-assertion · status: follow-up
+- evidence: `./tests/cost-report.sh` → PASS 66 assertions (goldens diffed, unmodified); task-stats, benchmark passed; reviewer (opus) verified a1
 
 ## Phase 4
 ### T5 — Static HTML dashboard
@@ -153,6 +155,6 @@ Plan: ./feature-plan.md · Status: Approved
 ## Phase gate log
 - Phase 1 gate: `./tests/update-prices.sh` → all passed (61 ok)
 - Phase 2 gate: `./tests/update-prices.sh && ./tests/cost-report.sh && ./tests/task-stats.sh && ./tests/active-plan.sh` → all passed
-- Phase 3 gate: same as phase 2
+- Phase 3 gate: same as phase 2 → all passed
 - Phase 4 gate: phase 2 gate `&& ./tests/dashboard.sh`
 - Phase 5 gate: phase 4 gate `&& ./tests/dashboard-serve.sh`

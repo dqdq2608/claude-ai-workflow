@@ -20,7 +20,10 @@ cat > "$wf/lib/prices.json" <<'J'
 ]
 J
 # Golden reports (T4 diffs them): regenerate with `GOLDEN=1 ./tests/cost-report.sh`; project path and time normalized.
-golden() { [ -z "${GOLDEN:-}" ] || { mkdir -p "$repo/tests/golden"; sed "s|$P|/proj|g; s|^Generated [^ ]*|Generated T|" <<<"$out" > "$repo/tests/golden/cost-report-$1.md"; }; }
+norm() { sed "s|$P|/proj|g; s|^Generated [^ ]*|Generated T|" <<<"$out"; }
+golden() { # GOLDEN=1 regenerates tests/golden/cost-report-<name>.md, else diff against it
+  if [ -n "${GOLDEN:-}" ]; then mkdir -p "$repo/tests/golden"; norm > "$repo/tests/golden/cost-report-$1.md"
+  else n=$((n+1)); diff <(norm) "$repo/tests/golden/cost-report-$1.md" >/dev/null || { echo "FAIL: golden $1 differs"; fail=1; }; fi; }
 fail=0; n=0
 ok() { n=$((n+1)); if ! grep -qF -- "$2" <<<"$out"; then echo "FAIL: $1 — missing: $2"; fail=1; fi; }
 eq() { n=$((n+1)); if [ "$2" != "$3" ]; then echo "FAIL: $1 — got '$2', want '$3'"; fail=1; fi; }
@@ -181,4 +184,14 @@ newproj ts; tc 2026-01-01T00:00:00Z 1 T1 s1 1; mkdir -p "$H/.claude/logs"
 printf '2026-01-01 00:00:00  my_proj  implementer  claude-tp  in=0  cw=0  cr=0  out=1000000  $1  1s  T1 x\n' > "$H/.claude/logs/agents.log"
 out=$(HOME=$H bash "$wf/bin/task-stats.sh" "$P"); ok "tasks.tsv uses newest price" '$20 | $20 | $20'
 newproj unk; msg "$B/sU.jsonl" 2026-01-01T00:00:00Z 10 "" u1 claude-foo; rep; ok "unknown price shown" "unknown model price"
+# --- --json (AC7): same data as markdown ---
+cr() { HOME=$H bash "$wf/bin/cost-report.sh" "$@"; }
+newproj js; session sA A1 2026-01-01T00:00:00Z 2026-01-01T01:00:00Z 400000; J=$(cr "$P" --json)
+jq -e . >/dev/null <<<"$J" || { echo "FAIL: json invalid"; fail=1; }; n=$((n+1))
+eq "json keys" "$(jq -c 'keys' <<<"$J")" '["outcomes","project","runs","sessions","task_commits","unknown_price_runs","verdict"]'
+eq "json total = md total" "$(jq -r '[.runs[].usd // 0] | add' <<<"$J")" "$(cr "$P" | sed -n 's/^\*\*Total: \$\([0-9.]*\)\*\*.*/\1/p')"
+eq "json unknown 0" "$(jq .unknown_price_runs <<<"$J")" 0
+eq "json --since" "$(cr "$P" --json --since 2026-01-02T00:00:00Z | jq '.runs | length')" 0
+newproj unk2; msg "$B/sU.jsonl" 2026-01-01T00:00:00Z 10 "" u1 claude-foo
+eq "json unknown>0" "$(cr "$P" --json | jq '.unknown_price_runs > 0')" true
 [ $fail = 0 ] && echo "PASS: $n assertions" || { echo "FAILED"; exit 1; }

@@ -6,9 +6,10 @@
 # Needs jq. Reads ~/.claude/projects/<encoded project path>/ — makes no API calls.
 set -euo pipefail
 lib="$(cd "$(dirname "$(readlink -f "$0")")/../lib" && pwd)"
-pd=.; since=""; until=""
+pd=.; since=""; until=""; fmt=md   # --json: same data as one JSON object
 while [ $# -gt 0 ]; do
   case "$1" in
+    --json) fmt=json; shift ;;
     --since|--until) [ $# -ge 2 ] || { echo "$1 needs a time" >&2; exit 2; }
       t=$(date -u -d "$2" +%FT%TZ) || { echo "bad time for $1: $2" >&2; exit 2; }
       if [ "$1" = --since ]; then since=$t; else until=$t; fi; shift 2 ;;
@@ -51,7 +52,7 @@ git -C "$lib/.." log --format='%ct %h' 2>/dev/null | jq -Rs 'split("\n") | map(s
 # Task commits come from the PROJECT's history (not the workflow repo); no repo -> empty -> outcomes show "-".
 git -C "$dir" log --all --no-merges ${since:+--since="$since"} ${until:+--until="$until"} --numstat --format='%x1e%H%x1f%ct%x1f%B%x1f' > "$tmp/git.txt" 2>/dev/null || : > "$tmp/git.txt"
 
-jq -rs --arg project "$dir" --rawfile git "$tmp/git.txt" --slurpfile stamps "$tmp/stamps.json" --slurpfile commits "$tmp/commits.json" \
+jq -rs --arg fmt "$fmt" --arg project "$dir" --rawfile git "$tmp/git.txt" --slurpfile stamps "$tmp/stamps.json" --slurpfile commits "$tmp/commits.json" \
   -f "$lib/report.jq" "$tmp/runs.jsonl"
 # The range a later milestone report starts from (its --since = this until, else this report's Generated).
-[ -z "$since$until" ] || printf '\n_Range: since %s · until %s_\n' "${since:--}" "${until:--}"
+[ -z "$since$until" ] || [ "$fmt" = json ] || printf '\n_Range: since %s · until %s_\n' "${since:--}" "${until:--}"
