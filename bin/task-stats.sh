@@ -50,9 +50,9 @@ mv "$tmp/out" "$tsv"
 printf '%s\n' "${paths[@]}" | jq -Rs 'split("\n") | map(select(. != ""))' > "$tmp/paths.json"
 jq -rRs -L "$lib" --slurpfile paths "$tmp/paths.json" --arg wf "$wf" '
   include "pricing";
-  def usd: split(";") | map(select(. != "") | split(":") | . as $r | ($r[0] | price) as $p
-      | if $p == null then 0 else (($r[1] | tonumber) * $p[0] + ($r[2] | tonumber) * $p[0] * 1.25
-          + ($r[3] | tonumber) * $p[1] + ($r[4] | tonumber) * $p[2]) / 1e6 end) | add // 0;
+  def usd: split(";") | map(select(. != "") | split(":") | . as $r | price_at($r[0]; null) as $p
+      | if $p == null then 0 else (($r[1] | tonumber) * $p.input + ($r[2] | tonumber) * $p.cw5m
+          + ($r[3] | tonumber) * $p.cache_read + ($r[4] | tonumber) * $p.output) / 1e6 end) | add // 0;
   def models: split(";") | map(select(. != "") | split(":")[0]) | unique | join(",") | if . == "" then "-" else . end;
   def nr($s; $q): $s[((($s | length) * $q / 100 | ceil) - 1)];
   def d: "$" + (. * 10000 | round / 10000 | tostring);

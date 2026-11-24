@@ -1,25 +1,34 @@
-# Shared pricing for hooks/log-subagent.sh and bin/cost-report.sh.
-# $/MTok [input, cache_read, output], Anthropic first-party prices as of 2026-11-03.
-# Cache write = input x1.25 (5m TTL) or x2 (1h TTL).
-# shortcut: matches model family only (older Opus/Sonnet/Haiku versions priced differently), ignores fast mode
-# and Haiku's >100K-prompt tier; update this table when prices or models change.
-def price: if . == "<synthetic>" then [0, 0, 0]  # client-side message (e.g. usage-limit notice), no API call
-  elif test("opus") then [4, 0.20, 20]
-  elif test("sonnet") then [2, 0.10, 10]
-  elif test("haiku") then [0.10, 0.01, 0.50]
-  else null end;
+# Shared pricing for hooks/log-subagent.sh, bin/cost-report.sh and bin/task-stats.sh.
+# Prices live in lib/prices.json (rows {model,since,input,cw5m,cw1h,cache_read,output}, $ per 1M tokens); none here.
+import "prices" as $prices;
 
-# Cost in $ of one assistant message object (.model, .usage); null if model unknown.
-def msg_cost: . as $x | ($x.model | price) as $p
+# Price row of a model at time $ts (ISO string, or null = newest row); null if unknown.
+# Dated IDs (-YYYYMMDD) match the undated model. An unknown model falls back to its family:opus|sonnet|haiku row.
+def price_at($m; $ts):
+  if $m == "<synthetic>" then {input: 0, cw5m: 0, cw1h: 0, cache_read: 0, output: 0}  # client-side message, no API call
+  else
+    ($m // "" | sub("-[0-9]{8}$"; "")) as $id
+    | ($prices[0] | map(select(.model == $id))) as $exact
+    | (if ($exact | length) > 0 then $exact
+       else $prices[0] | map(select(.model as $f | ($f | startswith("family:")) and ($id | contains($f[7:])))) end) as $rows
+    | if ($rows | length) == 0 then null
+      else ($rows | sort_by(.since)) as $r
+        | if $ts == null then $r[-1]
+          else ([ $r[] | select(.since <= $ts[0:10]) ] | last) // $r[0] end
+      end
+  end;
+
+# Cost in $ of one assistant message object (.model, .usage) priced at $ts; null if model unknown.
+def msg_cost($ts): . as $x | price_at($x.model; $ts) as $p
   | if $p == null then null else
-      ( ($x.usage.input_tokens // 0) * $p[0]
-      + ($x.usage.cache_creation.ephemeral_5m_input_tokens // $x.usage.cache_creation_input_tokens // 0) * $p[0] * 1.25
-      + ($x.usage.cache_creation.ephemeral_1h_input_tokens // 0) * $p[0] * 2
-      + ($x.usage.cache_read_input_tokens // 0) * $p[1]
-      + ($x.usage.output_tokens // 0) * $p[2] ) / 1e6 end;
+      ( ($x.usage.input_tokens // 0) * $p.input
+      + ($x.usage.cache_creation.ephemeral_5m_input_tokens // $x.usage.cache_creation_input_tokens // 0) * $p.cw5m
+      + ($x.usage.cache_creation.ephemeral_1h_input_tokens // 0) * $p.cw1h
+      + ($x.usage.cache_read_input_tokens // 0) * $p.cache_read
+      + ($x.usage.output_tokens // 0) * $p.output ) / 1e6 end;
 
 # Output-token part of the cost only.
-def msg_out_cost: (.model | price) as $p | if $p == null then 0 else (.usage.output_tokens // 0) * $p[2] / 1e6 end;
+def msg_out_cost($ts): price_at(.model; $ts) as $p | if $p == null then 0 else (.usage.output_tokens // 0) * $p.output / 1e6 end;
 
 def ts: sub("\\.[0-9]+Z$"; "Z") | fromdate;
 
@@ -51,8 +60,8 @@ def run_summary($main):
       cw:  ($m | map(.message.usage.cache_creation_input_tokens // 0) | add),
       cr:  ($m | map(.message.usage.cache_read_input_tokens // 0) | add),
       out: ($m | map(.message.usage.output_tokens // 0) | add),
-      usd: ($m | map(.message | msg_cost) | if any(.[]; . == null) then null else add end),
-      usd_out: ($m | map(.message | msg_out_cost) | add),
+      usd: ($m | map(.timestamp as $ts | .message | msg_cost($ts)) | if any(.[]; . == null) then null else add end),
+      usd_out: ($m | map(.timestamp as $ts | .message | msg_out_cost($ts)) | add),
       bash: ($uses | map(select(.name == "Bash")) | length),
       compacts: ($all | map(select(.subtype == "compact_boundary")) | length),
       handbacks: ($hb | length),

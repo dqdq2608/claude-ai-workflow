@@ -27,7 +27,7 @@ Plan: ./feature-plan.md · Status: Approved
 
 ## Phase 2
 ### T2 — Time-versioned lookup in pricing.jq + golden reports
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: [T1]
 - files: [lib/pricing.jq, lib/report.jq, bin/task-stats.sh, tests/cost-report.sh, tests/task-stats.sh, tests/golden/cost-report-s1.md, tests/golden/cost-report-since.md, tests/golden/cost-report-verdict.md]
 - risk: high (all cost numbers) → review: reviewer
@@ -42,12 +42,12 @@ Plan: ./feature-plan.md · Status: Approved
   - All AC2/AC3 cases in "Test Strategy".
   - Last step: write the 3 golden markdown files from the current `report.jq`.
 - verify: `./tests/cost-report.sh && ./tests/task-stats.sh`
-- attempts: 0/3
+- attempts: 1/3
 - findings: —
-- evidence: —
+- evidence: `./tests/cost-report.sh && ./tests/task-stats.sh` → PASS 57 assertions, all passed; benchmark.sh passed; reviewer (opus) verified a1, no findings. Goldens via `GOLDEN=1 ./tests/cost-report.sh`.
 
 ### T3 — Weekly staleness check + SessionStart line
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: [T1]
 - files: [hooks/active-plan.sh, tests/active-plan.sh]
 - risk: high (runs on every session start) → review: reviewer
@@ -64,9 +64,14 @@ Plan: ./feature-plan.md · Status: Approved
   - All AC6 cases in "Test Strategy".
   - If the user picks cron or systemd at approval, this task is re-planned before Execute.
 - verify: `./tests/active-plan.sh`
-- attempts: 0/3
-- findings: —
-- evidence: —
+- attempts: 1/3
+- findings:
+  - F1 [minor] hooks/active-plan.sh:35-36 — check+touch not atomic; near-simultaneous hooks may each fetch (AC allows touch) · class: race · status: follow-up
+  - F2 [minor] hooks/active-plan.sh:36 — unwritable logs dir: mkdir/touch stderr noise, throttle ineffective · class: unwritable-home · status: follow-up
+  - F3 [minor] tests/active-plan.sh:49 — `touch -d '8 days ago'` GNU-only · class: portability · status: follow-up
+  - F4 [minor] tests/active-plan.sh:78-82 — slow stub outlives test ~4s · class: test-hygiene · status: follow-up
+  - F5 [minor] tests/active-plan.sh:16-22 — stub update-prices.sh instead of fixture PRICES_URL; real script path not end-to-end · class: test-scope · status: follow-up
+- evidence: `./tests/active-plan.sh` → all passed; reviewer (opus) verified a1
 
 ## Phase 3
 ### T4 — JSON output for cost-report
@@ -147,7 +152,7 @@ Plan: ./feature-plan.md · Status: Approved
 
 ## Phase gate log
 - Phase 1 gate: `./tests/update-prices.sh` → all passed (61 ok)
-- Phase 2 gate: `./tests/update-prices.sh && ./tests/cost-report.sh && ./tests/task-stats.sh && ./tests/active-plan.sh`
+- Phase 2 gate: `./tests/update-prices.sh && ./tests/cost-report.sh && ./tests/task-stats.sh && ./tests/active-plan.sh` → all passed
 - Phase 3 gate: same as phase 2
 - Phase 4 gate: phase 2 gate `&& ./tests/dashboard.sh`
 - Phase 5 gate: phase 4 gate `&& ./tests/dashboard-serve.sh`

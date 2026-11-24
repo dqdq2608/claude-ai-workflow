@@ -134,5 +134,5 @@ def parse_git: [ $git | split("\u001e")[] | select(length > 0) | split("\u001f")
   ($sessions[]
     | "| \(.s[0:8]) | \(.start[0:16]) | \(.wf) | \(.main | usd) | \(.sub.usd | usd) | \(.sub.runs) | \(.calls) | \(.bash) | \(.compacts) |"),
   "",
-  "_Prices: lib/pricing.jq (estimate, Anthropic first-party rates). Main agent duration is session wall time, not shown. Hand-back tokens are chars/4 estimates._"
+  "_Prices: lib/prices.json (estimate, Anthropic first-party rates). Main agent duration is session wall time, not shown. Hand-back tokens are chars/4 estimates._"
 ] | .[]
