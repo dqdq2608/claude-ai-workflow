@@ -93,7 +93,7 @@ Plan: ./feature-plan.md · Status: Approved
 
 ## Phase 4
 ### T5 — Static HTML dashboard
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: [T4]
 - files: [bin/dashboard.sh, lib/dashboard.jq, tests/dashboard.sh, docs/cost.md, skills/cost-review/SKILL.md]
 - risk: high (escapes untrusted log/transcript text into HTML) → review: reviewer
@@ -107,9 +107,14 @@ Plan: ./feature-plan.md · Status: Approved
   - AC10 (P6 price table, multipliers, effective $/1M) and AC11 (preview mode, `window.print()`, `@media print`, links to existing reports).
   - Tests: P6 values and multipliers for a fixture `prices.json` (e.g. `$5 (1.25×)`); effective $/1M = total $ ÷ tokens; the preview button and `@media print` block are present; report links are listed.
 - verify: `./tests/dashboard.sh`
-- attempts: 0/3
-- findings: —
-- evidence: —
+- attempts: 1/3
+- findings:
+  - F1 [minor] bin/dashboard.sh:35 — report href is a bare relative path; a project dir named `javascript:…` would form a script URL · class: url-scheme · status: follow-up
+  - F2 [minor] bin/dashboard.sh:35 — report links relative to $PWD of the run, broken if HTML written elsewhere · class: link-base · status: follow-up
+  - F3 [minor] lib/dashboard.jq:77 — print layout shows all projects regardless of select; first project shares the summary page · class: print-layout · status: follow-up
+  - F4 [minor] lib/dashboard.jq:70 — global exec/*.err repeated in every project's P5 · class: duplication · status: follow-up
+  - Disclosed deviations accepted by reviewer: "cost by plan" = per-session cost (no plan data in report JSON); print = one page per project section.
+- evidence: `./tests/dashboard.sh` → 42 checks passed; `./tests/cost-report.sh` → 66 assertions; reviewer (opus) verified a1
 
 ## Phase 5
 ### T6 — Live local web server (`--serve`)
@@ -156,5 +161,5 @@ Plan: ./feature-plan.md · Status: Approved
 - Phase 1 gate: `./tests/update-prices.sh` → all passed (61 ok)
 - Phase 2 gate: `./tests/update-prices.sh && ./tests/cost-report.sh && ./tests/task-stats.sh && ./tests/active-plan.sh` → all passed
 - Phase 3 gate: same as phase 2 → all passed
-- Phase 4 gate: phase 2 gate `&& ./tests/dashboard.sh`
+- Phase 4 gate: phase 2 gate `&& ./tests/dashboard.sh` → all passed
 - Phase 5 gate: phase 4 gate `&& ./tests/dashboard-serve.sh`
