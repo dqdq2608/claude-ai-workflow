@@ -4,7 +4,7 @@ Steps: —
 
 ## Phase 1
 ### T1 — Sidebar navigation, Overview KPIs and the ui-ux-pro-max design in the dashboard page
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: []
 - files: [lib/dashboard.jq, tests/dashboard.sh]
 - risk: low (presentation only; escaping and the one-file contract are guarded by existing tests) → review: self
@@ -20,9 +20,9 @@ Steps: —
   - All existing checks are kept, with the renamed titles.
   - `tests/dashboard-serve.sh` passes unchanged. The evidence says whether it ran or printed SKIP.
 - verify: `./tests/dashboard.sh && ./tests/dashboard-serve.sh`
-- attempts: 0/3
+- attempts: 1/3
 - findings: —
-- evidence: —
+- evidence: `./tests/dashboard.sh && ./tests/dashboard-serve.sh` → dashboard: 74 checks passed; dashboard-serve: 62 checks passed (ran, no SKIP). Self-reviewed diff; only the 2 write-set files changed.
 
 ### T2 — Browser check of the new UI (static and --serve)
 - owner: human · status: pending
@@ -44,4 +44,4 @@ Steps: —
 - evidence: —
 
 ## Phase gate log
-- Phase 1: `./tests/dashboard.sh && ./tests/dashboard-serve.sh` → —
+- Phase 1: `./tests/dashboard.sh && ./tests/dashboard-serve.sh` → pass (74 + 62 checks)

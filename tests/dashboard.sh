@@ -64,7 +64,8 @@ eq sections "$(grep -o '<section data-project=' "$html" | wc -l)" 3
 no bench-cwd "$L/bench/x"; no missing-cwd gone_dir
 ok select '<option value="">All</option>'; ok select-A "<option value=\"$tmp/proj_a\">"
 no raw-quote 'q"uote'; ok esc-attr "data-project=\"$tmp/q&quot;uote\""
-for p in "P1 Cost" "P2 Convergence" "P3 Outcomes" "P4 Tasks" "P5 Health" "P6 Prices"; do ok panel "$p"; done
+for p in "<h3>Cost</h3>" "<h3>Convergence</h3>" "<h3>Outcomes" "<h3>Tasks</h3>" "<h3>Health</h3>" "<h3>Prices"; do ok panel "$p"; done
+no old-title 'P1 Cost'
 ok health-none '<li>(no transcript)</li>'; ok health-plan "In Progress: plan-&lt;b&gt;x &amp; &quot; &#39;.md"
 ok health-err "err e1.err: &lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot; &#39;"; no empty-err 'e2.err'
 ok health-unknown 'unknown price: implementer T3 mystery claude-zzz'
@@ -77,6 +78,20 @@ no esc-raw '<script>alert(1)</script>'; ok esc-desc '&lt;script&gt;alert(1)&lt;/
 eq scripts "$(grep -o '<script' "$html" | wc -l)" 1
 n=$((n+1)); ! grep -qE '(href|src)=.?http' "$html" || { echo "FAIL: external ref"; fail=1; }
 ok preview 'Xem trước báo cáo'; ok pdf 'window.print()'; ok print-css '@media print'
+# Navigation, KPIs, design (UI1-UI6).
+eq nav-links "$(grep -oE 'href="#(overview|cost|convergence|outcomes|tasks|health|prices)"' "$html" | wc -l)" 7; ok nav '<nav'
+eq panel-views "$(grep -o 'class=panel data-view=' "$html" | wc -l)" "$(grep -o 'class=panel' "$html" | wc -l)"
+ok view-css 'body[data-view='; ok view-body '<body data-view=overview>'; ok hash-js 'onhashchange'; ok aria 'aria-current'
+ok enc 'encodeURIComponent'; ok dec 'decodeURIComponent'
+# Totals over the fixture: $ = A (8+4+2.4+0.02) + quote project (50000 out x $20/1M = 1); runs 5+1; sessions 2+1; unknown-price runs 1 (T3 mystery).
+ok kpi-total "Total $(jq -n '(8+4+2.4+0.02+1) | . * 10000 | round / 10000 | "$\(.)"' -r)<"
+ok kpi-runs '<b>6</b><small>runs</small>'; ok kpi-sessions '<b>3</b><small>sessions</small>'; ok kpi-unknown '<b>1</b><small>unknown-price runs</small>'
+ok sel-tag '<select id=sel>'
+o_nav=$(grep -bo '<nav' "$html" | head -1 | cut -d: -f1); o_sel=$(grep -bo 'id=sel' "$html" | head -1 | cut -d: -f1); o_lb=$(grep -bo 'id=lb' "$html" | head -1 | cut -d: -f1)
+n=$((n+1)); [ "$o_nav" -lt "$o_sel" ] && [ "$o_sel" -lt "$o_lb" ] || { echo "FAIL: order nav<sel<lb: $o_nav $o_sel $o_lb"; fail=1; }
+for t in '#0F172A' '#22C55E' '#EF4444' 'IBM Plex Sans' 'JetBrains Mono' 'prefers-color-scheme:light' 'prefers-reduced-motion' 'transition' 'tabular-nums' 'class=bar' ':focus-visible' 'cursor:pointer' '@media(max-width:768px)' 'overflow-x:auto'; do ok design "$t"; done
+no web-font 'fonts.googleapis'
+eq print-panels "$(grep -o '\.panel{display:block!important}' "$html" | wc -l)" 2
 ok link 'docs/cost-report-2026-01-01.md">'
 no ac9 99999
 ok since-base OLDMARK
