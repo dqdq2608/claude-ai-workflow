@@ -1,5 +1,5 @@
 # Workflow Dashboard UI — Implementation Plan
-Plan: ./feature-plan.md · Status: In Progress (Amendment 1 approved 2026-11-24; T1 verified)
+Plan: ./feature-plan.md · Status: Done (2026-11-26; T1, T3, T2 verified)
 Steps: —
 
 ## Phase 1
@@ -72,7 +72,7 @@ Steps: —
 - evidence: `./tests/dashboard.sh && ./tests/dashboard-serve.sh` → dashboard: 78 checks passed; dashboard-serve: 122 checks passed (ran, no SKIP). Render time over the real exec dir NOT measured (shell allowlist blocks running the script); proxy (tail -c 256K + jq event extraction over the 10 largest real logs) = 0.19 s. docs/cost.md reworded by Main. a2 (S1 fix): same verify → dashboard: 78; dashboard-serve: 129 checks passed (no SKIP); reviewer + security-reviewer verified. a4 (C′): same verify → dashboard: 78; dashboard-serve: 155 checks passed (no SKIP, no F8 flake; implementer, reviewer and security-reviewer runs); Bash `command` never rendered (CMDNEVERMARK fixtures); mutation run of the new tests against HEAD code → 22 FAIL.
 
 ### T2 — Browser check of the new UI (static and --serve)
-- owner: human · status: pending
+- owner: human · status: verified
 - depends_on: [T1, T3]
 - files: []
 - risk: low → review: self
@@ -88,9 +88,9 @@ Steps: —
   9. In `--serve`, Logs view: the newest child sessions are listed with state; while a child runs (or after `echo`-ing a line into a log), new events show within ~5 s without reload, and the scroll position stays. The static file shows only the `--serve` hint.
   10. Logs panels do not appear in "Xem trước báo cáo" or the PDF.
 - verify: unverified (manual, browser) — evidence = your sign-off on the checklist; does not block T1's commit
-- attempts: 0/3
+- attempts: 1/3
 - findings: —
-- evidence: —
+- evidence: user sign-off 2026-11-26 ("xong rồi"), manual browser check, all 10 checklist items
 
 ## Phase gate log
 - Phase 1: `./tests/dashboard.sh && ./tests/dashboard-serve.sh` → pass (74 + 62 checks)

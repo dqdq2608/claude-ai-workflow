@@ -46,7 +46,7 @@ docs/                         # usage, rules, hooks-sandbox, cost, cost-model (h
 docs/changes/                 # Báo cáo từng đợt thay đổi: vấn đề, nguyên nhân, cách sửa
 bin/
   cost-report.sh              # Báo cáo chi phí của một project (markdown, --json), kèm Outcomes by workflow version
-  dashboard.sh                # Dashboard HTML chi phí/độ hội tụ nhiều project; --serve [--port N] chạy live cục bộ
+  dashboard.sh                # Dashboard HTML 1 file chi phí/độ hội tụ nhiều project (sidebar: Overview, Cost, Convergence, Outcomes, Tasks, Health, Prices); --serve [--port N] chạy live cục bộ, thêm view Logs
   update-prices.sh            # --check/--apply: so và cập nhật lib/prices.json theo trang giá chính thức
   benchmark.sh                # run/compare: đo workflow trên task cố định (tốn tiền)
   machine-profile.sh          # Disk/RAM/GPU còn trống (Gate 0); --procs để chẩn đoán tiến trình
@@ -61,7 +61,7 @@ lib/
   prices.json                 # Bảng giá theo model và ngày `since` (chỉ thêm dòng)
   pricing.jq                  # Tra giá price_at(model; ts) và cách tính chi phí (dùng chung)
   report.jq                   # Định dạng report
-  dashboard.jq                # Dựng dữ liệu/HTML cho dashboard
+  dashboard.jq                # Dựng dữ liệu/HTML cho dashboard (view theo #hash, chọn project, Logs chỉ khi --serve)
   dashboard-server.py         # Server cục bộ của dashboard --serve (token + kiểm tra Host)
 ```
 
