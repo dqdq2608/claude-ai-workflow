@@ -31,7 +31,7 @@ trap 'rm -rf "$root"' EXIT
 # Logs view data (--serve only). Bounded reads: events tail -c 256K, cwd head -c 64K, agents tail -c 64K. Raw text; dashboard.jq redacts, caps and escapes it.
 evjq='objects | if .type=="assistant" then (.message.content? // [] | arrays | .[] | objects
     | if .type=="text" then {t: (.text | tostring)}
-      elif .type=="tool_use" then {t: ((.name | tostring) + " " + (((.input | objects | (.command // .file_path // .description // .skill // .pattern)) // "") | tostring))}
+      elif .type=="tool_use" then {t: ([(.name | tostring), ((.input | objects | (.description // .file_path // .skill // .pattern)) // empty | tostring)] | join(" "))}   # never .command: Bash shows its description, else just "Bash"
       else empty end)
   elif .type=="system" and (.subtype | IN("task_started", "task_progress", "task_notification")) then {t: "\(.subtype) [\(.subagent_type // "?")] \(.description // .status // "")"}
   elif .type=="result" then {sub: (.subtype | tostring), err: (.is_error == true), h: (((.result // "") | tostring | split("\n") | map(select(startswith("HANDOFF:"))) | first) // "")}
@@ -43,7 +43,7 @@ build_logs() { # sessions -> $1 (one JSON object per line), agents -> $2
     mt=$(stat -c %Y "$f") || continue
     cwd=$(head -c 65536 "$f" | jq -Rc 'fromjson? // empty | objects | select(.type == "system" and .subtype == "init") | .cwd' | head -n 1) || true
     tail -c 262144 "$f" | jq -Rc "(fromjson? // empty) | $evjq" | jq -sc --arg s "$(basename "$f" .jsonl)" --argjson mt "$mt" --argjson cwd "${cwd:-null}" \
-      '{s: $s, mt: $mt, cwd: $cwd, res: (map(.r | select(. != null)) | last), ev: (.[-40:] | reverse | map(.t[:2000]))}' || true
+      '{s: $s, mt: $mt, cwd: $cwd, res: (map(.r | select(. != null)) | last), ev: (.[-40:] | reverse | map(.t))}' || true
   done > "$1" || true
   tail -c 65536 "$logs/agents.log" 2>/dev/null | tail -n 30 > "$2" || true
 }

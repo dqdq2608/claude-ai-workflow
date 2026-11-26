@@ -116,20 +116,29 @@ init() { jq -nc --arg c "$1" '{type:"system",subtype:"init",cwd:$c}'; }
 mk() { cat > "$E/$1.jsonl"; touch -d "$2" "$E/$1.jsonl"; }   # stdin = content, $2 = absolute mtime
 st() { grep -oE "<b>$1</b>[^<]*" "$I" | sed 's/.* · //'; }
 iA=id000001-sess iC=id000002-ev iR=id000003-red iRu=id000004-run iId=id000005-idl iFu=id000006-fut iEr=id000007-err iDo=id000008-done iBg=id00000a-big iEm=id00000a-big-2
-AK="AK""IA"; ANT="sk-""ant-""api03xyz"; GHP="gh""p_abc123"; V1="QK""VAL1abc"; V2="QK""VAL2def"; V3="QK""VAL3ghi"
+AK="AK""IA"; ANT="sk-""ant-""api03xyz"; GHP="gh""p_abc123"; V1="QK""VAL1abc"; V2="QK""VAL2def"; V3="QK""VAL3ghi"; V4="QK""VAL4jkl"; V5="QK""VAL5mno"; V6="QK""VAL6pqr"; V7="QK""VAL7stu"; V8="QK""VAL8vwx"; V9="QK""VAL9yza"; VF5="QK""VALF5zz"
 { echo '{"type":"system","subtype":"hook_started"}'; echo '{"type":"system","subtype":"hook_started"}'; echo '{"type":"system","subtype":"hook_started"}'
   init "/work/CWDMARK\"'><img src=x onerror=alert(1)>"
-  tu Bash '{"command":"LOGCMD<script>alert(1)</script>"}'; tu Read '{"file_path":"/p/FPMARK"}'; tu Agent '{"description":"DESCMARK"}'; tu Skill '{"skill":"SKILLMARK"}'
-  tu Grep '{"pattern":"PATMARK"}'; tu Task '{"command":{"a":"OBJMARK"}}'
+  tu Bash '{"description":"LOGCMD<script>alert(1)</script>","command":"CMDNEVERMARK1"}'; tu Bash '{"command":"CMDNEVERMARK2","description":"DESCSHOWNMARK"}'; tu Bash '{"command":"CMDNEVERMARK3"}'; tu Read '{"file_path":"/p/FPMARK"}'; tu Agent '{"description":"DESCMARK"}'; tu Skill '{"skill":"SKILLMARK"}'
+  tu Grep '{"pattern":"PATMARK"}'; tu Task '{"command":"CMDNEVERMARK4","description":{"a":"OBJMARK"}}'
   echo '{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"THINKMARK"}]}}'
   echo '{"type":"user","message":{"content":[{"type":"tool_result","content":"RESULTMARK"}]}}'
   sy task_started reviewer "T3 \"'><img src=x onerror=alert(1)>" ""; sy task_progress reviewer PROGMARK ""; sy task_notification reviewer "" NOTIFMARK
   res success false $'done\nHANDOFF: checkpoint'; } | mk $iA "2026-01-25 10:00:00 UTC"
 { for i in $(seq -w 1 45); do tx "EV$i"; done; } | mk $iC "2026-01-20 10:11:12 UTC"
-{ tx "$(printf 'y%.0s' $(seq 190))$ANT-SECRETSUFFIX tail"; tx "$(printf 'x%.0s' $(seq 250))TAILMARK"
-  tu Bash "$(jq -nc --arg c "GH_TOKEN=$GHP curl -H \"Authorization: Bearer xyz789\"" '{command:$c}')"
+{ jq -nc '{type:"system",subtype:"init",cwd:("S9CWDXX " + ("token " * 9000))}'   # S9: ~54 KB cwd of keyword matches renders in time
+  tx "$(printf 'y%.0s' $(seq 190))$ANT-SECRETSUFFIX tail";tx "$(printf 'x%.0s' $(seq 250))TAILMARK"
+  tu Bash "$(jq -nc --arg c "GH_TOKEN=$GHP curl -H \"Authorization: Bearer xyz789\"" '{description:$c, command:$c}')"
   tx "see $ANT and ${AK}ABCDEFGHIJKLMNOP and k=deadbeef01 end"; tx $'a\xe2\x80\xaeb\x1bc BIDIOK'
-  tx "{\"api_key\": \"$V1 with-dash\"} QAMARK"; tx "{\"password\" : \"$V2\"} QBMARK"; tx "'token': '$V3' QCMARK"; } | mk $iR "2026-01-21 00:00:00 UTC"
+  tx "{\"api_key\": \"$V1 with-dash\"} QAMARK"; tx "{\"password\" : \"$V2\"} QBMARK"; tx "'token': '$V3' QCMARK"
+  # S4: key that only contains a keyword; S5: keyword + long whitespace must not fail the render (Oniguruma retry limit)
+  tx "{\"aws_secret_access_key\": \"$V4\"} SAMARK"; tx "{\"secretKey\": \"$V5\"} SBMARK"; tx "{\"password_hash\": \"$V6\"} SCMARK"
+  tx "x-api-key: $V7 SDMARK"; tx "MY_SECRET_TOKEN=$V8 SEMARK"; tx "{\"tokens\": [\"$V9\"]} SFMARK"
+  jq -nc '{type:"assistant",message:{content:[{type:"text",text:("S5EVMARK password" + ("\n" * 1980) + "end")}]}}'
+  # F5: column-aligned value; F1: stripped control chars must not move a key across a cap; S9: >64 KB event line
+  tx "password:$(printf '%20s' '')$VF5 F5MARK"
+  for k in 1990 2190; do jq -nc --arg a "$AK" --argjson k $k '{type:"assistant",message:{content:[{type:"text",text:(("\u001b" * $k) + $a + "ABCDEFGHIJKLMNOP F1EV\($k)")}]}}'; done
+  jq -nc '{type:"assistant",message:{content:[{type:"text",text:("S9EVMARK " + ("token " * 17000))}]}}'; } | mk $iR "2026-01-21 00:00:00 UTC"
 tx RUNNING | mk $iRu "2026-01-31 23:55:01 UTC"; tx IDLE | mk $iId "2026-01-31 23:54:59 UTC"; tx FUTURE | mk $iFu "2026-02-02 00:00:00 UTC"
 { tx E1; res error_during_execution true "boom"; } | mk $iEr "2026-01-30 00:00:00 UTC"
 { tx D1; res success false ok; printf '{"type":"assistant","message":{"content":[{"type":"text","text":"HALFMARK'; } | mk $iDo "2026-01-29 00:00:00 UTC"
@@ -137,6 +146,8 @@ head -c 5000000 /dev/zero | tr '\0' x | mk $iBg "2026-01-22 00:00:00 UTC"; : | m
 tx OLD1 | mk id0000f1-old "2026-01-01 00:00:00 UTC"; tx OLD2 | mk id0000f2-old "2026-01-02 00:00:00 UTC"
 tx SYMLINKMARK > "$tmp/linkmark"; ln -s "$tmp/linkmark" "$E/zz.jsonl"
 for i in $(seq -w 1 35); do echo "AGLINE$i hook line"; done > "$H/.claude/logs/agents.log"
+printf 'S5AGMARK token%3000s\n' '' >> "$H/.claude/logs/agents.log"
+{ printf '\033%.0s' $(seq 2190); printf '%sABCDEFGHIJKLMNOP F1AGMARK\n' "$AK"; printf '\177%.0s' $(seq 40000); echo ' S9AGMARK'; } >> "$H/.claude/logs/agents.log"
 wait_for 10 'grep -qF AGLINE35 "$live/index.html"' || true
 for id in $iA $iC $iR $iRu $iId $iFu $iEr $iDo $iBg $iEm; do hv "shown $id" "<b>$id</b>"; done
 nv oldest1 id0000f1-old; nv oldest2 id0000f2-old; nv symlink SYMLINKMARK; hv mtime-utc 2026-01-20T10:11:12Z
@@ -146,6 +157,9 @@ for m in THINKMARK RESULTMARK PROMPTMARK; do nv "never $m" "$m"; done
 o45=$(grep -bo 'EV45' "$I" | head -1 | cut -d: -f1); o44=$(grep -bo 'EV44' "$I" | head -1 | cut -d: -f1)
 yes ev-order '[ -n "$o45" ] && [ -n "$o44" ] && [ "$o45" -lt "$o44" ]'; hv ev06 EV06; nv ev05 EV05; nv tail-cap TAILMARK
 nv secret-prefix 'sk-ant'; nv secret-suffix SECRETSUFFIX; hv redact-mark '***'; hv redact-env 'GH_TOKEN=***'; nv ghp "$GHP"; nv bearer xyz789; nv akia "$AK"; nv k-hex deadbeef01; nv q-dq "$V1"; nv q-dash with-dash; nv q-space "$V2"; nv q-sq "$V3"; for m in QAMARK QBMARK QCMARK; do hv "q-shown $m" "$m"; done
+nv s4-aws "$V4"; nv s4-camel "$V5"; nv s4-hash "$V6"; nv s4-header "$V7"; nv s4-env "$V8"; nv s4-list "$V9"; for m in SAMARK SBMARK SCMARK SDMARK SEMARK SFMARK S5EVMARK S5AGMARK; do hv "s4s5-shown $m" "$m"; done
+nv bash-cmd CMDNEVERMARK; hv bash-desc DESCSHOWNMARK; hv bash-name-only '<li>Bash</li>'; nv f5-aligned "$VF5"; nv f1-key ABCDEFGHIJ
+for m in F5MARK F1EV1990 F1EV2190 F1AGMARK S9CWDXX S9EVMARK S9AGMARK; do hv "f1f5s9-shown $m" "$m"; done
 hv ctrl-stripped 'abc BIDIOK'; nv bidi $'\xe2\x80\xae'; nv esc-char $'\x1b'
 eq st-run "$(st $iRu)" running; eq st-idle "$(st $iId)" idle; eq st-fut "$(st $iFu)" running; eq st-err "$(st $iEr)" error; eq st-done "$(st $iDo)" done
 yes big-le-40 '[ "$(sed "s/<p><b>/\n&/g; s|</ul>|&\n|g" "$I" | grep -F "<b>$iBg</b>" | grep -o "<li>" | wc -l)" -le 40 ]'; nv half HALFMARK

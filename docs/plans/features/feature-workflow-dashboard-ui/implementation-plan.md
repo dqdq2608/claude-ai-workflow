@@ -25,7 +25,7 @@ Steps: —
 - evidence: `./tests/dashboard.sh && ./tests/dashboard-serve.sh` → dashboard: 74 checks passed; dashboard-serve: 62 checks passed (ran, no SKIP). Self-reviewed diff; only the 2 write-set files changed.
 
 ### T3 — Logs view (Amendment 1)
-- owner: implementer · status: in_progress (re-plan C′, user decision 2026-11-26)
+- owner: implementer · status: verified (a4, re-plan C′)
 - re-plan C′ (Checkpoint C, "chọn C′ đi"): a4 is allowed once under this changed acceptance (opus, reviewer+security); a4 rejection → Checkpoint C again. Build on the uncommitted a3 diff. Scope: (i) never render Bash `command` — Bash shows its `description`, else just `Bash`; (ii) `redact` keeps the a3 S4 fix, replaces `\s{0,8}` with atomic `(?>\s*)` (F5, S5); (iii) every log string = `tostring | .[:2200] | redact | .[:200] | esc` (S9; also resolves F1); (iv) fix the F6 comment. Tests: check 3's `LOGCMD` marker and check 7's secrets move from `command` into a `description` / assistant text, plus a fixture asserting a Bash `command` marker never appears; a column-aligned `password:<20 spaces>V` fixture (F5); keep S4/S5 fixtures. S7/S8 → follow-up (no longer reachable through commands; assistant text only).
 - depends_on: [T1]
 - files: [bin/dashboard.sh, lib/dashboard.jq, tests/dashboard.sh, tests/dashboard-serve.sh, docs/cost.md]
@@ -47,26 +47,29 @@ Steps: —
   11. After the `recovers`/`no-tmp` block: export `v=$(ver)`, append a `LOGMARK` event → `wait_for` it in `$live/index.html`, and the version changes.
   Evidence: both scripts' check counts (no SKIP) and one `time` of a render over the real `~/.claude/logs/exec`.
 - verify: `./tests/dashboard.sh && ./tests/dashboard-serve.sh`
-- attempts: 3/3 — a3 (S4+S5, user option A) REJECTED by reviewer (security-reviewer: verified with 2 medium) → Checkpoint C 2026-11-26; a3 diff left uncommitted in the worktree
+- attempts: 3/3 — a3 (S4+S5, user option A) REJECTED by reviewer (security-reviewer: verified with 2 medium) → Checkpoint C 2026-11-26; a3 diff left uncommitted in the worktree. a4 (re-plan C′, opus, built on a3) → reviewer verified + security-reviewer verified
 - findings (a1 and a2 verdicts were verified; findings outside acceptance are follow-ups):
-  - F5 [major] lib/dashboard.jq:40 — a3 bounds `\s{0,8}[=:]?\s{0,8}` regress vs HEAD: > 8 whitespace after the separator leaks the value while `\S+` masks only the `:` (looks redacted): `password:            hunter2` → `password***            hunter2`; aligned YAML/.env/kubectl output · class: incomplete-redaction (regression) · status: open; fix: unbounded atomic `(?>\s*)` (tested by reviewer: linear on token+3000 spaces / +20000 newlines) + column-aligned fixture
-  - S7 [medium] lib/dashboard.jq:40 — container values: `\S+` masks only `[`/`{`: `{"tokens": [ "V" ]}`, `{"api_keys": ["V1", "V2"]}` (V2), `{"token": {"value": "V"}}` · class: incomplete-redaction · status: open
-  - S8 [medium] lib/dashboard.jq:40 — non-Bearer auth schemes leak the credential: `Authorization: Basic dXNl…`, `AUTHORIZATION=Basic V`, `Proxy-Authorization: Basic V` · class: incomplete-redaction (supersedes the Basic part of S6) · status: open
-  - S9 [low] lib/dashboard.jq:37-41 — jq 1.7 `gsub` is quadratic in match count; `.cwd`, `.res.h`, agents.log lines reach `lg` uncapped (64 KB DEL×65000 = 7.9 s per tick); fix: `tostring | .[:2200] | redact | .[:200] | esc` · class: availability · status: open
-  - F6 [minor] lib/dashboard.jq:39 — comment "every backtracking quantifier is bounded" is false · status: open
+  - F5 [major] lib/dashboard.jq:40 — a3 bounds `\s{0,8}[=:]?\s{0,8}` regress vs HEAD: > 8 whitespace after the separator leaks the value while `\S+` masks only the `:` (looks redacted): `password:            hunter2` → `password***            hunter2`; aligned YAML/.env/kubectl output · class: incomplete-redaction (regression) · status: open; fix: unbounded atomic `(?>\s*)` (tested by reviewer: linear on token+3000 spaces / +20000 newlines) + column-aligned fixture → resolved (a4)
+  - S7 [medium] lib/dashboard.jq:40 — container values: `\S+` masks only `[`/`{`: `{"tokens": [ "V" ]}`, `{"api_keys": ["V1", "V2"]}` (V2), `{"token": {"value": "V"}}` · class: incomplete-redaction · status: follow-up (C′: commands no longer rendered; assistant text only)
+  - S8 [medium] lib/dashboard.jq:40 — non-Bearer auth schemes leak the credential: `Authorization: Basic dXNl…`, `AUTHORIZATION=Basic V`, `Proxy-Authorization: Basic V` · class: incomplete-redaction (supersedes the Basic part of S6) · status: follow-up (C′)
+  - S9 [low] lib/dashboard.jq:37-41 — jq 1.7 `gsub` is quadratic in match count; `.cwd`, `.res.h`, agents.log lines reach `lg` uncapped (64 KB DEL×65000 = 7.9 s per tick); fix: `tostring | .[:2200] | redact | .[:200] | esc` · class: availability · status: resolved (a4: linear `strip` + 2200 cut; 64 KB DEL 118 ms)
+  - F6 [minor] lib/dashboard.jq:39 — comment "every backtracking quantifier is bounded" is false · status: resolved (a4)
+  - F9 [minor] lib/dashboard.jq:44 — `.[:2200]` before redact: a quoted value masked to `***` can pull a cut fixed-length token into view: `password:"<2180 a>" AKIAABCDEFGHIJKLMNOP` → `password:*** AKIAABCD` (partial AWS key id only; crafted input) · class: cap/redact ordering · status: follow-up
+  - S10 [low] lib/dashboard.jq:42 — arrow separators leak: `:password => "V"`, `password -> V`, `password is V` · class: incomplete-redaction · status: follow-up
+  - S11 [low] lib/dashboard.jq:42 — key suffix > 64 name chars leaks the value (`secret_` + 70×x + ` = V`) · class: incomplete-redaction · status: follow-up
   - F7 [minor] tests/dashboard-serve.sh:136 — events-file S5 fixture (password + 1980 newlines) does not fail on HEAD; only the agents.log fixture proves S5 · status: follow-up
   - F8 [minor] tests/dashboard-serve.sh:163 — flaky: 1/3 runs failed `live-version` / "sed: can't read …/index.html.tmp" (tmp/rename race in existing bin/dashboard.sh render, not this diff) · status: follow-up
   - S1 [medium] lib/dashboard.jq:38 — redact misses a quoted key followed by a space, e.g. `{"api_key": "VAL"}` / `{"password": "x"}` leak the value (`{"token":"VAL"}` is masked) · class: incomplete-redaction · status: resolved (a2, user decision 2026-11-26)
-  - F1 [minor] bin/dashboard.sh:46 — `.t[:2000]` pre-cap runs before redact; ~1984 stripped control chars then `AKIA…` shows a partial key id · class: redact-before-cap · status: follow-up
+  - F1 [minor] bin/dashboard.sh:46 — `.t[:2000]` pre-cap runs before redact; ~1984 stripped control chars then `AKIA…` shows a partial key id · class: redact-before-cap · status: resolved (a4: strip before the cut; pre-cap removed)
   - F2 [minor] lib/dashboard.jq:37 — strip class lacks C1 controls and U+200E/200F/061C · status: follow-up
   - F3 [minor] tests/dashboard.sh:98 — `logs-print` should be `eq … 2` · status: follow-up
   - S2 [low] lib/dashboard.jq:39 — not masked: `github_pat_…`, `user:pass@host`, `password is X` · status: follow-up
   - S3 [info] bin/dashboard.sh:42 — `find -printf '%p\n'` splits on a newline in a filename (needs write access to exec/) · status: follow-up
   - F4 [minor] lib/dashboard.jq:39 — a quoted value with an escaped quote leaks its tail: `"password": "ab\"cd ef"` → `***cd ef"` (not a regression) · class: incomplete-redaction · status: follow-up
-  - S4 [medium] lib/dashboard.jq:39 — a quoted key with more name chars after the keyword leaks: `{"aws_secret_access_key": "VAL"}`, `{"secretKey": "VAL"}`, `{"password_hash": "VAL"}`; fix: `(…)[\w-]*` before the optional quote · class: incomplete-redaction · status: follow-up (outside the S1-only scope the user set)
-  - S5 [low] lib/dashboard.jq:39 — ReDoS: keyword + ~2000 whitespace chars → Oniguruma retry-limit error fails the whole render (also in a1); fix: possessive/bounded `\s` · class: availability · status: follow-up
+  - S4 [medium] lib/dashboard.jq:39 — a quoted key with more name chars after the keyword leaks: `{"aws_secret_access_key": "VAL"}`, `{"secretKey": "VAL"}`, `{"password_hash": "VAL"}`; fix: `(…)[\w-]*` before the optional quote · class: incomplete-redaction · status: resolved (a3 fix, kept in a4)
+  - S5 [low] lib/dashboard.jq:39 — ReDoS: keyword + ~2000 whitespace chars → Oniguruma retry-limit error fails the whole render (also in a1); fix: possessive/bounded `\s` · class: availability · status: resolved (a4: atomic `(?>\s*)`)
   - S6 [low] lib/dashboard.jq:39 — partial leaks: Unicode quotes, double-escaped JSON, `Authorization: Basic VAL` · class: incomplete-redaction · status: follow-up
-- evidence: `./tests/dashboard.sh && ./tests/dashboard-serve.sh` → dashboard: 78 checks passed; dashboard-serve: 122 checks passed (ran, no SKIP). Render time over the real exec dir NOT measured (shell allowlist blocks running the script); proxy (tail -c 256K + jq event extraction over the 10 largest real logs) = 0.19 s. docs/cost.md reworded by Main. a2 (S1 fix): same verify → dashboard: 78; dashboard-serve: 129 checks passed (no SKIP); reviewer + security-reviewer verified.
+- evidence: `./tests/dashboard.sh && ./tests/dashboard-serve.sh` → dashboard: 78 checks passed; dashboard-serve: 122 checks passed (ran, no SKIP). Render time over the real exec dir NOT measured (shell allowlist blocks running the script); proxy (tail -c 256K + jq event extraction over the 10 largest real logs) = 0.19 s. docs/cost.md reworded by Main. a2 (S1 fix): same verify → dashboard: 78; dashboard-serve: 129 checks passed (no SKIP); reviewer + security-reviewer verified. a4 (C′): same verify → dashboard: 78; dashboard-serve: 155 checks passed (no SKIP, no F8 flake; implementer, reviewer and security-reviewer runs); Bash `command` never rendered (CMDNEVERMARK fixtures); mutation run of the new tests against HEAD code → 22 FAIL.
 
 ### T2 — Browser check of the new UI (static and --serve)
 - owner: human · status: pending
@@ -93,3 +96,4 @@ Steps: —
 - Phase 1: `./tests/dashboard.sh && ./tests/dashboard-serve.sh` → pass (74 + 62 checks)
 - Phase 1 after T3: same command → pass (78 + 122 checks)
 - Phase 1 after T3 a2: same command → pass (78 + 129 checks)
+- Phase 1 after T3 a4 (C′): same command → pass (78 + 155 checks)

@@ -34,11 +34,14 @@ def prices_panel:
         ($h | map("\(.since): $\(.input)/\(.cw5m)/\(.cw1h)/\(.cache_read)/\(.output)") | join("; ") | td)]]));
 
 # ---- Logs view: --serve only; untrusted text -> redact BEFORE cap, then escape; only ever element text ----
-def redact: gsub("[\u0000-\u0008\u000b-\u001f\u007f‪-‮⁦-⁩]"; "")
-  # key may be (escaped-)quoted; a quoted value is masked up to its closing quote, else up to whitespace
-  | gsub("(?<k>(token|secret|passw(or)?d|api[_-]?key|authorization|bearer)(\\\\?[\"'])?\\s*[=:]?\\s*)(bearer\\s+)?(\\\\?\"[^\"]*\"?|\\\\?'[^']*'?|\\S+)"; "\(.k)***"; "i")
+# control/bidi strip is linear (no gsub): it must run on the whole string, before any cap, so stripped chars cannot push a secret past the cut
+def strip: explode | map(select((. <= 8 or (. >= 11 and . <= 31) or . == 127 or (. >= 8234 and . <= 8238) or (. >= 8294 and . <= 8297)) | not)) | implode;
+# key contains a keyword (aws_secret_key, x-api-key), may be (escaped-)quoted; a quoted value is masked up to its closing quote, else up to whitespace
+# backtracking is bounded: whitespace runs are atomic (?>\s*), the key suffix is {0,64}, the value alternatives never fail after matching
+# (unbounded backtracking \s* before a failing value hit Oniguruma's retry limit and failed the whole render); gsub is quadratic in matches, so lg caps input at 2200 first
+def redact: gsub("(?<k>(token|secret|passw(or)?d|api[_-]?key|authorization|bearer)[\\w-]{0,64}(\\\\?[\"'])?(?>\\s*)(?:[=:](?>\\s*))?)(bearer(?>\\s+))?(\\\\?\"[^\"]*\"?|\\\\?'[^']*'?|\\S+)"; "\(.k)***"; "i")
   | gsub("sk-ant-\\S+|gh[pousr]_\\w+|AKIA[0-9A-Z]{16}|k=[0-9a-f]+"; "***");
-def lg: tostring | redact | .[:200] | esc;
+def lg: tostring | strip | .[:2200] | redact | .[:200] | esc;
 def logs_panel:
   if $live == "" then panel("logs"; "Logs"; "<p>Logs: chạy `bin/dashboard.sh --serve` để xem</p>")
   else
