@@ -35,7 +35,8 @@ def prices_panel:
 
 # ---- Logs view: --serve only; untrusted text -> redact BEFORE cap, then escape; only ever element text ----
 def redact: gsub("[\u0000-\u0008\u000b-\u001f\u007f‪-‮⁦-⁩]"; "")
-  | gsub("(?<k>(token|secret|passw(or)?d|api[_-]?key|authorization|bearer)\\s*[=:]?\\s*)(bearer\\s+)?\\S+"; "\(.k)***"; "i")
+  # key may be (escaped-)quoted; a quoted value is masked up to its closing quote, else up to whitespace
+  | gsub("(?<k>(token|secret|passw(or)?d|api[_-]?key|authorization|bearer)(\\\\?[\"'])?\\s*[=:]?\\s*)(bearer\\s+)?(\\\\?\"[^\"]*\"?|\\\\?'[^']*'?|\\S+)"; "\(.k)***"; "i")
   | gsub("sk-ant-\\S+|gh[pousr]_\\w+|AKIA[0-9A-Z]{16}|k=[0-9a-f]+"; "***");
 def lg: tostring | redact | .[:200] | esc;
 def logs_panel:

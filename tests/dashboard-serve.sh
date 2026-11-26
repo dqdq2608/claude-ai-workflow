@@ -116,7 +116,7 @@ init() { jq -nc --arg c "$1" '{type:"system",subtype:"init",cwd:$c}'; }
 mk() { cat > "$E/$1.jsonl"; touch -d "$2" "$E/$1.jsonl"; }   # stdin = content, $2 = absolute mtime
 st() { grep -oE "<b>$1</b>[^<]*" "$I" | sed 's/.* · //'; }
 iA=id000001-sess iC=id000002-ev iR=id000003-red iRu=id000004-run iId=id000005-idl iFu=id000006-fut iEr=id000007-err iDo=id000008-done iBg=id00000a-big iEm=id00000a-big-2
-AK="AK""IA"; ANT="sk-""ant-""api03xyz"; GHP="gh""p_abc123"
+AK="AK""IA"; ANT="sk-""ant-""api03xyz"; GHP="gh""p_abc123"; V1="QK""VAL1abc"; V2="QK""VAL2def"; V3="QK""VAL3ghi"
 { echo '{"type":"system","subtype":"hook_started"}'; echo '{"type":"system","subtype":"hook_started"}'; echo '{"type":"system","subtype":"hook_started"}'
   init "/work/CWDMARK\"'><img src=x onerror=alert(1)>"
   tu Bash '{"command":"LOGCMD<script>alert(1)</script>"}'; tu Read '{"file_path":"/p/FPMARK"}'; tu Agent '{"description":"DESCMARK"}'; tu Skill '{"skill":"SKILLMARK"}'
@@ -128,7 +128,8 @@ AK="AK""IA"; ANT="sk-""ant-""api03xyz"; GHP="gh""p_abc123"
 { for i in $(seq -w 1 45); do tx "EV$i"; done; } | mk $iC "2026-01-20 10:11:12 UTC"
 { tx "$(printf 'y%.0s' $(seq 190))$ANT-SECRETSUFFIX tail"; tx "$(printf 'x%.0s' $(seq 250))TAILMARK"
   tu Bash "$(jq -nc --arg c "GH_TOKEN=$GHP curl -H \"Authorization: Bearer xyz789\"" '{command:$c}')"
-  tx "see $ANT and ${AK}ABCDEFGHIJKLMNOP and k=deadbeef01 end"; tx $'a\xe2\x80\xaeb\x1bc BIDIOK'; } | mk $iR "2026-01-21 00:00:00 UTC"
+  tx "see $ANT and ${AK}ABCDEFGHIJKLMNOP and k=deadbeef01 end"; tx $'a\xe2\x80\xaeb\x1bc BIDIOK'
+  tx "{\"api_key\": \"$V1 with-dash\"} QAMARK"; tx "{\"password\" : \"$V2\"} QBMARK"; tx "'token': '$V3' QCMARK"; } | mk $iR "2026-01-21 00:00:00 UTC"
 tx RUNNING | mk $iRu "2026-01-31 23:55:01 UTC"; tx IDLE | mk $iId "2026-01-31 23:54:59 UTC"; tx FUTURE | mk $iFu "2026-02-02 00:00:00 UTC"
 { tx E1; res error_during_execution true "boom"; } | mk $iEr "2026-01-30 00:00:00 UTC"
 { tx D1; res success false ok; printf '{"type":"assistant","message":{"content":[{"type":"text","text":"HALFMARK'; } | mk $iDo "2026-01-29 00:00:00 UTC"
@@ -144,7 +145,7 @@ for m in FPMARK DESCMARK SKILLMARK PATMARK OBJMARK PROGMARK NOTIFMARK 'task_star
 for m in THINKMARK RESULTMARK PROMPTMARK; do nv "never $m" "$m"; done
 o45=$(grep -bo 'EV45' "$I" | head -1 | cut -d: -f1); o44=$(grep -bo 'EV44' "$I" | head -1 | cut -d: -f1)
 yes ev-order '[ -n "$o45" ] && [ -n "$o44" ] && [ "$o45" -lt "$o44" ]'; hv ev06 EV06; nv ev05 EV05; nv tail-cap TAILMARK
-nv secret-prefix 'sk-ant'; nv secret-suffix SECRETSUFFIX; hv redact-mark '***'; hv redact-env 'GH_TOKEN=***'; nv ghp "$GHP"; nv bearer xyz789; nv akia "$AK"; nv k-hex deadbeef01
+nv secret-prefix 'sk-ant'; nv secret-suffix SECRETSUFFIX; hv redact-mark '***'; hv redact-env 'GH_TOKEN=***'; nv ghp "$GHP"; nv bearer xyz789; nv akia "$AK"; nv k-hex deadbeef01; nv q-dq "$V1"; nv q-dash with-dash; nv q-space "$V2"; nv q-sq "$V3"; for m in QAMARK QBMARK QCMARK; do hv "q-shown $m" "$m"; done
 hv ctrl-stripped 'abc BIDIOK'; nv bidi $'\xe2\x80\xae'; nv esc-char $'\x1b'
 eq st-run "$(st $iRu)" running; eq st-idle "$(st $iId)" idle; eq st-fut "$(st $iFu)" running; eq st-err "$(st $iEr)" error; eq st-done "$(st $iDo)" done
 yes big-le-40 '[ "$(sed "s/<p><b>/\n&/g; s|</ul>|&\n|g" "$I" | grep -F "<b>$iBg</b>" | grep -o "<li>" | wc -l)" -le 40 ]'; nv half HALFMARK
