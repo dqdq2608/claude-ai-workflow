@@ -1,6 +1,6 @@
 # Workflow Dashboard UI — Implementation Plan
 Plan: ./feature-plan.md · Status: Done (2026-11-26; T1, T3, T2 verified)
-Steps: —
+Steps:
 
 ## Phase 1
 ### T1 — Sidebar navigation, Overview KPIs and the ui-ux-pro-max design in the dashboard page
