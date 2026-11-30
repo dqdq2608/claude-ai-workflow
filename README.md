@@ -18,7 +18,7 @@ agents/
   architect-reviewer.md       # opus,   read-only: challenge kiến trúc
   test-strategist.md          # sonnet, read-only: map acceptance → tests
   requirements-critic.md      # sonnet, read-only: đối chiếu plan với yêu cầu
-  implementer.md              # sonnet (opus ở lần thử 2 của task high-risk và ở lần thử 3): làm 1 task
+  implementer.md              # sonnet (mọi lần thử): làm 1 task
   reviewer.md                 # sonnet (opus cho Core Domain/high-risk), không Edit/Write: verify 1 task
   security-reviewer.md        # opus,   read-only: review bảo mật
   runner.md                   # haiku,  không sửa file: nhiều lệnh lặt vặt hoặc output dài (git check khi Resume, env/data check), trả kết quả gọn cho Main

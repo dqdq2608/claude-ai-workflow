@@ -7,7 +7,7 @@ Steps:
 ## Phase 1
 
 ### T1 — Implementer always on Sonnet (policy text + test)
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: []
 - files: [skills/feature-workflow/SKILL.md, agents/implementer.md, README.md, docs/rules.md, tests/model-policy.sh]
 - risk: low → review: self
@@ -20,9 +20,9 @@ Steps:
     - an implementer-opus phrase remains (`only attempt 2`, `opus on attempt`, `opus ở lần`, `a3 runs on .model: opus`, `docs-sync.*opus`);
     - "implementer always runs on sonnet" or the reviewer Opus rule is missing.
 - verify: `./tests/model-policy.sh`
-- attempts: 0/3
+- attempts: 1/3
 - findings: —
-- evidence: —
+- evidence: `./tests/model-policy.sh` → OK; `./tests/docs-check.sh` → all passed. Also fixed `docs/rules.md:4` ("Lần 3 chạy Opus"), which the grep patterns miss.
 
 ### T2 — Vendor three.js r149
 - owner: implementer · status: pending
