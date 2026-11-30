@@ -1,0 +1,8 @@
+# Repo config: the hook's rules (which extend the gitleaks defaults) minus vendored third-party code.
+[extend]
+path = "hooks/gitleaks.toml"
+
+# lib/vendor/ holds unmodified upstream builds (checked by SHA256SUMS); three.min.js trips password-assignment on shader uniforms (`shadow_pass.value=`).
+[[allowlists]]
+description = "Vendored third-party code"
+paths = ['''^lib/vendor/''']

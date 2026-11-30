@@ -27,14 +27,14 @@ Steps:
 ### T2 — Vendor three.js r149
 - owner: implementer · status: verified
 - depends_on: []
-- files: [lib/vendor/three.min.js, lib/vendor/three.LICENSE, lib/vendor/SHA256SUMS]
+- files: [lib/vendor/three.min.js, lib/vendor/three.LICENSE, lib/vendor/SHA256SUMS, .gitleaks.toml (added at Checkpoint C, user option B)]
 - risk: high (third-party code inlined into a token-protected page) → review: reviewer
 - model: sonnet
 - acceptance:
   - **Download:** `https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js` and `.../three@0.149.0/LICENSE`, downloaded unmodified.
   - **Checks:**
     - `SHA256SUMS` covers both files;
-    - the file contains `REVISION="149"`;
+    - the file contains `const e="149"` and `REVISION=e` (the minified form of r149);
     - it does not contain `</script`.
   - **Report:** size and sha256, recorded as evidence.
   - **Blocked path:** if the network is blocked, return `blocked` (A12).
@@ -227,6 +227,6 @@ Steps:
 
 ## Phase gate log
 Each gate is a literal call, no loop: `./tests/model-policy.sh`, `./tests/dashboard.sh`, `./tests/dashboard-serve.sh`, `./tests/docs-check.sh`.
-- Phase 1: —
+- Phase 1: model-policy OK · dashboard 78 passed · dashboard-serve 187 passed · docs-check all passed · cost-report 70 passed (working tree incl. uncommitted T2). T2 commit blocked by gitleaks (false positive `shadow_pass.value=` in three.min.js) → Checkpoint C → user chose B: `.gitleaks.toml` extends `hooks/gitleaks.toml` and allowlists `^lib/vendor/`.
 - Phase 2: —
 - Phase 3: —
