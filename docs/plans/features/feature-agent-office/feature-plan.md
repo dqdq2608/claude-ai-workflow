@@ -94,6 +94,43 @@ Two parts:
   - **Feed:** a "Giao tiếp" list shows the last 6 messages (time, floor, from → to, short text).
   - **Logs:** both ends get a log line (`→ …` / `← …`).
   - **Live trigger:** an animation plays only for messages newer than the previous tick. On page load the feed lists past messages without animating them.
+- **O8 Rooms and session lifecycle** (user, 2026-12-01, after the first approval: "văn phòng này chỉ tính từ lúc execute bằng sonnet thôi à, còn bước lập plan thì sao, mỗi lần clear vậy là văn phòng trống à, có thể làm thành phòng cho planning, implement, reviewer,... hay không"):
+  - **Scope of the data:** planning is included. Every session in the window counts: planning chat, Execute child, parent. The window is 24 h by default; the existing `--since` flag overrides it.
+  - **Rooms on each floor:**
+
+    | Room | Holds |
+    |---|---|
+    | Planning | requirements-critic, architect-reviewer, test-strategist, Plan, Explore, web-fetch, general-purpose, claude-code-guide, and any unknown type |
+    | Implement | implementer, runner |
+    | Review | reviewer, security-reviewer |
+    | Quản lý | one desk per session, for its Main agent |
+    | Khu nghỉ | finished employees and ended sessions |
+
+    Each room has its own colour, a sign and low partitions.
+  - **Manager status:**
+    - `working` if the main transcript was modified < 120 s ago;
+    - `waiting` if modified < 30 min ago;
+    - otherwise **ended**: the manager walks to the lounge and its panel shows "Phiên kết thúc" with total $ and time.
+  - **Manager label:** `★ Execute` when the session id is in `exec/*.jsonl` (headless child), else `★ Chat`.
+  - **After `/clear`:** the old session's manager ends after 30 min. Its employees stay in the lounge until they fall out of the window, so the office is never empty.
+  - **Reports** go to the subagent's own session manager (by `session`), never to another session's.
+  - **Walking route:** step out beside the desk, along the aisle, then in beside the target desk (no walking through desks).
+- **O9 Separate rooms, employee list, quiet lounge** (user, 2026-12-01: "có thể tạo thành từng cho riêng biệt được không, và có thể có bản danh sách nhân viên cho dễ nhấn, và việc có nhiều nhân viên ở khu nghỉ như vậy thì có bị nhiễu quá không"; interpreted as one enclosed room per role):
+  - **Rooms:** Planning, Implement and Review are enclosed rooms with solid side walls and a glass front wall with a door. Walking routes go through the door. Quản lý and Khu nghỉ stay open areas.
+  - **Employee list:** a left column replaces the pill roster. It has floor tabs, then one group per room listing active employees (status dot, name, run time, description), then a collapsible **Đã xong** group (newest first, $ · time).
+  - **Layout:** ≥ 1200 px uses three columns (list | building | panel). Below that, the list and panel share a row under the building; below 720 px everything stacks.
+  - **Quiet lounge** (option A): a finished employee celebrates, then stays in the lounge for 10 min, then walks to the elevator and leaves the 3D view.
+  - **Lounge cap:** at most 6 people per floor; when a 7th arrives, the earliest finisher leaves first.
+  - **On page load:** employees finished > 10 min ago are only in the list.
+  - **Ended sessions:** managers do the same, without the celebration.
+  - **After leaving:** the panel shows the employee normally, plus a `đã rời toà nhà` chip.
+- **O10 Spaced rooms with their own lounges** (user, 2026-12-01: "cho các phòng cách nhau đi, và từng phóng có khu nghỉ riêng luôn, và danh sách đã xong thì cũng đi theo phòng giống danh sách đang làm luôn"). This supersedes the O8/O9 layout and the shared lounge.
+  - **Layout:** each floor has 4 separate rooms in a 2×2 grid (Quản lý front-left, Planning back-left, Implement back-right, Review front-right). A cross-shaped corridor (~2.2 wide) runs between them, with the elevator at its left end.
+  - **Walls:** low walls (1.1 high) around each room, so the inside stays visible. The door faces the corridor.
+  - **Room contents:** 6 desks and a **lounge of its own** by the door (rug, sofa, 6 standing spots, `khu nghỉ` label).
+  - **Finishing:** a finished employee celebrates, walks to its own room's lounge, stays there 10 min (cap 6 per room, earliest finisher leaves first), then leaves through the door and the corridor to the elevator.
+  - **Ended managers:** they use the lounge in Quản lý.
+  - **Employee list:** each room group shows its active employees, followed by that room's collapsible **Đã xong (n)** (newest first, $ · time). The global "Đã xong" group is removed. The open/closed state is kept per floor and room across swaps.
 - **O3 Live:**
   - Only the data block `<script type=application/json id=od>` lives inside `#lb`. The canvas, button list and panel live outside `#lb`.
   - After each `#lb` swap, `upd()` calls an office hook that re-reads `#od` and adds, updates or removes desks.
@@ -292,6 +329,11 @@ From `test-strategist`, round 1:
 - **A1 → Decision:** delete the old views (D1-B), user, 2026-12-01.
 - **A2 → Decision:** 3D look only, user, 2026-12-01.
 - **A13:** the Logs view is deleted with the others. Its exec-session events (headless child status, `HANDOFF:` line) move to the manager-desk panel of that session · basis: the office panel supersedes Logs, and child monitoring would otherwise be lost · if wrong: drop exec logs entirely (smaller T4a) · impact small
+- **A15:** the manager label is `Execute` (headless child, from `exec/*.jsonl`) or `Chat` (everything else). A planning chat cannot be told apart from other chats without guessing, so the prototype's "Planning" label becomes "Chat" · if wrong: detect planning by the session having written a `feature-plan.md` · impact small
+- **A16:** each room has 6 desks; a 7th concurrent employee in the same room shares a desk slot (`shortcut:` comment). Concurrency above 6 per role has not occurred in this repo's logs · if wrong: add a second desk block · impact small
+- **A17:** a manager is ended after 30 min without transcript writes · if wrong: tune the constant · impact small
+- **A18:** "từng cho riêng biệt" read as one enclosed room per role · if wrong: e.g. separate floors per role → re-plan the layout · impact small
+- **A19:** the lounge holds finished employees for 10 min, capped at 6 per floor (option A; the alternatives were staying at the desk or staying forever) · if wrong: tune the constants or switch to stay-at-desk · impact small
 - **A14:** static mode (`dashboard.sh > f.html`) stays as an office snapshot without logs · basis: CLI unchanged, A8 · if wrong: remove static mode · impact small
 - **A3:** new third-party dependency three.js r149 (MIT), vendored · basis: D2 · if wrong: C (no lib) · impact **large** (former stop trigger: new dependency)
 - **A4:** removing the implementer Opus escalation may raise a3 rejections; your cost goal accepts this · basis: request · if wrong: keep Opus on a3 only · impact small
@@ -327,4 +369,4 @@ None. All three reviewers returned agree-with-changes; findings integrated.
 - **Decisions:** M1 intent stated by you; everything else is pending approval.
 
 ## Approval
-Status: Approved · scope: M1 + O0–O7 (incl. O2b–O2d, O6, O7) · approval: user, 2026-12-01 ("ok tôi duyệt plan này"); branch decision A6 = stacked `feat/agent-office`
+Status: Approved (re-approved 2026-12-01, "Ok duyệt", for O8–O10; earlier revision note: O8 rooms + session lifecycle, O9 enclosed rooms + list + quiet lounge) · scope: M1 + O0–O10 · first approval: user, 2026-12-01 ("ok tôi duyệt plan này") for O0–O7; O8–O10 re-approved by the user, 2026-12-01 (O10 supersedes the O8/O9 room layout and the shared lounge) · branch decision A6 = stacked `feat/agent-office`

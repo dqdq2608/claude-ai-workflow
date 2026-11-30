@@ -1,6 +1,6 @@
 # Agent Office — Implementation Plan
 Plan: ./feature-plan.md · Status: Approved
-Prototype: ./prototype.html (v4; the look and JS structure for T4a/T4b; its data is example data)
+Prototype: ./prototype.html (v7; the look and JS structure for T4a/T4b; its data is example data)
 Branch: feat/agent-office (stacked on feat/workflow-dashboard; PR base = feat/workflow-dashboard)
 Steps:
 
@@ -66,6 +66,11 @@ Steps:
       - text: `at` minus the previous line's timestamp;
       - `null` when there is no result yet;
       - `-1` when the pair is outside the tail.
+  - **Managers (O8):**
+    - one record per session that has employees or a main transcript in the window: `{session, kind: execute|chat, mt, status}`;
+    - `kind = execute` when the session id is one of the `exec/*.jsonl` basenames;
+    - `status`: working if `mt` < 120 s, waiting if < 30 min, else `done` (ended);
+    - totals come from the main run record (`agent == "main"`, same session).
   - **Communication (O7):**
     - for each session that has employees, also tail (64 KB) its main transcript `<session>.jsonl`;
     - emit `msgs`: `{at, from, to, kind: task|send|report, text}`:
@@ -116,6 +121,12 @@ Steps:
   - **Tests:** rewrite the `tests/dashboard.sh` and `tests/dashboard-serve.sh` asserts that targeted deleted views. Keep the asserts for security, token, cache and server behaviour.
   - **Docs:** `README.md:49,64` and `docs/cost.md:76` (plus the `:80` wording about "giữ project đã chọn") describe the office page.
   - **Manager panels:** a manager desk per session; its panel shows that session's exec events and `HANDOFF:` status when the session is in `exec/*.jsonl`.
+  - **Employee list (O9):**
+    - left column with floor tabs and groups per room (Quản lý, Planning, Implement, Review). Each group lists its active employees, then its own collapsible `Đã xong (n)` (O10);
+    - `<button>` rows with `aria-pressed` and `aria-label`;
+    - the open/closed state and the scroll position survive swaps;
+    - responsive breakpoints at 1200 px and 720 px, as in prototype v6;
+    - replaces the pill roster.
   - **Look:** follows the prototype (https://claude.ai/artifact/FJuX1P2F4NV7ziQpyHAdWD): header with a status legend, stage on the left with a button roster at the bottom, panel on the right (stacked at < 860 px).
   - **Data block:**
     - only `<script type=application/json id=od>` sits inside `#lb`;
@@ -171,6 +182,22 @@ Steps:
     - on `done`: jump/spin about 1.4 s → walk to the lounge; on load, finished employees start in the lounge;
     - the label of a finished employee shows `✓ $ · time`;
     - reduced motion disables jumps and bobbing.
+  - **Spaced rooms with their own lounges (O10), as in prototype v7 (supersedes the O8/O9 layout below where they differ):**
+    - 2×2 separate rooms around a cross corridor, low walls, door facing the corridor;
+    - each room has 6 desks and its own lounge (6 spots, cap 6, 10 min);
+    - routes: seat → beside the desk → room lane → door → corridor → elevator.
+  - **Enclosed rooms and quiet lounge (O9), as in prototype v6:**
+    - glass front walls with doors; routes go through the door;
+    - the lounge stays 10 min (constant), capped at 6 per floor (earliest finisher leaves);
+    - employees finished > 10 min ago are not built in 3D on load;
+    - an ended manager rests, then walks to the lounge without celebrating.
+  - **Rooms (O8), as in prototype v5:**
+    - Planning, Implement and Review rooms along the back, each with a rug colour, a sign and low partitions; Quản lý (front-left) and Khu nghỉ (front-right);
+    - room by agent type, per the feature-plan O8 table; unknown types go to Planning;
+    - 6 desk slots per room (`shortcut:` comment on overflow);
+    - walking route steps out beside the desk;
+    - an ended manager walks to the lounge;
+    - the roster button shows the room name.
   - **Communication (O7), as in prototype v4:**
     - envelope arc with a dashed trail (blue task, green report), speech bubbles at both ends, and a "Giao tiếp" feed of the last 6 messages;
     - log lines at both ends;
