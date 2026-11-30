@@ -116,7 +116,7 @@ Steps:
 ## Phase 2
 
 ### T4a — Office page replaces all views: data, roster, right panel (no 3D)
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: [T3]
 - files: [lib/dashboard.jq, bin/dashboard.sh, tests/dashboard.sh, tests/dashboard-serve.sh, README.md, docs/cost.md]
 - risk: high (untrusted text into HTML/JSON/JS; large deletion) → review: reviewer+security
@@ -165,9 +165,13 @@ Steps:
     - a fixture event's usage line renders once per `mid`;
     - no external ref.
 - verify: `./tests/dashboard.sh`
-- attempts: 0/3
-- findings: —
-- evidence: —
+- attempts: 2/3
+- findings:
+  - F1 [major] lib/dashboard.jq:90 — an extra `@media(max-width:860px)` stacks list+panel at 720–860 px; O9/prototype v6 have only the 1200 and 720 breakpoints (share a row below 1200, stack below 720) · class: acceptance/layout · status: resolved
+  - S1 [low] lib/dashboard.jq:37 — desc/type/model/project reach #od unredacted, also in static (a token in a description lands in a shared HTML file) · class: data exposure (unredacted short fields) · status: resolved (project paths stay unredacted: the user's own dirs, needed for floor matching; both reviewers accepted)
+  - F2 [info] the static page reveals local project paths (username) when shared · status: follow-up
+  - F3 [info] manager log lines (exec events) carry no timestamp → time/duration show `—` · status: follow-up
+- evidence: a2 — `./tests/dashboard.sh` → 86 passed; dashboard-serve 180 passed; cost-report 70 passed; docs-check passed. reviewer + security-reviewer (opus) verified. Static mode: `fin` null and `ev` [] (S3 of T3 resolved). The live swap now copies only #od's textContent via DOMParser (no innerHTML). #od shape `{live, floors:[{project, people:[{id,mgr,sess,kind?,type,desc,model,st,end,r,verdict?,fin,ev}]}], msgs}`; ROOMS/roomOf/office() are global for T4b.
 
 ## Phase 3
 
@@ -228,5 +232,5 @@ Steps:
 ## Phase gate log
 Each gate is a literal call, no loop: `./tests/model-policy.sh`, `./tests/dashboard.sh`, `./tests/dashboard-serve.sh`, `./tests/docs-check.sh`.
 - Phase 1: model-policy OK · dashboard 78 passed · dashboard-serve 187 passed · docs-check all passed · cost-report 70 passed (working tree incl. uncommitted T2). T2 commit blocked by gitleaks (false positive `shadow_pass.value=` in three.min.js) → Checkpoint C → user chose B: `.gitleaks.toml` extends `hooks/gitleaks.toml` and allowlists `^lib/vendor/`.
-- Phase 2: —
+- Phase 2: model-policy OK · dashboard 86 passed · dashboard-serve 180 passed · docs-check all passed · cost-report 70 passed.
 - Phase 3: —

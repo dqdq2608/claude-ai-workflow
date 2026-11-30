@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Static HTML dashboard over the cost reports of several projects.
+# Agent office page (one self-contained HTML file) over the cost reports and subagent transcripts of several projects.
 # Usage: dashboard.sh [project_dir...] [--since T] > dashboard.html
 #        dashboard.sh --serve [--port N] [project_dir...] [--since T]   live page on 127.0.0.1 (default port 8765), URL carries a per-run token
 #   Default projects: unique cwds in ~/.claude/logs/workflow-version.log, minus benchmark dirs and dirs that no longer exist.
 # Needs jq (--serve also python3). Every $ is computed from transcript tokens (cost-report.sh --json); agents.log is never used for $.
-# Only --serve reads child logs (exec/*.jsonl, agents.log) for the Logs view; log text never appears in the static file.
+# Only --serve reads child logs (exec/*.jsonl) and event/result text for the manager and employee panels; log text never appears in the static file.
 # DASH_NOW fixes the generated-time stamp (deterministic output). DASH_INTERVAL = seconds between --serve refreshes (default 5).
 set -euo pipefail
 here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"; lib="$here/../lib"
@@ -28,7 +28,7 @@ fi
 
 root=$(mktemp -d)   # one tmp root for every render; removed on every exit path
 trap 'rm -rf "$root"' EXIT
-# Logs view data (--serve only). Bounded reads: events tail -c 256K, cwd head -c 64K, agents tail -c 64K. Raw text; dashboard.jq redacts, caps and escapes it.
+# Manager panel data (--serve only). Bounded reads: events tail -c 256K, cwd head -c 64K. Raw text; dashboard.jq redacts and caps it.
 # Assistant events also carry u (usage of the whole message; one line per content block, so show it once per mid), mid and tid (tool_use id).
 evjq='objects | if .type=="assistant" then (.message? | objects) as $m
     | ($m.usage | if type == "object" then {in: (.input_tokens // 0), out: (.output_tokens // 0), think: (.output_tokens_details.thinking_tokens? // 0),
@@ -42,7 +42,7 @@ evjq='objects | if .type=="assistant" then (.message? | objects) as $m
   elif .type=="result" then {sub: (.subtype | tostring), err: (.is_error == true), h: (((.result // "") | tostring | split("\n") | map(select(startswith("HANDOFF:"))) | first) // "")}
     | {r: ., t: "result \(.sub)\(if .err then " error" else "" end) \(.h)"}
   else empty end'
-build_logs() { # sessions -> $1 (one JSON object per line), agents -> $2
+build_logs() { # sessions -> $1 (one JSON object per line)
   local f mt cwd
   find "$logs/exec" -maxdepth 1 -type f -name '*.jsonl' -printf '%T@\t%p\n' 2>/dev/null | sort -rn | head -n 10 | while IFS=$'\t' read -r _ f; do
     mt=$(stat -c %Y "$f") || continue
@@ -50,10 +50,9 @@ build_logs() { # sessions -> $1 (one JSON object per line), agents -> $2
     tail -c 262144 "$f" | jq -Rc "(fromjson? // empty) | $evjq" | jq -sc --arg s "$(basename "$f" .jsonl)" --argjson mt "$mt" --argjson cwd "${cwd:-null}" \
       '{s: $s, mt: $mt, cwd: $cwd, res: (map(.r | select(. != null)) | last), ev: (.[-40:] | reverse | map(.t))}' || true
   done > "$1" || true
-  tail -c 65536 "$logs/agents.log" 2>/dev/null | tail -n 30 > "$2" || true
 }
 # Office view data -> $1 as {employees: [{project, session, id, type, desc, model, finished, mt, fin, ev}], managers: [{project, session, kind, mt, status}],
-#   msgs: [{session, at, from, to, kind, text}]}. Static and --serve; ev only in --serve. Bounded reads (tail -c 64K); raw text, dashboard.jq redacts.
+#   msgs: [{session, at, from, to, kind, text}], now}. Static and --serve; fin (report text) and ev only in --serve (null / [] in the static file). Bounded reads (tail -c 64K); raw text, dashboard.jq redacts.
 #   Any unreadable file, corrupt meta or bad line is skipped; this function never fails the render. DASH_OFFICE_OUT=<file> also copies the data there (tests).
 officejq='def secs: try (capture("^(?<b>[^.]*?)(?<f>\\.[0-9]+)?Z$") | (.b + "Z" | fromdate) + ("0" + (.f // "") | tonumber)) catch null;
   def dsec($a; $b): ($a | secs) as $x | ($b | secs) as $y | if $x == null or $y == null then null else ($x - $y) * 1000 | round / 1000 end;'
@@ -85,7 +84,7 @@ build_office() { # out project_paths...
             | {key: (.tool_use_id | tostring), value: \$ts}] | from_entries) as \$res
         | {project: \$p, session: \$s, id: \$id, type: (\$mm.agentType // \"?\" | tostring), desc: (\$mm.description // \"\" | tostring), tool: (\$mm.toolUseId // null),
            model: ([\$A[] | .message.model? // empty] | last), finished: \$done, mt: \$mt,
-           fin: (if \$done then [\$A[] | [.message.content[]? | objects | if .type == \"text\" then .text
+           fin: (if \$done and \$serve != \"\" then [\$A[] | [.message.content[]? | objects | if .type == \"text\" then .text
                elif .type == \"tool_use\" and .name == \"SubagentHandback\" then (.input.message // empty) else empty end | tostring]
                | select(length > 0) | join(\" \")] | last else null end),
            ev: (if \$serve == \"\" then [] else [foreach \$L[] as \$l ({}; {p: .c, c: (\$l.timestamp // .c)}; .p)] as \$P   # \$P[i]: last timestamp before line i, one pass
@@ -139,43 +138,33 @@ build_office() { # out project_paths...
         else empty end) | {session: $s, at: $at} + .' >> "$root/office-msgs.jsonl" 2>/dev/null || true
   done < "$ses"
   jq -sc '{employees: map(select(.mgr != true) | del(.tool)), managers: map(select(.mgr == true) | del(.mgr))}' "$emp" 2>/dev/null > "$root/office-a.json" || echo '{"employees":[],"managers":[]}' > "$root/office-a.json"
-  { jq -sc --slurpfile a "$root/office-a.json" '$a[0] + {msgs: .}' "$root/office-msgs.jsonl" 2>/dev/null || echo '{"employees":[],"managers":[],"msgs":[]}'; } > "$out"
+  { jq -sc --slurpfile a "$root/office-a.json" --argjson now "$now" '$a[0] + {msgs: ., now: $now}' "$root/office-msgs.jsonl" 2>/dev/null || echo '{"employees":[],"managers":[],"msgs":[]}'; } > "$out"
   rm -f "$emp" "$ses" "$root/office-a.json" "$root/office-msgs.jsonl"
   if [ -n "${DASH_OFFICE_OUT:-}" ]; then   # mktemp: unpredictable name, mode 600
     local o; o=$(mktemp "$DASH_OFFICE_OUT.XXXXXX") && { cat "$out" > "$o" && mv -f "$o" "$DASH_OFFICE_OUT" || rm -f "$o"; }
   fi
 }
 render() { # whole page to stdout. Called from `if` (set -e is off there): every step that matters returns its own status.
-  local tmp=$root/r paths=() d p n f l e x rc=0
+  local tmp=$root/r paths=() d p n f rc=0
   rm -rf "$tmp"; mkdir "$tmp" || return
   for d in ${dirs[@]+"${dirs[@]}"}; do p=$(cd "$d" 2>/dev/null && pwd -P) && paths+=("$p"); done
   n=0
   while IFS= read -r p; do
     [ -n "$p" ] || continue
     n=$((n+1)); f=$(printf '%s/p%04d' "$tmp" "$n")
-    # No transcripts (or any report failure) -> report null: the project still gets a section, flagged in Health.
+    # No transcripts (or any report failure) -> report null: the project still gets a floor, without $ and tokens.
     bash "$here/cost-report.sh" "$p" --json ${since:+--since "$since"} > "$f.rep" 2>/dev/null || echo null > "$f.rep" || return
-    : > "$f.links" || return
-    for l in "$p"/docs/*cost-report*.md; do if [ -f "$l" ]; then realpath -m --relative-to="$PWD" "$l" >> "$f.links" || return; fi; done
-    { grep -rliE 'status[^a-z]*in progress' --include='*.md' -Z "$p/docs/plans" 2>/dev/null || true; } > "$f.plans" || return
-    jq -nc --arg dir "$p" --slurpfile rep "$f.rep" --rawfile links "$f.links" --rawfile plans "$f.plans" \
-      '{dir: $dir, report: $rep[0], links: ($links | split("\n") | map(select(. != ""))),
-        plans: ($plans | split("\u0000") | map(select(. != "") | ltrimstr($dir + "/docs/plans/")))}' > "$f.json" || return
+    jq -nc --arg dir "$p" --slurpfile rep "$f.rep" '{dir: $dir, report: $rep[0]}' > "$f.json" || return
   done < <(printf '%s\n' ${paths[@]+"${paths[@]}"} | sort -u)
 
-  for e in "$logs"/exec/*.err; do
-    if [ -s "$e" ]; then jq -nc --arg f "$(basename "$e")" --arg t "$(head -c 300 "$e")" '{f: $f, t: $t}' || return; fi
-  done > "$tmp/errs.jsonl" || return
-  : > "$tmp/logs.json" || return; : > "$tmp/agents.txt" || return
-  if [ -n "$serve" ]; then build_logs "$tmp/logs.json" "$tmp/agents.txt"; fi
+  : > "$tmp/logs.json" || return
+  if [ -n "$serve" ]; then build_logs "$tmp/logs.json"; fi
   build_office "$tmp/office.json" ${paths[@]+"${paths[@]}"} || true   # best effort (errexit is off inside it): never fails the page
   [ -s "$tmp/office.json" ] || echo '{"employees":[],"managers":[],"msgs":[]}' > "$tmp/office.json" || return
-  for x in bench.tsv tasks.tsv; do if [ -f "$logs/$x" ]; then cp "$logs/$x" "$tmp/$x" || return; else : > "$tmp/$x" || return; fi; done
   if ls "$tmp"/p*.json >/dev/null 2>&1; then jq -s . "$tmp"/p*.json > "$tmp/projects.json" || return; else echo '[]' > "$tmp/projects.json" || return; fi
 
-  jq -nr --slurpfile projects "$tmp/projects.json" --slurpfile errs "$tmp/errs.jsonl" --slurpfile prices "$lib/prices.json" \
-    --slurpfile logs "$tmp/logs.json" --rawfile agents "$tmp/agents.txt" --slurpfile office "$tmp/office.json" \
-    --rawfile bench "$tmp/bench.tsv" --rawfile tasks "$tmp/tasks.tsv" --arg now "${DASH_NOW:-$(date -u +%FT%TZ)}" --arg since "$since" --arg live "$serve" \
+  jq -nr --slurpfile projects "$tmp/projects.json" --slurpfile prices "$lib/prices.json" \
+    --slurpfile logs "$tmp/logs.json" --slurpfile office "$tmp/office.json" --arg now "${DASH_NOW:-$(date -u +%FT%TZ)}" --arg since "$since" --arg live "$serve" \
     -f "$lib/dashboard.jq" || rc=$?
   rm -rf "$tmp"; return $rc
 }

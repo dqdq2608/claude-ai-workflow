@@ -49,17 +49,18 @@ start() { # sets port, url, tok; one retry if the port was taken in between
 code() { curl -s --noproxy '*' --path-as-is -o /dev/null -w '%{http_code}' "$@"; }
 stats_is() { grep -qx "$*" "$cache/stats" 2>/dev/null; }
 ver() { jq -r .version "$live/version.json"; }
-total() { grep -o 'Total \$[0-9.]*' "$live/index.html" | head -1; }
+odj() { sed -n 's|.*<script type=application/json id=od>\([^<]*\)</script>.*|\1|p' "$live/index.html"; }   # the page's data block (holds no "<")
+total() { odj | jq -r '[.floors[].people[].r.usd // 0] | add'; }
 no_tmp() { [ -z "$(find "$live" "$cache" -name '*.tmp*' 2>/dev/null)" ]; }
 all_dead() { local p; for p in $ps_before; do ! kill -0 "$p" 2>/dev/null || return 1; done; }
 entries() { find "$cache" -maxdepth 1 -type f ! -name stats ! -name used ! -name '.*' | wc -l; }
 fails() { grep -c 'render failed, keeping previous data' "$tmp/err" || true; }
-export -f stats_is ver total no_tmp ready all_dead entries fails
+export -f stats_is ver odj total no_tmp ready all_dead entries fails
 export tmp
 
 # --- serving and security ---
 start
-yes no-logs-yet '[ "$(grep -o "(no logs)" "$live/index.html" | wc -l)" = 2 ]'
+yes live-data '[ "$(odj | jq .live)" = true ]'
 eq url "$url" "http://127.0.0.1:$port/?k=$tok"; yes token-hex '[[ $tok =~ ^[0-9a-f]{32}$ ]]'
 eq page "$(code "$base/?k=$tok")" 200; eq version "$(code "$base/version.json?k=$tok")" 200
 eq no-token "$(code "$base/")" 403; eq bad-token "$(code "$base/?k=nope")" 403
@@ -103,11 +104,14 @@ t1=$(total); export t1; sed 's/"output":40/"output":60/' "$tmp/prices.ok" > "$wf
 wait_for 10 '[ "$(total)" != "$t1" ]' || true; yes recovers '[ "$(total)" != "$t1" ]'
 wait_for 10 no_tmp || true; yes no-tmp no_tmp
 (cd "$tmp" && HOME=$H bash "$wf/bin/dashboard.sh" "$P") > "$tmp/static.html"
-yes static-no-polling '! grep -qE "setInterval|fetch\(|id=st" "$tmp/static.html"'
+yes static-no-polling '! grep -qE "setInterval|fetch\(|id=st>" "$tmp/static.html"'
 
-# --- Logs view (exec/*.jsonl + agents.log), --serve only. Secret-shaped fixtures are concatenated so gitleaks does not flag this file. ---
-# Fixtures are built in a staging dir and moved in at once (after agents.log): a tick never sees half of them.
-E=$tmp/exec-stage; I=$live/index.html; mkdir -p "$E"; c0=$(fails)
+# --- Manager panels: exec/*.jsonl (10 newest) of a session, --serve only. Secret-shaped fixtures are concatenated so gitleaks does not flag this file. ---
+# Every fixture exec log gets a main transcript of the same session (so the project has a manager for it). Fixtures are built in a staging dir and moved in at once.
+# $I = every text of the page's data block, decoded (the block itself is JSON with "<" escaped).
+E=$tmp/exec-stage; I=$tmp/od.txt; mkdir -p "$E"; c0=$(fails)
+strs() { odj | jq -r '.. | strings' > "$I"; }
+mgr() { odj | jq -r --arg s "$1" "[.floors[].people[] | select(.mgr and .sess == \$s)] | first | $2"; }
 hv() { n=$((n+1)); grep -qF -- "$2" "$I" || { echo "FAIL: $1 — missing: $2"; fail=1; }; }
 nv() { n=$((n+1)); ! grep -qF -- "$2" "$I" || { echo "FAIL: $1 — unexpected: $2"; fail=1; }; }
 tx() { jq -nc --arg t "$1" '{type:"assistant",message:{content:[{type:"text",text:$t}]}}'; }
@@ -116,7 +120,6 @@ sy() { jq -nc --arg s "$1" --arg a "$2" --arg d "$3" --arg st "$4" '{type:"syste
 res() { jq -nc --arg s "$1" --argjson e "$2" --arg r "$3" '{type:"result",subtype:$s,is_error:$e,result:$r}'; }
 init() { jq -nc --arg c "$1" '{type:"system",subtype:"init",cwd:$c}'; }
 mk() { cat > "$E/$1.jsonl"; touch -d "$2" "$E/$1.jsonl"; }   # stdin = content, $2 = absolute mtime
-st() { grep -oE "<b>$1</b>[^<]*" "$I" | sed 's/.* · //'; }
 iA=id000001-sess iC=id000002-ev iR=id000003-red iRu=id000004-run iId=id000005-idl iFu=id000006-fut iEr=id000007-err iDo=id000008-done iBg=id00000a-big iEm=id00000a-big-2
 AK="AK""IA"; ANT="sk-""ant-""api03xyz"; GHP="gh""p_abc123"; V1="QK""VAL1abc"; V2="QK""VAL2def"; V3="QK""VAL3ghi"; V4="QK""VAL4jkl"; V5="QK""VAL5mno"; V6="QK""VAL6pqr"; V7="QK""VAL7stu"; V8="QK""VAL8vwx"; V9="QK""VAL9yza"; VF5="QK""VALF5zz"
 { echo '{"type":"system","subtype":"hook_started"}'; echo '{"type":"system","subtype":"hook_started"}'; echo '{"type":"system","subtype":"hook_started"}'
@@ -147,31 +150,27 @@ tx RUNNING | mk $iRu "2026-01-31 23:55:01 UTC"; tx IDLE | mk $iId "2026-01-31 23
 head -c 5000000 /dev/zero | tr '\0' x | mk $iBg "2026-01-22 00:00:00 UTC"; : | mk $iEm "2026-01-23 00:00:00 UTC"
 tx OLD1 | mk id0000f1-old "2026-01-01 00:00:00 UTC"; tx OLD2 | mk id0000f2-old "2026-01-02 00:00:00 UTC"
 tx SYMLINKMARK > "$tmp/linkmark"; ln -s "$tmp/linkmark" "$E/zz.jsonl"
-for i in $(seq -w 1 35); do echo "AGLINE$i hook line"; done > "$H/.claude/logs/agents.log"
-printf 'S5AGMARK token%3000s\n' '' >> "$H/.claude/logs/agents.log"
-{ printf '\033%.0s' $(seq 2190); printf '%sABCDEFGHIJKLMNOP F1AGMARK\n' "$AK"; printf '\177%.0s' $(seq 40000); echo ' S9AGMARK'; } >> "$H/.claude/logs/agents.log"
+for id in $iA $iC $iR $iRu $iId $iFu $iEr $iDo $iBg $iEm id0000f1-old id0000f2-old; do msg "$B/$id.jsonl" 2026-01-01T00:00:00Z 1 "x$id"; done
 mv "$E" "$H/.claude/logs/exec"; E=$H/.claude/logs/exec
-wait_for 10 'grep -qF "<b>id000001-sess</b>" "$live/index.html"' || true
-for id in $iA $iC $iR $iRu $iId $iFu $iEr $iDo $iBg $iEm; do hv "shown $id" "<b>$id</b>"; done
-nv oldest1 id0000f1-old; nv oldest2 id0000f2-old; nv symlink SYMLINKMARK; hv mtime-utc 2026-01-20T10:11:12Z
-hv cwd CWDMARK; hv ev-cmd 'LOGCMD&lt;script&gt;alert(1)&lt;/script&gt;'; nv raw-script '<script>alert'; nv raw-img '<img'
+wait_for 10 'grep -qF "HANDOFF: checkpoint" "$live/index.html"' || true; strs
+for id in $iA $iC $iR $iRu $iId $iFu $iEr $iDo $iBg $iEm id0000f1-old; do eq "mgr $id" "$(mgr $id .kind)" execute; done
+eq ev-10-newest "$(odj | jq -c '[.floors[].people[] | select(.mgr and (.ev | length) > 0) | .sess] | sort')" "[\"$iA\",\"$iC\",\"$iR\",\"$iRu\",\"$iId\",\"$iFu\",\"$iEr\",\"$iDo\"]"
+nv oldest1 OLD1; nv oldest2 OLD2; nv symlink SYMLINKMARK
+hv ev-cmd 'LOGCMD<script>alert(1)</script>'; yes raw-script '! grep -qF "<script>alert" "$live/index.html"'; yes raw-img '! grep -qF "<img" "$live/index.html"'
 for m in FPMARK DESCMARK SKILLMARK PATMARK OBJMARK PROGMARK NOTIFMARK 'task_started [reviewer]' 'HANDOFF: checkpoint'; do hv "ev $m" "$m"; done
 for m in THINKMARK RESULTMARK PROMPTMARK; do nv "never $m" "$m"; done
 o45=$(grep -bo 'EV45' "$I" | head -1 | cut -d: -f1); o44=$(grep -bo 'EV44' "$I" | head -1 | cut -d: -f1)
 yes ev-order '[ -n "$o45" ] && [ -n "$o44" ] && [ "$o45" -lt "$o44" ]'; hv ev06 EV06; nv ev05 EV05; nv tail-cap TAILMARK
 nv secret-prefix 'sk-ant'; nv secret-suffix SECRETSUFFIX; hv redact-mark '***'; hv redact-env 'GH_TOKEN=***'; nv ghp "$GHP"; nv bearer xyz789; nv akia "$AK"; nv k-hex deadbeef01; nv q-dq "$V1"; nv q-dash with-dash; nv q-space "$V2"; nv q-sq "$V3"; for m in QAMARK QBMARK QCMARK; do hv "q-shown $m" "$m"; done
-nv s4-aws "$V4"; nv s4-camel "$V5"; nv s4-hash "$V6"; nv s4-header "$V7"; nv s4-env "$V8"; nv s4-list "$V9"; for m in SAMARK SBMARK SCMARK SDMARK SEMARK SFMARK S5EVMARK S5AGMARK; do hv "s4s5-shown $m" "$m"; done
-nv bash-cmd CMDNEVERMARK; hv bash-desc DESCSHOWNMARK; hv bash-name-only '<li>Bash</li>'; nv f5-aligned "$VF5"; nv f1-key ABCDEFGHIJ
-for m in F5MARK F1EV1990 F1EV2190 F1AGMARK S9CWDXX S9EVMARK S9AGMARK; do hv "f1f5s9-shown $m" "$m"; done
+nv s4-aws "$V4"; nv s4-camel "$V5"; nv s4-hash "$V6"; nv s4-header "$V7"; nv s4-env "$V8"; nv s4-list "$V9"; for m in SAMARK SBMARK SCMARK SDMARK SEMARK SFMARK S5EVMARK; do hv "s4s5-shown $m" "$m"; done
+nv bash-cmd CMDNEVERMARK; hv bash-desc DESCSHOWNMARK; yes bash-name-only 'grep -qx Bash "$I"'; nv f5-aligned "$VF5"; nv f1-key ABCDEFGHIJ
+for m in F5MARK F1EV1990 F1EV2190 S9EVMARK; do hv "f1f5s9-shown $m" "$m"; done
 hv ctrl-stripped 'abc BIDIOK'; nv bidi $'\xe2\x80\xae'; nv esc-char $'\x1b'
-eq st-run "$(st $iRu)" running; eq st-idle "$(st $iId)" idle; eq st-fut "$(st $iFu)" running; eq st-err "$(st $iEr)" error; eq st-done "$(st $iDo)" done
-yes big-le-40 '[ "$(sed "s/<p><b>/\n&/g; s|</ul>|&\n|g" "$I" | grep -F "<b>$iBg</b>" | grep -o "<li>" | wc -l)" -le 40 ]'; nv half HALFMARK
-hv ag35 AGLINE35; nv ag05 AGLINE05; yes render-ok '[ "$(fails)" = "$c0" ]'
-yes logs-global 'tr -d "\n" < "$I" | sed "s/class=panel data-view=logs.*//" | { s=$(cat); [ "$(grep -o "<section" <<<"$s" | wc -l)" = "$(grep -o "</section>" <<<"$s" | wc -l)" ] && grep -q "<nav" <<<"$s"; }'
-yes logs-panels '[ "$(grep -o "class=panel data-view=logs" "$I" | wc -l)" = 2 ]'
+eq handoff "$(mgr $iA .fin)" 'HANDOFF: checkpoint'; eq verdict-done "$(mgr $iA .verdict)" done; eq verdict-err "$(mgr $iEr .verdict)" error
+eq ev-cap-40 "$(mgr $iC '.ev | length')" 40; nv half HALFMARK; yes render-ok '[ "$(fails)" = "$c0" ]'
 # live append shows up on the next tick
 export v=$(ver); tx LOGMARK >> "$E/$iA.jsonl"
-wait_for 10 'grep -qF LOGMARK "$live/index.html"' || true; hv live-append LOGMARK; yes live-version '[ "$(ver)" != "$v" ]'
+wait_for 10 'grep -qF LOGMARK "$live/index.html"' || true; strs; hv live-append LOGMARK; yes live-version '[ "$(ver)" != "$v" ]'
 
 # --- Office data (DASH_OFFICE_OUT = data file of each render): employees, managers, msgs. ev/d only in --serve. ---
 S=$B/s3/subagents; mkdir -p "$S"; OS=$tmp/office-static.json
@@ -198,7 +197,7 @@ oq() { jq -r "$2" "$1" 2>/dev/null; }
 eq office-24 "$(oq "$OS" '.employees | length')" 24; eq office-old "$(oq "$OS" '[.employees[] | select(.id == "agent-oold")] | length')" 0
 eq office-working "$(oq "$OS" '.employees[] | select(.id == "agent-owork") | .mt < 120')" true
 eq office-waiting "$(oq "$OS" '.employees[] | select(.id == "agent-owait") | [.mt >= 120 and .mt < 1800, .finished, .fin] | @json')" '[true,false,null]'
-eq office-done "$(oq "$OS" '.employees[] | select(.id == "agent-odone") | [.finished, .fin, .type, .desc, .model] | @json')" '[true,"ODONE status: completed","reviewer","ODONEDESC","claude-sonnet-5-5"]'
+eq office-done "$(oq "$OS" '.employees[] | select(.id == "agent-odone") | [.finished, .fin, .type, .desc, .model] | @json')" '[true,null,"reviewer","ODONEDESC","claude-sonnet-5-5"]'   # fin: --serve only
 eq office-static-no-ev "$(oq "$OS" '[.employees[].ev[]] | length')" 0
 eq office-mgr-s3 "$(oq "$OS" '.managers[] | select(.session == "s3") | [.kind, .status] | @json')" '["execute","working"]'
 eq office-mgr-s1 "$(oq "$OS" '.managers[] | select(.session == "s1") | .kind')" chat
@@ -216,6 +215,10 @@ eq office-d-unpaired "$(oq "$O" "$W | .[0].d")" null
 eq office-d-paired "$(oq "$O" "$W | .[] | select(.t == \"Bash OBASHDESC\") | .d")" 3.5
 eq office-d-text "$(oq "$O" "$W | .[] | select(.t == \"OEV47\") | [.d, .at, .mid] | @json")" "[1.25,\"$(at 52)\",\"mOEV47\"]"
 eq office-u "$(oq "$O" "$W | .[] | select(.t == \"OEV47\") | .u | @json")" '{"in":3,"out":4,"think":2,"cr":5,"cw5m":6,"cw1h":7}'
+eq office-fin-serve "$(oq "$O" '.employees[] | select(.id == "agent-odone") | .fin')" 'ODONE status: completed'
+wait_for 10 'odj | grep -qF "OEV48 ***"' || true   # the page lands just after the office data file of the same tick
+eq page-fin "$(odj | jq -r '.floors[].people[] | select(.id == "agent-odone") | [.fin, .st] | @json')" '["ODONE status: completed","done"]'
+eq page-ev-redacted "$(odj | jq -r '[.floors[].people[] | select(.id == "agent-owork") | .ev[].t | select(startswith("OEV48"))] | @json')" '["OEV48 ***"]'
 for f in "$O" "$OS"; do for m in OFFCMDNEVER OPROMPTNEVER OSENDBODY ONOSUMBODY; do yes "office-never $m" "! grep -qF $m $f"; done; done
 red=$(jq -r "$(sed -n '/^def redact:/,/;$/p' "$wf/lib/dashboard.jq") [.employees[].ev[].t | redact] | join(\" \")" "$O")
 yes office-redact '[[ $red == *"OEV48 ***"* ]] && [[ $red != *OSECRET* ]] && [[ $red != *sk-ant* ]]'; yes office-render-ok '[ "$(fails)" = "$c0" ]'
@@ -241,7 +244,7 @@ cp "$wf/lib/dashboard-server.py" "$tmp/srv.ok"; echo 'import sys; sys.exit(1)' >
 mkdir "$tmp/h2"; rc=0; HOME=$tmp/h2 python3 -c 'import os,sys; os.setsid(); os.execvp("bash", ["bash"] + sys.argv[1:])' "$wf/bin/dashboard.sh" --serve --port "$(freeport)" "$P" > "$tmp/out4" 2> "$tmp/err4" || rc=$?
 cp "$tmp/srv.ok" "$wf/lib/dashboard-server.py"
 eq dead-server-rc "$rc" 1; yes dead-server-msg 'grep -q "did not start" "$tmp/err4"'; eq dead-server-no-url "$(cat "$tmp/out4")" ""
-yes nopy-static 'PATH=$nopy HOME=$H "$(command -v bash)" "$wf/bin/dashboard.sh" "$P" | grep -q "Workflow dashboard"'
+yes nopy-static 'PATH=$nopy HOME=$H "$(command -v bash)" "$wf/bin/dashboard.sh" "$P" | grep -q "<title>Agent Office"'
 
 # --- cleanup: stop the first server, then SIGINT / SIGTERM / SIGHUP each leave nothing behind ---
 kill -TERM -- "-$pid" 2>/dev/null || true
