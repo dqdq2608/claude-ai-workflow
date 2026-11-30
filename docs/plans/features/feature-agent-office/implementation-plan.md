@@ -25,7 +25,7 @@ Steps:
 - evidence: `./tests/model-policy.sh` → OK; `./tests/docs-check.sh` → all passed. Also fixed `docs/rules.md:4` ("Lần 3 chạy Opus"), which the grep patterns miss.
 
 ### T2 — Vendor three.js r149
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: []
 - files: [lib/vendor/three.min.js, lib/vendor/three.LICENSE, lib/vendor/SHA256SUMS]
 - risk: high (third-party code inlined into a token-protected page) → review: reviewer
@@ -39,12 +39,12 @@ Steps:
   - **Report:** size and sha256, recorded as evidence.
   - **Blocked path:** if the network is blocked, return `blocked` (A12).
 - verify: `sha256sum -c lib/vendor/SHA256SUMS`
-- attempts: 0/3
-- findings: —
-- evidence: —
+- attempts: 1/3
+- findings: F1 [minor] lib/vendor/three.min.js:1 — the literal `REVISION="149"` is absent: the minified build has `const e="149"` … `t.REVISION=e`. The file is r149 (banner, export, sha matches a fresh upstream download) · class: acceptance wording · status: resolved (no file change)
+- evidence: `sha256sum -c lib/vendor/SHA256SUMS` → both OK. three.min.js 608081 B, sha256 8a5f7249…5a2271; three.LICENSE 1081 B, sha256 852e0e86…1d271d; `</script` 0 matches; reviewer re-downloaded both files, byte-identical.
 
 ### T3 — Office data in dashboard.sh
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: []
 - files: [bin/dashboard.sh, tests/dashboard-serve.sh, lib/pricing.jq, bin/cost-report.sh, tests/cost-report.sh]
 - risk: high (reads untrusted transcript text) → review: reviewer+security
@@ -101,9 +101,17 @@ Steps:
     - a token value is redacted;
     - 50 events → 40, newest first.
 - verify: `./tests/dashboard-serve.sh` and `./tests/cost-report.sh`
-- attempts: 0/3
-- findings: —
-- evidence: —
+- attempts: 2/3
+- findings:
+  - F1 [blocker] bin/dashboard.sh:70 — the build_office find|sort|head|while pipeline under set -e: an unreadable subagents dir → static render rc=1, empty page · class: error handling (set -e in collection pipelines) · status: resolved
+  - F2 [major] bin/dashboard.sh:110 — SendMessage without `.input.summary` falls back to `.input.message[0:80]` (the body) · class: data exposure / acceptance · status: resolved
+  - F3 [minor] bin/dashboard.sh:86 — the previous timestamp is computed O(n²) per event over the whole tail · class: performance · status: resolved
+  - F4 [minor] bin/dashboard.sh:98-104 — the manager loop re-parses office-emp.jsonl 2–3× per session · class: performance · status: resolved
+  - S1 [medium] bin/dashboard.sh:69,75,94 — find output is newline-split; a crafted filename injects a `t` into `$((…))` (bash subscript cmd exec) or an arbitrary `f` · class: shell injection via filenames · status: resolved
+  - S2 [low] bin/dashboard.sh:132 — DASH_OFFICE_OUT uses a predictable `.tmp` via cp, no umask in static mode · class: unsafe temp file · status: resolved
+  - S4 [info] bin/dashboard.sh:77 — meta.json read via --slurpfile with no size cap (own ~/.claude only) · status: follow-up
+  - S3 [low] bin/dashboard.sh:84 — fin/desc/msgs text is emitted in static mode (unrendered today) · class: data exposure (static) · status: follow-up → T4a must redact via lgt and gate raw-log text per line 7's promise
+- evidence: a2 — `./tests/dashboard-serve.sh` → 187 checks passed (3 runs); `./tests/cost-report.sh` → PASS 70 assertions; `./tests/dashboard.sh` → 78 passed. reviewer + security-reviewer (opus) verified. Office shape `{employees:[{project,session,id,type,desc,model,finished,mt,fin,ev:[{t,tid?,u,mid,at,d}]}], managers:[{project,session,kind,mt,status}], msgs:[{session,at,from,to,kind,text}]}`; `DASH_OFFICE_OUT` writes a copy; summ cache key bumped to v2.
 
 ## Phase 2
 

@@ -5,7 +5,7 @@ set -euo pipefail
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 tmp=$(mktemp -d); pids=()
-trap 'for p in ${pids[@]+"${pids[@]}"}; do kill -TERM -- "-$p" 2>/dev/null || true; done; rm -rf "$tmp"' EXIT
+trap 'for p in ${pids[@]+"${pids[@]}"}; do kill -TERM -- "-$p" 2>/dev/null || true; done; chmod -R u+rwx "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT
 wf=$tmp/wf; mkdir -p "$wf"; cp -r "$repo/bin" "$repo/hooks" "$repo/lib" "$wf/"
 git -C "$wf" init -q -b main; git -C "$wf" add -A; GIT_AUTHOR_DATE=2026-06-01T00:00:00Z GIT_COMMITTER_DATE=2026-06-01T00:00:00Z git -C "$wf" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q -m wf
 cat > "$wf/lib/prices.json" <<'J'
@@ -22,6 +22,7 @@ msg() { jq -nc --arg ts "$2" --argjson o "$3" --arg id "$4" '{type:"assistant",t
 msg "$B/s1.jsonl" 2026-01-01T00:00:00Z 400000 a1; msg "$B/s1.jsonl" 2026-01-01T01:00:00Z 0 a2
 msg "$B/s1/subagents/agent-1.jsonl" 2026-01-01T00:10:00Z 1000 b1; echo '{"agentType":"implementer","description":"T1 x"}' > "$B/s1/subagents/agent-1.meta.json"
 export H live cache P wf
+export DASH_OFFICE_OUT=$tmp/office-live.json O=$tmp/office-live.json   # every render (server ticks too) also writes its office data here
 
 freeport() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])' 2>/dev/null; }
 # Own session (so `kill 0` stays inside it), SIGINT back to default (background jobs of a script start with it ignored).
@@ -105,7 +106,8 @@ wait_for 10 no_tmp || true; yes no-tmp no_tmp
 yes static-no-polling '! grep -qE "setInterval|fetch\(|id=st" "$tmp/static.html"'
 
 # --- Logs view (exec/*.jsonl + agents.log), --serve only. Secret-shaped fixtures are concatenated so gitleaks does not flag this file. ---
-E=$H/.claude/logs/exec; I=$live/index.html; mkdir -p "$E"; c0=$(fails)
+# Fixtures are built in a staging dir and moved in at once (after agents.log): a tick never sees half of them.
+E=$tmp/exec-stage; I=$live/index.html; mkdir -p "$E"; c0=$(fails)
 hv() { n=$((n+1)); grep -qF -- "$2" "$I" || { echo "FAIL: $1 — missing: $2"; fail=1; }; }
 nv() { n=$((n+1)); ! grep -qF -- "$2" "$I" || { echo "FAIL: $1 — unexpected: $2"; fail=1; }; }
 tx() { jq -nc --arg t "$1" '{type:"assistant",message:{content:[{type:"text",text:$t}]}}'; }
@@ -148,7 +150,8 @@ tx SYMLINKMARK > "$tmp/linkmark"; ln -s "$tmp/linkmark" "$E/zz.jsonl"
 for i in $(seq -w 1 35); do echo "AGLINE$i hook line"; done > "$H/.claude/logs/agents.log"
 printf 'S5AGMARK token%3000s\n' '' >> "$H/.claude/logs/agents.log"
 { printf '\033%.0s' $(seq 2190); printf '%sABCDEFGHIJKLMNOP F1AGMARK\n' "$AK"; printf '\177%.0s' $(seq 40000); echo ' S9AGMARK'; } >> "$H/.claude/logs/agents.log"
-wait_for 10 'grep -qF AGLINE35 "$live/index.html"' || true
+mv "$E" "$H/.claude/logs/exec"; E=$H/.claude/logs/exec
+wait_for 10 'grep -qF "<b>id000001-sess</b>" "$live/index.html"' || true
 for id in $iA $iC $iR $iRu $iId $iFu $iEr $iDo $iBg $iEm; do hv "shown $id" "<b>$id</b>"; done
 nv oldest1 id0000f1-old; nv oldest2 id0000f2-old; nv symlink SYMLINKMARK; hv mtime-utc 2026-01-20T10:11:12Z
 hv cwd CWDMARK; hv ev-cmd 'LOGCMD&lt;script&gt;alert(1)&lt;/script&gt;'; nv raw-script '<script>alert'; nv raw-img '<img'
@@ -170,13 +173,67 @@ yes logs-panels '[ "$(grep -o "class=panel data-view=logs" "$I" | wc -l)" = 2 ]'
 export v=$(ver); tx LOGMARK >> "$E/$iA.jsonl"
 wait_for 10 'grep -qF LOGMARK "$live/index.html"' || true; hv live-append LOGMARK; yes live-version '[ "$(ver)" != "$v" ]'
 
+# --- Office data (DASH_OFFICE_OUT = data file of each render): employees, managers, msgs. ev/d only in --serve. ---
+S=$B/s3/subagents; mkdir -p "$S"; OS=$tmp/office-static.json
+at() { echo "$(date -u -d "@$((1780000000 + $1))" +%FT%T).${2:-000}Z"; }   # transcript timestamp, $1 s after a base, $2 = ms
+otx() { jq -nc --arg t "$1" --arg ts "$2" --arg sr "${3:-}" '{type:"assistant",timestamp:$ts,message:({id:("m" + $t),model:"claude-sonnet-5-5",
+  usage:{input_tokens:3,output_tokens:4,output_tokens_details:{thinking_tokens:2},cache_read_input_tokens:5,cache_creation:{ephemeral_5m_input_tokens:6,ephemeral_1h_input_tokens:7}},
+  content:[{type:"text",text:$t}]} + (if $sr != "" then {stop_reason:$sr} else {} end))}'; }
+otu() { jq -nc --arg id "$1" --arg n "$2" --argjson i "$3" --arg ts "$4" '{type:"assistant",timestamp:$ts,message:{id:("m" + $id),model:"claude-sonnet-5-5",stop_reason:"tool_use",content:[{type:"tool_use",id:$id,name:$n,input:$i}]}}'; }
+ores() { jq -nc --arg id "$1" --arg ts "$2" --arg c "${3:-ok}" '{type:"user",timestamp:$ts,message:{content:[{type:"tool_result",tool_use_id:$id,content:$c}]}}'; }
+omk() { cat > "$S/agent-$1.jsonl"; touch -d "@$(( $(date +%s) - $2 ))" "$S/agent-$1.jsonl"; echo "$3" > "$S/agent-$1.meta.json"; }   # stdin, id, age s, meta
+{ for i in $(seq -w 1 46); do otx "OEV$i" "$(at $((10#$i)))"; done
+  otu tb Bash '{"command":"OFFCMDNEVER","description":"OBASHDESC"}' "$(at 47 250)"; ores tb "$(at 50 750)"
+  otx OEV47 "$(at 52)"; otx "OEV48 $ANT-OSECRET" "$(at 53)"; otu tr Read '{"file_path":"/OREAD"}' "$(at 54)"; } | omk owork 10 '{"agentType":"implementer","description":"OWORKDESC","toolUseId":"toolu_OW"}'
+otx OWAIT "$(at 1)" | omk owait 300 '{"agentType":"reviewer","description":"OWAITDESC"}'
+otx 'ODONE status: completed' "$(at 2)" end_turn | omk odone 600 '{"agentType":"reviewer","description":"ODONEDESC"}'
+otx OOLD "$(at 3)" | omk oold 90000 '{"agentType":"x","description":"OOLDDESC"}'
+for i in $(seq -w 1 23); do otx "OF$i" "$(at 4)" | omk "of$i" 3600 '{"agentType":"x","description":"filler"}'; done   # 26 in the window -> 24 shown
+{ otu toolu_OW Agent '{"description":"OTASKDESC","prompt":"OPROMPTNEVER"}' "$(at 0)"; ores toolu_OW "$(at 60)" $'task: T1\nstatus: completed'
+  otu toolu_SM SendMessage '{"to":"owork","summary":"OSENDSUM","message":"OSENDBODY"}' "$(at 61)"
+  otu toolu_SM2 SendMessage '{"to":"owork","message":"ONOSUMBODY"}' "$(at 62)"; } > "$B/s3.jsonl"   # no summary: text "", never the body
+echo '{}' > "$E/s3.jsonl"   # s3 is a headless Execute session
+oq() { jq -r "$2" "$1" 2>/dev/null; }
+(cd "$tmp" && HOME=$H DASH_OFFICE_OUT=$OS bash "$wf/bin/dashboard.sh" "$P") > /dev/null
+eq office-24 "$(oq "$OS" '.employees | length')" 24; eq office-old "$(oq "$OS" '[.employees[] | select(.id == "agent-oold")] | length')" 0
+eq office-working "$(oq "$OS" '.employees[] | select(.id == "agent-owork") | .mt < 120')" true
+eq office-waiting "$(oq "$OS" '.employees[] | select(.id == "agent-owait") | [.mt >= 120 and .mt < 1800, .finished, .fin] | @json')" '[true,false,null]'
+eq office-done "$(oq "$OS" '.employees[] | select(.id == "agent-odone") | [.finished, .fin, .type, .desc, .model] | @json')" '[true,"ODONE status: completed","reviewer","ODONEDESC","claude-sonnet-5-5"]'
+eq office-static-no-ev "$(oq "$OS" '[.employees[].ev[]] | length')" 0
+eq office-mgr-s3 "$(oq "$OS" '.managers[] | select(.session == "s3") | [.kind, .status] | @json')" '["execute","working"]'
+eq office-mgr-s1 "$(oq "$OS" '.managers[] | select(.session == "s1") | .kind')" chat
+eq office-task "$(oq "$OS" '[.msgs[] | select(.session == "s3" and .kind == "task") | [.from, .to, .text]] | @json')" '[["main","agent-owork","OTASKDESC"]]'
+eq office-report "$(oq "$OS" '[.msgs[] | select(.session == "s3" and .kind == "report") | [.from, .to, .text]] | @json')" '[["agent-owork","main","completed"]]'
+eq office-send "$(oq "$OS" '[.msgs[] | select(.kind == "send") | [.to, .text]] | @json')" '[["owork","OSENDSUM"],["owork",""]]'
+otx OBAD "$(at 5)" | omk obad 20 '{broken'; rc=0
+(cd "$tmp" && HOME=$H DASH_OFFICE_OUT=$OS bash "$wf/bin/dashboard.sh" "$P") > /dev/null || rc=$?
+eq office-bad-meta-rc "$rc" 0; eq office-bad-meta "$(oq "$OS" '[.employees[] | select(.id == "agent-obad")] | length')" 0
+# --serve: ev = last 40 events, newest first, with at/d/u/mid; never .command; tokens redacted by dashboard.jq redact
+wait_for 15 '[ "$(jq ".employees[] | select(.id == \"agent-owork\") | .ev | length" "$O" 2>/dev/null)" = 40 ]' || true
+W='.employees[] | select(.id == "agent-owork") | .ev'
+eq office-ev-40 "$(oq "$O" "$W | length")" 40; eq office-ev-order "$(oq "$O" "$W | [.[0].t, .[-1].t] | @json")" '["Read /OREAD","OEV11"]'
+eq office-d-unpaired "$(oq "$O" "$W | .[0].d")" null
+eq office-d-paired "$(oq "$O" "$W | .[] | select(.t == \"Bash OBASHDESC\") | .d")" 3.5
+eq office-d-text "$(oq "$O" "$W | .[] | select(.t == \"OEV47\") | [.d, .at, .mid] | @json")" "[1.25,\"$(at 52)\",\"mOEV47\"]"
+eq office-u "$(oq "$O" "$W | .[] | select(.t == \"OEV47\") | .u | @json")" '{"in":3,"out":4,"think":2,"cr":5,"cw5m":6,"cw1h":7}'
+for f in "$O" "$OS"; do for m in OFFCMDNEVER OPROMPTNEVER OSENDBODY ONOSUMBODY; do yes "office-never $m" "! grep -qF $m $f"; done; done
+red=$(jq -r "$(sed -n '/^def redact:/,/;$/p' "$wf/lib/dashboard.jq") [.employees[].ev[].t | redact] | join(\" \")" "$O")
+yes office-redact '[[ $red == *"OEV48 ***"* ]] && [[ $red != *OSECRET* ]] && [[ $red != *sk-ant* ]]'; yes office-render-ok '[ "$(fails)" = "$c0" ]'
+# Static mode (set -e on): a file name injecting "<mtime>\t<path>" (old code: bash arithmetic runs $(...)) and an unreadable subagents dir
+# -> rc 0, a page, no canary. z.jsonl exists in the cwd so the injected path would pass a readability check.
+otx OINJ "$(at 7)" > "$S/"$'agent-inj\nx[$(touch OCANARY)]\tz.jsonl'; : > "$tmp/z.jsonl"
+S4=$B/s4/subagents; mkdir -p "$S4"; otx OUNREAD "$(at 6)" > "$S4/agent-ou.jsonl"; chmod 000 "$S4"; rc=0
+(cd "$tmp" && HOME=$H bash "$wf/bin/dashboard.sh" "$P") > "$tmp/unread.html" 2>/dev/null || rc=$?
+chmod 700 "$S4"; [ "$(id -u)" != 0 ] || echo "NOTE: running as root, chmod 000 does not block reads: office-unreadable is not a real check"
+eq office-unreadable-rc "$rc" 0; yes office-unreadable-page '[ -s "$tmp/unread.html" ]'; yes office-no-inject '[ ! -e "$tmp/OCANARY" ]'
+
 # --- startup errors ---
 python3 -c 'import socket,time,sys; s=socket.socket(); s.bind(("127.0.0.1",0)); s.listen(); print(s.getsockname()[1], flush=True); time.sleep(60)' > "$tmp/busy" &
 bp=$!; pids+=("$bp"); wait_for 5 '[ -s "$tmp/busy" ]' || true
 rc=0; HOME=$H bash "$wf/bin/dashboard.sh" --serve --port "$(cat "$tmp/busy")" "$P" > /dev/null 2> "$tmp/err2" || rc=$?
 eq port-busy-rc "$rc" 1; yes port-busy-msg 'grep -q "in use" "$tmp/err2"'; kill "$bp" 2>/dev/null || true
 nopy=$tmp/nopy; mkdir "$nopy"
-for t in jq git sed grep cut sort mktemp head od tr date realpath cat cp ls rm sleep dirname readlink basename stat sha1sum mv chmod mkdir wc find env; do ln -s "$(command -v $t)" "$nopy/$t"; done
+for t in jq git sed grep cut sort mktemp head od tr date realpath cat cp ls rm sleep dirname readlink basename stat sha1sum mv chmod mkdir wc find env tail; do ln -s "$(command -v $t)" "$nopy/$t"; done
 rc=0; PATH=$nopy HOME=$H "$(command -v bash)" "$wf/bin/dashboard.sh" --serve --port "$port" "$P" > /dev/null 2> "$tmp/err3" || rc=$?
 eq nopy-rc "$rc" 1; yes nopy-msg 'grep -q python3 "$tmp/err3"'
 # server that dies at start: exit 1, message, no URL. Own session (its `kill 0` must not hit this test), own HOME (the first server still writes $live).

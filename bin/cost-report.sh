@@ -24,18 +24,18 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 # One run record per transcript file. `fromjson?` skips a half-written last line.
 summ_raw() { # file session agent desc main(true|false)
   # Time filter on message timestamps, fraction dropped so the string compare is exact; lines without one are kept.
-  jq -cR 'fromjson? // empty' "$1" | jq -cs -L "$lib" --arg s "$2" --arg a "$3" --arg d "$4" --argjson main "$5" --arg since "$since" --arg until "$until" \
+  jq -cR 'fromjson? // empty' "$1" | jq -cs -L "$lib" --arg s "$2" --arg a "$3" --arg d "$4" --argjson main "$5" --arg id "$(basename "$1" .jsonl)" --arg since "$since" --arg until "$until" \
     'include "pricing"; map(select((.timestamp | type) != "string" or (.timestamp | sub("\\.[0-9]+"; "")) as $t
-      | ($since == "" or $t >= $since) and ($until == "" or $t < $until))) | run_summary($main) | . + {session: $s, agent: $a, desc: $d}'
+      | ($since == "" or $t >= $since) and ($until == "" or $t < $until))) | run_summary($main) | . + {session: $s, agent: $a, desc: $d, id: $id}'
 }
 
-# DASH_CACHE=<dir>: reuse a transcript's summary while path/size/mtime/range/price files are unchanged (dashboard --serve).
+# DASH_CACHE=<dir>: reuse a transcript's summary while path/size/mtime/range/price files are unchanged (dashboard --serve); v2 = record format (bump when summ_raw fields change)
 hits=0; misses=0
 if [ -n "${DASH_CACHE:-}" ]; then umask 077; mkdir -p "$DASH_CACHE"; chmod 700 "$DASH_CACHE"; fi
 summ() {
   [ -n "${DASH_CACHE:-}" ] || { summ_raw "$@"; return; }
   local k c t
-  k=$(printf '%s\n' "$*" "$(stat -c '%s %y' "$1")" "$since" "$until" "$(stat -c %y "$lib/prices.json" "$lib/pricing.jq")" | sha1sum | cut -d' ' -f1)
+  k=$(printf '%s\n' v2 "$*" "$(stat -c '%s %y' "$1")" "$since" "$until" "$(stat -c %y "$lib/prices.json" "$lib/pricing.jq")" | sha1sum | cut -d' ' -f1)
   c=$DASH_CACHE/$k
   if [ -f "$c" ]; then hits=$((hits+1))
   else misses=$((misses+1)); t=$(mktemp "$DASH_CACHE/.tmp.XXXXXX"); summ_raw "$@" > "$t" || { rm -f "$t"; return 1; }; mv "$t" "$c"; fi

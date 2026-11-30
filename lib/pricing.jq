@@ -60,6 +60,10 @@ def run_summary($main):
       cw:  ($m | map(.message.usage.cache_creation_input_tokens // 0) | add),
       cr:  ($m | map(.message.usage.cache_read_input_tokens // 0) | add),
       out: ($m | map(.message.usage.output_tokens // 0) | add),
+      cw5m: ($m | map(.message.usage | .cache_creation.ephemeral_5m_input_tokens // .cache_creation_input_tokens // 0) | add),   # same precedence as msg_cost
+      cw1h: ($m | map(.message.usage.cache_creation.ephemeral_1h_input_tokens // 0) | add),
+      think: ($m | map(.message.usage.output_tokens_details.thinking_tokens // 0) | add),
+      tools: ($uses | length),
       usd: ($m | map(.timestamp as $ts | .message | msg_cost($ts)) | if any(.[]; . == null) then null else add end),
       usd_out: ($m | map(.timestamp as $ts | .message | msg_out_cost($ts)) | add),
       bash: ($uses | map(select(.name == "Bash")) | length),

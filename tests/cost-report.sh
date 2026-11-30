@@ -191,6 +191,12 @@ jq -e . >/dev/null <<<"$J" || { echo "FAIL: json invalid"; fail=1; }; n=$((n+1))
 eq "json keys" "$(jq -c 'keys' <<<"$J")" '["outcomes","project","runs","sessions","task_commits","unknown_price_runs","verdict"]'
 eq "json total = md total" "$(jq -r '[.runs[].usd // 0] | add' <<<"$J")" "$(cr "$P" | sed -n 's/^\*\*Total: \$\([0-9.]*\)\*\*.*/\1/p')"
 eq "json unknown 0" "$(jq .unknown_price_runs <<<"$J")" 0
+# token totals: 5m/1h cache writes (legacy cache_creation_input_tokens counts as 5m when the split is absent), thinking, tool uses, id
+jq -nc '{type:"assistant",timestamp:"2026-01-01T00:00:05Z",message:{id:"tk1",model:"claude-sonnet-5-5",usage:{output_tokens:50,output_tokens_details:{thinking_tokens:30},
+  cache_creation_input_tokens:999,cache_creation:{ephemeral_5m_input_tokens:100,ephemeral_1h_input_tokens:200}},content:[{type:"tool_use",name:"Read",id:"x",input:{}}]}},
+  {type:"assistant",timestamp:"2026-01-01T00:00:06Z",message:{id:"tk2",model:"claude-sonnet-5-5",usage:{output_tokens:5,cache_creation_input_tokens:7},
+  content:[{type:"tool_use",name:"Bash",id:"y",input:{}},{type:"tool_use",name:"Grep",id:"z",input:{}}]}}' >> "$B/sA.jsonl"
+eq "json token totals" "$(cr "$P" --json | jq -c '.runs[] | select(.session == "sA") | [.cw5m, .cw1h, .think, .tools, .id]')" '[107,200,30,3,"sA"]'
 eq "json --since" "$(cr "$P" --json --since 2026-01-02T00:00:00Z | jq '.runs | length')" 0
 # --- DASH_CACHE: same output as without, cold and warm ---
 nogen() { sed 's/^Generated .*//'; }
