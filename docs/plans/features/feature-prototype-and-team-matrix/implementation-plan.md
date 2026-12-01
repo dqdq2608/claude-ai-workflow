@@ -65,16 +65,16 @@ Contracts: feature-plan.md AC1–AC7, matrix table (AC3), prototyper spec (Propo
 - evidence: ./tests/cost-report.sh → PASS: 80 assertions; git diff --exit-code tests/golden → rc 0; self-review of diff OK
 
 ### T8 — active-plan hook reads only the header Status
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: []
 - files: [hooks/active-plan.sh, tests/active-plan.sh]
 - risk: low (SessionStart hint only; fixture-tested) → review: self
 - model: sonnet
 - acceptance: AC8. Line 24: a plan is active only if its first `Status:` line matches `Status:\**[[:space:]]*(Approved|In Progress)`. New fixture cases in tests/active-plan.sh: header `Status: Done` + body line `Status: Approved` → no `Active plan(s)`; header `Status: In Progress` → reported. Keep the hook's output text unchanged.
 - verify: `./tests/active-plan.sh`
-- attempts: 0/3
+- attempts: 1/3
 - findings: —
-- evidence: —
+- evidence: ./tests/active-plan.sh → all passed; self-review of diff OK
 
 ## Phase 2
 ### T6 — user docs + annotate overlapping report
@@ -103,5 +103,5 @@ Contracts: feature-plan.md AC1–AC7, matrix table (AC3), prototyper spec (Propo
 
 ## Phase gate log
 Gate (literal separate calls): `./tests/model-policy.sh`, `./tests/planning-policy.sh` (phase 2), `./tests/cost-report.sh`, `./tests/docs-check.sh`, `./tests/link-skills.sh`, `./tests/dashboard.sh`, `./tests/active-plan.sh`
-- Phase 1: —
+- Phase 1: model-policy OK; cost-report PASS 80; docs-check all passed; link-skills all passed; dashboard 122 passed; active-plan all passed
 - Phase 2: —

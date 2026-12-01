@@ -42,6 +42,14 @@ check pr-status-fails "$plan" "$p" startup
 rm "$t/fail"
 check compact "$plan" "$p" compact
 [ ! -e "$t/called" ] || { echo "FAIL [compact] pr-status was called"; fail=1; }
+# only the first Status: line (header) decides
+hp="$t/hdr"; mkdir -p "$hp/docs/plans"
+printf '# Plan\nPlan: ./feature-plan.md · Status: Done\n\n- task: Status: Approved\n' > "$hp/docs/plans/implementation-plan.md"
+check header-done-body-approved "" "$hp" compact
+printf '# Plan\nPlan: ./feature-plan.md · Status: In Progress\n' > "$hp/docs/plans/implementation-plan.md"
+check header-in-progress "$plan" "$hp" compact
+printf '# Plan\n**Status:** Approved\n' > "$hp/docs/plans/implementation-plan.md"
+check header-bold-approved "$plan" "$hp" compact
 # --- weekly price check (stub and PRICE_CHECK_SYNC are set up at the top)
 pf="$HOME/.claude/logs/price-diff.txt"; mkdir -p "${pf%/*}"
 : > "$t/list"
