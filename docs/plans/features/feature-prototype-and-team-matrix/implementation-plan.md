@@ -90,18 +90,18 @@ Contracts: feature-plan.md AC1–AC7, matrix table (AC3), prototyper spec (Propo
 - evidence: verify grep chain → pass; self-review of diff OK (Prototype as sub-bullet of §B step 1, matrix table in step 2)
 
 ### T7 — planning-policy regression test
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: [T1, T2, T3, T4, T6]
 - files: [tests/planning-policy.sh]
 - risk: low (test only) → review: self
 - model: sonnet
 - acceptance: AC7 per feature-plan Test Strategy rows AC1–AC4 and AC6, pattern of tests/model-policy.sh (`set -euo pipefail`, `bad()`, `grep -q`); includes the line-order check for `Prototype (optional)` and the negative greps for superseded wording in SKILL.md, PROTOCOL.md, CLAUDE.md.
 - verify: `./tests/planning-policy.sh`
-- attempts: 0/3
+- attempts: 1/3
 - findings: —
-- evidence: —
+- evidence: ./tests/planning-policy.sh → "OK: planning policy …"; self-review of script OK (failure branches not exercised by mutation)
 
 ## Phase gate log
 Gate (literal separate calls): `./tests/model-policy.sh`, `./tests/planning-policy.sh` (phase 2), `./tests/cost-report.sh`, `./tests/docs-check.sh`, `./tests/link-skills.sh`, `./tests/dashboard.sh`, `./tests/active-plan.sh`
 - Phase 1: model-policy OK; cost-report PASS 80; docs-check all passed; link-skills all passed; dashboard 122 passed; active-plan all passed
-- Phase 2: —
+- Phase 2: planning-policy OK; model-policy OK; cost-report PASS 80; docs-check all passed; link-skills all passed; dashboard 122 passed; active-plan all passed
