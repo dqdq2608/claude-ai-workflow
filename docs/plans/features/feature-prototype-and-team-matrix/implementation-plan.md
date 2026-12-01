@@ -17,16 +17,16 @@ Contracts: feature-plan.md AC1–AC7, matrix table (AC3), prototyper spec (Propo
 - evidence: verify → pass ("OK: model policy …"); self-review of diff OK
 
 ### T2 — feature-workflow SKILL: prototype step, matrix, amendment, UI split
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: []
 - files: [skills/feature-workflow/SKILL.md]
 - risk: high (workflow core: every future plan) → review: reviewer
 - model: sonnet
 - acceptance: AC1 (new step between §2 Explore and §4 Impact and design, renumber as needed), AC2, AC3 (only matrix copy in Stage 1 §5, replacing the three trigger bullets; Execute row points to `## Risk → review`; `S<n>` rule in §6; amendment rule once in Checkpoint C, critic before the user is asked), AC4 UI split in §6. Rewrite line 16 ("Do not ask the user during Stage 1 (except …)") to name both exceptions; do not append a note next to the old text. Keep the lines `tests/model-policy.sh` greps (implementer always runs on sonnet; reviewer `model: opus` … Core Domain or high-risk).
 - verify: `grep -q 'Prototype (optional)' skills/feature-workflow/SKILL.md && grep -q 'Prototype: skipped (' skills/feature-workflow/SKILL.md && grep -q '| Stage | Always | On trigger | Never |' skills/feature-workflow/SKILL.md && grep -q 'S<n>' skills/feature-workflow/SKILL.md && grep -q 'one view/component' skills/feature-workflow/SKILL.md && ! grep -q 'security-reviewer when relevant' skills/feature-workflow/SKILL.md && ./tests/model-policy.sh`
-- attempts: 0/3
-- findings: —
-- evidence: —
+- attempts: 1/3
+- findings: F1 [minor] skills/feature-workflow/SKILL.md:166 — Execute packet step does not repeat "+ prototype.html when task implements prototyped UI" (steps 3, 7 already require it) · class: doc-gap · status: follow-up; F2 [minor] SKILL.md:268-283 — feature-plan structure does not name the section for `Prototype: skipped (…)` · class: doc-gap · status: follow-up
+- evidence: reviewer (opus) verified; verify → pass ("OK: model policy …"). Note: new step 3 renumbered Stage 1: matrix is in step 6 (Reviews), S<n>/UI split in step 7 (Build)
 
 ### T3 — PROTOCOL + global policy: allowed prototype touchpoint, defer triggers
 - owner: implementer · status: pending
