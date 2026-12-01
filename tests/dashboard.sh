@@ -63,9 +63,15 @@ mkdir -p "$L/bench/x"; printf 'x\ty\tz\t%s\th\tmain\tclean\n' "$L/bench/x" >> "$
 printf 'x\ty\tz\t%s\th\tmain\tclean\n' "$tmp/gone_dir" >> "$L/workflow-version.log"
 printf 'a b proj_a x in=1 out=1 $99999 5s T1\n' > "$L/agents.log"
 printf '{"type":"system","subtype":"init","cwd":"/STATICLOGMARK"}\n' > "$L/exec/sA.jsonl"; echo STATICLOGMARK >> "$L/agents.log"
-html=$tmp/out.html; J=$tmp/od.json
+html=$tmp/out.html; full=$tmp/full.html; J=$tmp/od.json
 dash() { (cd "$tmp" && HOME=$H DASH_NOW=2026-02-01T00:00:00Z bash "$wf/bin/dashboard.sh" "$@"); }
-dash > "$html" || { echo "FAIL: exit code"; fail=1; }
+# The page without the vendored three.js (<script id=three>): grep asserts about the office's own markup/JS must not see the library.
+nothree() { LC_ALL=C awk 'BEGIN{RS="\001"} {i=index($0,"<script id=three>"); if(!i){printf "%s",$0; next} r=substr($0,i); j=index(r,"</script>"); printf "%s%s",substr($0,1,i-1),substr(r,j+9)}' "$1"; }
+# Every inline non-JSON <script> of page $1 -> $2/s<i>.js; prints the count (node only).
+scripts() { node -e 'const fs=require("fs"),h=fs.readFileSync(process.argv[1],"utf8"),re=/<script(?![^>]*application\/json)[^>]*>([\s\S]*?)<\/script>/g;let m,i=0;
+  while((m=re.exec(h)))fs.writeFileSync(process.argv[2]+"/s"+(++i)+".js",m[1]);console.log(i)' "$1" "$2"; }
+dash > "$full" || { echo "FAIL: exit code"; fail=1; }
+nothree "$full" > "$html"
 od "$html" > "$J"
 
 # Old views are gone (O0).
@@ -76,7 +82,16 @@ n=$((n+1)); grep -qE '<div id=lb><script type=application/json id=od>[^<]*</scri
 o_lb=$(grep -bo 'id=lb' "$html" | cut -d: -f1)
 for t in id=list id=stage id=panel; do o=$(grep -bo "$t" "$html" | head -1 | cut -d: -f1); n=$((n+1)); [ "$o" -lt "$o_lb" ] || { echo "FAIL: $t inside/after #lb"; fail=1; }; done
 eq od-parses "$(q type)" object; eq static-live "$(q .live)" false
-eq scripts "$(grep -o '<script' "$html" | wc -l)" 2
+eq scripts "$(grep -o '<script' "$full" | wc -l)" 3
+# O3-O10: three.js inlined once, outside #lb, by bin/dashboard.sh; one renderer; no-WebGL branch; scene from primitives with hand-written controls.
+n=$((n+1)); grep -qF -- '--rawfile three "$lib/vendor/three.min.js"' "$repo/bin/dashboard.sh" || { echo "FAIL: dashboard.sh does not pass --rawfile three"; fail=1; }
+eq three-once "$(grep -o 'Copyright 2010-2023 Three.js Authors' "$full" | wc -l)" 1
+eq renderer-once "$(grep -o 'new THREE.WebGLRenderer' "$full" | wc -l)" 1
+o3=$(grep -bo '<script id=three>' "$full" | cut -d: -f1); n=$((n+1)); [ -n "$o3" ] && [ "$o3" -gt "$(grep -bo 'id=lb' "$full" | cut -d: -f1)" ] || { echo "FAIL: three.js not after #lb"; fail=1; }
+ok no-webgl "catch(x){S=null;CV.style.display='none';document.getElementById('nogl').hidden=false}"; ok no-webgl-msg 'id=nogl hidden'
+for t in 'id=cv' 'fillText' 'CapsuleGeometry' 'Raycaster' "addEventListener('wheel'" "'pointermove'" 'setAnimationLoop' "prefers-reduced-motion: reduce" "'Thang máy'" "'khu nghỉ'" \
+  'STAY=600000' 'LMAX=6' '// shortcut: ' "'đã rời toà nhà'" 'Giao tiếp' 'id=feedl' 'LineDashedMaterial' "✓ '+usd(" 'S.apply()' "mode=p.mgr?'rest':'cheer'"; do ok scene "$t"; done
+no orbit OrbitControls; no three-cdn 'cdn.jsdelivr'
 # Floors: one per project, bench and missing cwds skipped.
 eq floors "$(q '.floors | length')" 3; no bench-cwd "$L/bench/x"; no missing-cwd gone_dir
 eq floor-quote "$(q '[.floors[].project | select(endswith("q\"uote"))] | length')" 1; no raw-quote 'q"uote'
@@ -101,9 +116,17 @@ eq unknown-price "$(q '.floors[].people[] | select(.desc == "T3 mystery") | .r.u
 for t in "el('button','row')" "setAttribute('aria-pressed'" "setAttribute('aria-label'" "e.key!=='Escape'" "b.focus()" 'function office()' 'textContent' "'Đã xong ('" 'Quản lý' 'Planning' 'Implement' 'Review' "'⏱ đang chạy '" "'—'" 'Kết quả' 'Phiên kết thúc' 'Cache write 1h'; do ok js "$t"; done
 no innerHTML innerHTML; n=$((n+1)); ! grep -qE 'setInterval|fetch\(|id=st>' "$html" || { echo "FAIL: static polling"; fail=1; }
 if command -v node >/dev/null; then
-  awk '/<\/script><\/div><script>/{p=1;sub(/.*<\/script><\/div><script>/,"")} p{if(sub(/<\/script>.*/,"")){print;exit}print}' "$html" > "$tmp/o.js"
-  n=$((n+1)); [ -s "$tmp/o.js" ] && node --check "$tmp/o.js" 2>/dev/null || { echo "FAIL: office JS does not parse"; fail=1; }
-fi
+  mkdir "$tmp/js"; eq inline-scripts "$(scripts "$full" "$tmp/js")" 2   # three.js + office JS
+  for f in "$tmp"/js/s*.js; do n=$((n+1)); node --check "$f" 2>/dev/null || { echo "FAIL: inline script ${f##*/} does not parse"; fail=1; }; done
+  # O7: a task main -> agent-x and its report back show as log lines at both ends; another session's manager sees neither.
+  ml=$(node -e 'const s=require("fs").readFileSync(process.argv[1],"utf8"),i=s.indexOf("function msgLines"),src=s.slice(i,s.indexOf("\n return a}",i)+11);
+    const msgLines=new Function(src+";return msgLines")(),lab=(id,ss)=>id==="main"?"★ Execute":id,
+      M={id:"S1",mgr:true,sess:"S1"},E={id:"agent-x",mgr:false,sess:"S1"},O={id:"S2",mgr:true,sess:"S2"},
+      msgs=[{session:"S1",at:"2026-01-01T00:00:00Z",from:"main",to:"agent-x",kind:"task",text:"do it"},{session:"S1",at:"2026-01-01T00:01:00Z",from:"agent-x",to:"main",kind:"report",text:"done"}];
+    console.log(JSON.stringify([M,E,O].map(p=>msgLines(p,msgs,lab).map(l=>l.t+"@"+l.at+"/"+l.d))))' "$tmp/js/s2.js")
+  eq msg-lines "$ml" '[["→ agent-x: do it@2026-01-01T00:00:00Z/-1","← agent-x báo cáo: done@2026-01-01T00:01:00Z/-1"],["← ★ Execute giao: do it@2026-01-01T00:00:00Z/-1","→ ★ Execute: done@2026-01-01T00:01:00Z/-1"],[]]'
+else echo "NOTE: node not found, inline <script> syntax and msg log lines not checked"; fi
+ok msg-panel 'msgLines(p,D.msgs,nm)'
 # Self-contained, design.
 n=$((n+1)); ! grep -qiE 'https?://|(href|src)=' "$html" || { echo "FAIL: external ref"; fail=1; }
 for t in '@media(max-width:1200px)' '@media(max-width:720px)' 'prefers-color-scheme:dark' 'prefers-reduced-motion' ':focus-visible' 'tabular-nums'; do ok design "$t"; done
@@ -125,8 +148,12 @@ off=$(jq -nc --arg s "$SEC" '{now: 1000, managers: [], msgs: [{session: "s", at:
     ev: [{t: ("</script><b>E1 " + $s), mid: "m1", u: {in: 1, out: 2}, at: "2026-01-01T00:00:00Z", d: null},
          {t: "E2", mid: "m1", u: {in: 1, out: 2}, at: "2026-01-01T00:00:00Z", d: 1}, {t: "E3", mid: "m2", u: {in: 3, out: 4}, at: null, d: -1}]}]}')
 lj() { jq -nr --argjson projects '[[{"dir":"/p","report":null}]]' --argjson prices '[[]]' --argjson logs '[]' --argjson office "[$off]" \
-  --arg now x --arg since '' --arg live "$1" -f "$wf/lib/dashboard.jq"; }
+  --rawfile three "$wf/lib/vendor/three.min.js" --arg now x --arg since '' --arg live "$1" -f "$wf/lib/dashboard.jq"; }
 lj 1 > "$html"; od "$html" > "$J"
+if command -v node >/dev/null; then   # live page: three.js + office JS + poll JS
+  mkdir "$tmp/lj"; eq lj-scripts "$(scripts "$html" "$tmp/lj")" 3
+  for f in "$tmp"/lj/s*.js; do n=$((n+1)); node --check "$f" 2>/dev/null || { echo "FAIL: live inline script ${f##*/} does not parse"; fail=1; }; done
+fi
 no lj-raw '</script><b>'; eq lj-text "$(q '.floors[0].people[0].ev[0].t')" '</script><b>E1 token=***'; no lj-secret abc123SECRET
 eq lj-mid "$(q '[.floors[0].people[0].ev[] | .u != null] | @json')" '[true,false,true]'
 eq lj-fin "$(q '.floors[0].people[0].fin | length')" 400; eq lj-msg "$(q '.msgs[0].text')" '</script>MSG'

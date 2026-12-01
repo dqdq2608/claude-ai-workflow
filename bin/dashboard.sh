@@ -163,7 +163,7 @@ render() { # whole page to stdout. Called from `if` (set -e is off there): every
   [ -s "$tmp/office.json" ] || echo '{"employees":[],"managers":[],"msgs":[]}' > "$tmp/office.json" || return
   if ls "$tmp"/p*.json >/dev/null 2>&1; then jq -s . "$tmp"/p*.json > "$tmp/projects.json" || return; else echo '[]' > "$tmp/projects.json" || return; fi
 
-  jq -nr --slurpfile projects "$tmp/projects.json" --slurpfile prices "$lib/prices.json" \
+  jq -nr --slurpfile projects "$tmp/projects.json" --slurpfile prices "$lib/prices.json" --rawfile three "$lib/vendor/three.min.js" \
     --slurpfile logs "$tmp/logs.json" --slurpfile office "$tmp/office.json" --arg now "${DASH_NOW:-$(date -u +%FT%TZ)}" --arg since "$since" --arg live "$serve" \
     -f "$lib/dashboard.jq" || rc=$?
   rm -rf "$tmp"; return $rc

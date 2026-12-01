@@ -176,9 +176,9 @@ Steps:
 ## Phase 3
 
 ### T4b — 3D scene with three.js
-- owner: implementer · status: pending
+- owner: implementer · status: verified (a1 was blocked: needed `tests/dashboard-serve.sh` — static-no-polling greps `fetch(` incl. three.min.js; nopy-static `| grep -q` SIGPIPE on a 640 KB page → Checkpoint C → user chose A: add it, test-only fix of those 2 asserts)
 - depends_on: [T2, T4a]
-- files: [lib/dashboard.jq, bin/dashboard.sh, tests/dashboard.sh]
+- files: [lib/dashboard.jq, bin/dashboard.sh, tests/dashboard.sh, tests/dashboard-serve.sh (added at Checkpoint C, user option A; test-only, 2 asserts)]
 - risk: high (inlines third-party JS into the token page) → review: reviewer
 - model: sonnet
 - acceptance:
@@ -225,12 +225,15 @@ Steps:
     - no external ref.
   - **Manual Finish checklist (feature-plan):** camera, picking, swap persistence, no-WebGL fallback.
 - verify: `./tests/dashboard.sh`
-- attempts: 0/3
-- findings: —
-- evidence: —
+- attempts: 2/3
+- findings:
+  - F1 [blocker] lib/dashboard.jq:323 — O7 "log lines at both ends" missing: renderPanel shows only p.ev; msgs never become `→ <to>: text` / `← <from>: text` lines (prototype.html:540-541); no test · class: acceptance item not implemented · status: resolved (labels `★ Execute|Chat giao` via nm() instead of the prototype's literal `★ main giao`)
+  - F2 [minor] tests/dashboard-serve.sh:73 — a third assert (`live-js`) was also moved from a pipe to a file: same SIGPIPE fix, equally strict. Main's packet asked to audit and fix such pipes · status: resolved (in packet scope)
+  - F3 [minor] lib/dashboard.jq:229 — done-while-walking starts the lounge route from the seat (cuts through walls); a pinch→one-finger orbit jump · class: cosmetic animation · status: follow-up
+- evidence: a2 — `./tests/dashboard.sh` → 122 passed (incl. node --check of inline scripts, msgLines node test); dashboard-serve 180 passed; reviewer (opus) verified. Inlined three.js byte-identical to lib/vendor (cmp); one renderer; swap by id; WebGL try/catch fallback. Manual browser checklist (camera, picking, swap persistence, no-WebGL fallback) not yet done: user, at Finish.
 
 ## Phase gate log
 Each gate is a literal call, no loop: `./tests/model-policy.sh`, `./tests/dashboard.sh`, `./tests/dashboard-serve.sh`, `./tests/docs-check.sh`.
 - Phase 1: model-policy OK · dashboard 78 passed · dashboard-serve 187 passed · docs-check all passed · cost-report 70 passed (working tree incl. uncommitted T2). T2 commit blocked by gitleaks (false positive `shadow_pass.value=` in three.min.js) → Checkpoint C → user chose B: `.gitleaks.toml` extends `hooks/gitleaks.toml` and allowlists `^lib/vendor/`.
 - Phase 2: model-policy OK · dashboard 86 passed · dashboard-serve 180 passed · docs-check all passed · cost-report 70 passed.
-- Phase 3: —
+- Phase 3: model-policy OK · dashboard 122 passed · dashboard-serve 180 passed · docs-check all passed · cost-report 70 passed · `sha256sum -c lib/vendor/SHA256SUMS` OK.

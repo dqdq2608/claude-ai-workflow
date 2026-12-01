@@ -70,7 +70,7 @@ for p in '/../' '/%2e%2e/' '/..%2f..%2fetc/passwd' '/sub/' '/../dashboard-cache/
   yes "blocked $p" '[[ $(code "$base$p?k=$tok") =~ ^(403|404)$ ]]'
 done
 yes loopback-only 'ss -ltn "sport = :$port" | grep -q "127.0.0.1:$port" && ! ss -ltn "sport = :$port" | grep -qE "(0.0.0.0|\*|\[::\]):$port"'
-yes live-js 'curl -s --noproxy "*" "$url" | grep -q setInterval'
+yes live-js 'curl -s --noproxy "*" "$url" > "$tmp/live.html" && grep -q setInterval "$tmp/live.html"'
 yes headers '[ "$(curl -s --noproxy "*" -D - -o /dev/null "$url" | tr -d "\r" | grep -cxE "Referrer-Policy: no-referrer|X-Content-Type-Options: nosniff|Cache-Control: no-store")" = 3 ]'
 yes server-in-group 'pgrep -g "$pid" -f dashboard-server.py >/dev/null'
 yes token-not-in-argv '! for q in $(pgrep -g "$pid"); do cat "/proc/$q/cmdline" 2>/dev/null; done | grep -qaF "$tok"'
@@ -104,7 +104,10 @@ t1=$(total); export t1; sed 's/"output":40/"output":60/' "$tmp/prices.ok" > "$wf
 wait_for 10 '[ "$(total)" != "$t1" ]' || true; yes recovers '[ "$(total)" != "$t1" ]'
 wait_for 10 no_tmp || true; yes no-tmp no_tmp
 (cd "$tmp" && HOME=$H bash "$wf/bin/dashboard.sh" "$P") > "$tmp/static.html"
-yes static-no-polling '! grep -qE "setInterval|fetch\(|id=st>" "$tmp/static.html"'
+# three.min.js (inlined as <script id=three>) contains fetch(; check the page without it.
+nothree() { LC_ALL=C awk 'BEGIN{RS="\001"} {i=index($0,"<script id=three>"); if(!i){printf "%s",$0; next} r=substr($0,i); j=index(r,"</script>"); printf "%s%s",substr($0,1,i-1),substr(r,j+9)}' "$1"; }
+nothree "$tmp/static.html" > "$tmp/static-nothree.html"
+yes static-no-polling '! grep -qE "setInterval|fetch\(|id=st>" "$tmp/static-nothree.html"'
 
 # --- Manager panels: exec/*.jsonl (10 newest) of a session, --serve only. Secret-shaped fixtures are concatenated so gitleaks does not flag this file. ---
 # Every fixture exec log gets a main transcript of the same session (so the project has a manager for it). Fixtures are built in a staging dir and moved in at once.
@@ -244,7 +247,7 @@ cp "$wf/lib/dashboard-server.py" "$tmp/srv.ok"; echo 'import sys; sys.exit(1)' >
 mkdir "$tmp/h2"; rc=0; HOME=$tmp/h2 python3 -c 'import os,sys; os.setsid(); os.execvp("bash", ["bash"] + sys.argv[1:])' "$wf/bin/dashboard.sh" --serve --port "$(freeport)" "$P" > "$tmp/out4" 2> "$tmp/err4" || rc=$?
 cp "$tmp/srv.ok" "$wf/lib/dashboard-server.py"
 eq dead-server-rc "$rc" 1; yes dead-server-msg 'grep -q "did not start" "$tmp/err4"'; eq dead-server-no-url "$(cat "$tmp/out4")" ""
-yes nopy-static 'PATH=$nopy HOME=$H "$(command -v bash)" "$wf/bin/dashboard.sh" "$P" | grep -q "<title>Agent Office"'
+yes nopy-static 'PATH=$nopy HOME=$H "$(command -v bash)" "$wf/bin/dashboard.sh" "$P" > "$tmp/nopy.html" && grep -q "<title>Agent Office" "$tmp/nopy.html"'
 
 # --- cleanup: stop the first server, then SIGINT / SIGTERM / SIGHUP each leave nothing behind ---
 kill -TERM -- "-$pid" 2>/dev/null || true
