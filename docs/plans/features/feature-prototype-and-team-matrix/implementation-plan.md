@@ -29,16 +29,16 @@ Contracts: feature-plan.md AC1–AC7, matrix table (AC3), prototyper spec (Propo
 - evidence: reviewer (opus) verified; verify → pass ("OK: model policy …"). Note: new step 3 renumbered Stage 1: matrix is in step 6 (Reviews), S<n>/UI split in step 7 (Build)
 
 ### T3 — PROTOCOL + global policy: allowed prototype touchpoint, defer triggers
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: []
 - files: [skills/planning-team/PROTOCOL.md, CLAUDE.md]
 - risk: high (global policy for all projects) → review: reviewer
 - model: sonnet
 - acceptance: PROTOCOL §1 and §3 rewritten: planning asks nothing except the no-deliverable question and the `/feature-workflow` prototype review (≤ 3 rounds, only when its trigger fires); §2 `feature` "security-reviewer when relevant" → "security-reviewer per the calling skill's triggers"; §5 keeps "one rewrite" text. CLAUDE.md lines 69, 79 ("no mid-planning questions") and 88 ("Planning does not stop to ask") rewritten to name the prototype exception. Superseded phrases removed, not annotated.
 - verify: `! grep -q 'security-reviewer when relevant' skills/planning-team/PROTOCOL.md && ! grep -q 'The user prompts once' skills/planning-team/PROTOCOL.md && grep -q 'prototype' skills/planning-team/PROTOCOL.md && grep -q 'one rewrite' skills/planning-team/PROTOCOL.md && grep -c 'prototype' CLAUDE.md | grep -qv '^0$' && ./tests/model-policy.sh`
-- attempts: 0/3
-- findings: —
-- evidence: —
+- attempts: 1/3
+- findings: F3 [minor] CLAUDE.md:69 — `project` profile line names the `/feature-workflow` prototype exception, which cannot fire in /project-init · class: wording · status: follow-up; F4 [minor] skills/planning-team/PROTOCOL.md:18 — §3 heading still "No mid-planning questions" while body lists two touchpoints · class: wording · status: follow-up
+- evidence: reviewer (opus) verified; verify → pass ("OK: model policy …")
 
 ### T4 — implementer ranged reads
 - owner: implementer · status: pending
