@@ -98,3 +98,5 @@ Diagram vừa để giải thích thiết kế, vừa là **bản đồ code** �
 - Task nào thêm/xoá/đổi tên container hoặc quan hệ thì phải cập nhật diagram + code map; `architect-reviewer` coi bản đồ sai với code là một finding.
 
 Quy tắc vẽ: `skills/architecture-review/diagrams.md` (rút gọn từ softaworks/agent-toolkit `c4-architecture`, MIT). Chỉ đọc khi vẽ hoặc review, không có skill thường trực.
+
+Xem agent đang chạy dưới dạng văn phòng 3D: [docs/dashboard.md](dashboard.md).
