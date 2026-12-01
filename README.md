@@ -119,5 +119,6 @@ Việc nhỏ (bug cục bộ, typo, config đơn giản) không cần workflow, 
 | [docs/rules.md](docs/rules.md) | Quy tắc thực thi: vòng đời task, review độc lập, song song, mẫu task, commit/push/PR, lessons, lưu ý |
 | [docs/hooks-sandbox.md](docs/hooks-sandbox.md) | Các hook bảo vệ (sleep, git-guard, khởi động session) và sandbox, kèm cách cài |
 | [docs/cost.md](docs/cost.md) | Log agent, cost report, `/cost-review`, benchmark |
+| [docs/dashboard.md](docs/dashboard.md) | Dashboard "văn phòng agent": chạy tĩnh/`--serve`, đọc màn hình, xử lý sự cố, riêng tư |
 | [docs/cost-model.md](docs/cost-model.md) | Mô hình chi phí tài nguyên: Gate 0–4, Change impact, công thức, hạn chế |
 | [docs/changes/](docs/changes/) | Báo cáo từng đợt thay đổi workflow |
