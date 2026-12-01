@@ -22,7 +22,7 @@ Script in ra URL dạng `http://127.0.0.1:<port>/?k=<token>`. Mở đúng URL đ
 
 ## Đọc màn hình
 
-> Ảnh minh hoạ (dữ liệu mẫu) chưa có: `docs/images/dashboard-overview.png`
+![Tổng quan: tầng shop-api, 4 phòng và danh sách nhân viên (dữ liệu mẫu)](images/dashboard-overview.png)
 
 - **Tầng:** mỗi project là một tầng. Nút tầng ở đầu cột trái; bấm để đổi tầng.
 - **4 phòng:** `Quản lý` (mỗi session có một quản lý là agent chính: `★ Execute` với phiên headless, `★ Chat` với phiên chat), `Planning` (critic, architect, test-strategist, Plan, Explore…), `Implement` (implementer, runner), `Review` (reviewer, security-reviewer). Avatar đi lại trong phòng, phong bì bay giữa các agent khi chúng nhắn tin cho nhau.
@@ -30,7 +30,7 @@ Script in ra URL dạng `http://127.0.0.1:<port>/?k=<token>`. Mở đúng URL đ
 - **Panel chi tiết** (cột phải): bấm một người trong danh sách hoặc trong cảnh 3D để xem loại agent, model, trạng thái, `$` và bảng token (Input, Output, Cache read, Cache write 5m/1h, tổng). Agent đã xong có thêm thẻ **Kết quả** (verdict, tổng `$`, tổng thời gian, giờ bắt đầu/xong, số lượt gọi API và tool call).
 - **Esc** đóng panel.
 
-> Ảnh minh hoạ (dữ liệu mẫu) chưa có: `docs/images/dashboard-panel.png`
+![Panel chi tiết của một reviewer đã xong, có thẻ Kết quả (dữ liệu mẫu)](images/dashboard-panel.png)
 
 ## Tĩnh và `--serve` khác nhau thế nào
 
@@ -50,7 +50,9 @@ Script in ra URL dạng `http://127.0.0.1:<port>/?k=<token>`. Mở đúng URL đ
 - [ ] Tắt WebGL (Firefox: `about:config` → `webgl.disabled = true`): cảnh 3D ẩn, hiện thông báo "Trình duyệt không bật WebGL…", danh sách và panel vẫn dùng được.
 - [ ] Thu cửa sổ còn dưới 600px: bố cục thành một cột (cảnh, danh sách, panel), khung tin nhắn ẩn.
 
-> Ảnh minh hoạ (dữ liệu mẫu) chưa có: `docs/images/dashboard-nowebgl.png`, `docs/images/dashboard-narrow.png`
+![Không có WebGL: chỉ còn danh sách và panel](images/dashboard-nowebgl.png)
+
+![Màn hình hẹp dưới 600px: một cột](images/dashboard-narrow.png)
 
 ## Xử lý sự cố
 
