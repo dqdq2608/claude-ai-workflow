@@ -1,5 +1,5 @@
 # Agent Office — Implementation Plan
-Plan: ./feature-plan.md · Status: Approved
+Plan: ./feature-plan.md · Status: Done
 Prototype: ./prototype.html (v7; the look and JS structure for T4a/T4b; its data is example data)
 Branch: feat/agent-office (stacked on feat/workflow-dashboard; PR base = feat/workflow-dashboard)
 Steps:

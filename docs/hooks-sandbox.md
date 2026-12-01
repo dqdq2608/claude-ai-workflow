@@ -36,7 +36,7 @@ Hook `hooks/git-guard.sh` (`PreToolUse`, matcher `Bash`):
 | `git add -A\|--all\|-u\|.`, `git commit -a` | Bị chặn: stage file theo tên |
 | `gh pr create` (base từ `--base`/`-B`, mặc định `origin/HEAD` hoặc `main`) | Chạy `git fetch origin`; nhánh đang sau `origin/<base>` → bị chặn, nhắc rebase (sau squash merge: `rebase --onto`) rồi push `--force-with-lease`. Không có `origin` hoặc base không có trên origin → cho chạy |
 | `git push -u origin feat`, `git merge` trên nhánh feature, `git merge --abort` | Cho chạy |
-| `git commit` (quét phần đã stage), `git push` (quét các commit chưa có trên remote nào) | Chạy `gitleaks`; thấy secret → chặn, in rule/file/dòng (secret bị che). Chưa cài gitleaks → chặn. Repo có `.gitleaks.toml` riêng thì dùng file đó, không thì dùng `hooks/gitleaks.toml` (rule mặc định + mật khẩu DB, URL có user:pass, file `.env`; `.env.example` được phép) |
+| `git commit` (quét phần đã stage), `git push` (quét các commit chưa có trên remote nào) | Chạy `gitleaks`; thấy secret → chặn, in rule/file/dòng (secret bị che). Chưa cài gitleaks → chặn. Repo có `.gitleaks.toml` riêng thì dùng file đó (repo này có một file kế thừa `hooks/gitleaks.toml`, chỉ bỏ qua `lib/vendor/`), không thì dùng `hooks/gitleaks.toml` (rule mặc định + mật khẩu DB, URL có user:pass, file `.env`; `.env.example` được phép) |
 
 Quét secret cần `gitleaks`: `brew install gitleaks` (hoặc tải binary từ GitHub releases). Hạn chế: `git add f && git commit` trong cùng một lệnh thì lúc commit hook chưa thấy `f`, nhưng bước push vẫn bắt được. Nếu secret đã lỡ được push lên trước đó thì phải đổi key đó; hook chỉ chặn secret mới.
 

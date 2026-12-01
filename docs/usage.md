@@ -49,7 +49,7 @@ cd existing-project && claude
 4. **Execute:** mặc định sau khi duyệt, Main commit plan rồi nhắc bạn `/clear` → `/model sonnet` → `tiếp tục — headless Execute` (chạy trực tiếp, xem mục "Làm tiếp sau khi dừng"). Muốn chạy nền thì Main chạy `claude -p --model sonnet --permission-mode auto --session-id <uuid> --output-format stream-json --verbose "tiếp tục — headless Execute ..." < /dev/null`. Log ở `~/.claude/logs/exec/`. Dòng cuối của session con là `HANDOFF: done|checkpoint|blocked|failed`. Main chuyển checkpoint cho bạn rồi cho session con chạy tiếp bằng `--resume`. Mỗi milestone là một session mới. Nếu không chạy được headless: `/clear`, `/model sonnet`, rồi `tiếp tục — headless Execute`.
    - Các implementer chạy song song theo phase.
    - Task rủi ro cao qua reviewer, thêm security-reviewer khi liên quan bảo mật.
-   - Task bị reject 2 lần thì Main chạy triage: chỉ finding `plan-change` hỏi bạn, còn lại tự xử lý; lần 3 dùng Opus.
+   - Task bị reject 2 lần thì Main chạy triage: chỉ finding `plan-change` hỏi bạn, còn lại tự xử lý; lần 3 implementer vẫn chạy Sonnet.
    - Cuối mỗi phase chạy build và toàn bộ test (phase gate).
    - **Checkpoint C:** gặp sự cố thì hỏi bạn.
 5. Claude báo cáo kết quả kèm bằng chứng. Khi Finish, Main tự cập nhật roadmap trong `plan.md` (tick bước đã xong, thêm follow-up, chỉnh bước sau) và liệt kê mọi thay đổi trong báo cáo; bạn xem lại trong diff của PR. Sau `gh pr create`, Main theo dõi CI và tự sửa lỗi CI/conflict (tối đa 2 lần, rồi hỏi bạn); không bao giờ merge.
@@ -82,7 +82,7 @@ Quyết định quan trọng phải nằm trong file plan, vì `/clear` xoá l�
 | Execute plan đã duyệt | Sonnet, session headless do Main mở (`claude -p --model sonnet`) |
 | Explore quét code ban đầu | Haiku. Main tự đọc lại file quan trọng trước khi quyết định |
 | `runner`: nhiều lệnh lặt vặt hoặc output dài thay Main (git check khi Resume, env/data check) | Haiku |
-| `implementer` | Sonnet. Opus ở lần 2 của task high-risk và ở lần 3 (mọi task) |
+| `implementer` | Sonnet ở mọi lần thử (kể cả lần 3 và docs sync ở Finish); `tests/model-policy.sh` giữ quy tắc này |
 | `reviewer`, `security-reviewer` | Opus cho Core Domain/high-risk |
 | `architect-reviewer` | Opus |
 | `test-strategist` | Sonnet |
