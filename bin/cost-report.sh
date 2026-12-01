@@ -6,9 +6,10 @@
 # Needs jq. Reads ~/.claude/projects/<encoded project path>/ — makes no API calls.
 set -euo pipefail
 lib="$(cd "$(dirname "$(readlink -f "$0")")/../lib" && pwd)"
-pd=.; since=""; until=""
+pd=.; since=""; until=""; fmt=md   # --json: same data as one JSON object
 while [ $# -gt 0 ]; do
   case "$1" in
+    --json) fmt=json; shift ;;
     --since|--until) [ $# -ge 2 ] || { echo "$1 needs a time" >&2; exit 2; }
       t=$(date -u -d "$2" +%FT%TZ) || { echo "bad time for $1: $2" >&2; exit 2; }
       if [ "$1" = --since ]; then since=$t; else until=$t; fi; shift 2 ;;
@@ -21,11 +22,25 @@ base="$HOME/.claude/projects/$(printf '%s' "$dir" | sed 's|[^A-Za-z0-9]|-|g')"  
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
 # One run record per transcript file. `fromjson?` skips a half-written last line.
-summ() { # file session agent desc main(true|false)
+summ_raw() { # file session agent desc main(true|false)
   # Time filter on message timestamps, fraction dropped so the string compare is exact; lines without one are kept.
-  jq -cR 'fromjson? // empty' "$1" | jq -cs -L "$lib" --arg s "$2" --arg a "$3" --arg d "$4" --argjson main "$5" --arg since "$since" --arg until "$until" \
+  jq -cR 'fromjson? // empty' "$1" | jq -cs -L "$lib" --arg s "$2" --arg a "$3" --arg d "$4" --argjson main "$5" --arg id "$(basename "$1" .jsonl)" --arg since "$since" --arg until "$until" \
     'include "pricing"; map(select((.timestamp | type) != "string" or (.timestamp | sub("\\.[0-9]+"; "")) as $t
-      | ($since == "" or $t >= $since) and ($until == "" or $t < $until))) | run_summary($main) | . + {session: $s, agent: $a, desc: $d}'
+      | ($since == "" or $t >= $since) and ($until == "" or $t < $until))) | run_summary($main) | . + {session: $s, agent: $a, desc: $d, id: $id}'
+}
+
+# DASH_CACHE=<dir>: reuse a transcript's summary while path/size/mtime/range/price files are unchanged (dashboard --serve); v2 = record format (bump when summ_raw fields change)
+hits=0; misses=0
+if [ -n "${DASH_CACHE:-}" ]; then umask 077; mkdir -p "$DASH_CACHE"; chmod 700 "$DASH_CACHE"; fi
+summ() {
+  [ -n "${DASH_CACHE:-}" ] || { summ_raw "$@"; return; }
+  local k c t
+  k=$(printf '%s\n' v2 "$*" "$(stat -c '%s %y' "$1")" "$since" "$until" "$(stat -c %y "$lib/prices.json" "$lib/pricing.jq")" | sha1sum | cut -d' ' -f1)
+  c=$DASH_CACHE/$k
+  if [ -f "$c" ]; then hits=$((hits+1))
+  else misses=$((misses+1)); t=$(mktemp "$DASH_CACHE/.tmp.XXXXXX"); summ_raw "$@" > "$t" || { rm -f "$t"; return 1; }; mv "$t" "$c"; fi
+  echo "$k" >> "$DASH_CACHE/used"   # dashboard --serve prunes entries missing from this list after each tick
+  cat "$c"
 }
 
 {
@@ -40,6 +55,7 @@ summ() { # file session agent desc main(true|false)
     done
   done
 } > "$tmp/runs.jsonl"
+[ -z "${DASH_CACHE:-}" ] || printf 'hits %d misses %d\n' "$hits" "$misses" >> "$DASH_CACHE/stats"
 
 # Workflow version per session: stamped by hooks/active-plan.sh (SessionStart); sessions from before stamping
 # get the workflow commit that was HEAD at their start (inferred: misses uncommitted edits and branch switches).
@@ -51,7 +67,7 @@ git -C "$lib/.." log --format='%ct %h' 2>/dev/null | jq -Rs 'split("\n") | map(s
 # Task commits come from the PROJECT's history (not the workflow repo); no repo -> empty -> outcomes show "-".
 git -C "$dir" log --all --no-merges ${since:+--since="$since"} ${until:+--until="$until"} --numstat --format='%x1e%H%x1f%ct%x1f%B%x1f' > "$tmp/git.txt" 2>/dev/null || : > "$tmp/git.txt"
 
-jq -rs --arg project "$dir" --rawfile git "$tmp/git.txt" --slurpfile stamps "$tmp/stamps.json" --slurpfile commits "$tmp/commits.json" \
+jq -rs --arg fmt "$fmt" --arg project "$dir" --rawfile git "$tmp/git.txt" --slurpfile stamps "$tmp/stamps.json" --slurpfile commits "$tmp/commits.json" \
   -f "$lib/report.jq" "$tmp/runs.jsonl"
 # The range a later milestone report starts from (its --since = this until, else this report's Generated).
-[ -z "$since$until" ] || printf '\n_Range: since %s · until %s_\n' "${since:--}" "${until:--}"
+[ -z "$since$until" ] || [ "$fmt" = json ] || printf '\n_Range: since %s · until %s_\n' "${since:--}" "${until:--}"

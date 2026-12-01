@@ -73,7 +73,9 @@ def parse_git: [ $git | split("\u001e")[] | select(length > 0) | split("\u001f")
       elif $n.Cn <= 0.9 * $o.Cn + 1e-9 then "better" else "no clear change" end) end) as $verdict
 | ($runs | map(select(.agent != "main"))) as $subs
 | ($runs | map(select(.usd == null)) | length) as $unknown
-| [
+| if $fmt == "json" then
+  {project: $project, runs: $runs, sessions: $sessions, outcomes: $outc, verdict: $verdict, task_commits: [$tc[] | {wf, c}], unknown_price_runs: $unknown}
+else [
   "# Cost report — \($project)",
   "",
   "Generated \(now | todate) · Sessions: \($runs | map(.session) | unique | length) · Period: \($runs | map(.start) | map(select(. != "")) | min // "?") → \($runs | map(.start) | max // "?")",
@@ -134,5 +136,6 @@ def parse_git: [ $git | split("\u001e")[] | select(length > 0) | split("\u001f")
   ($sessions[]
     | "| \(.s[0:8]) | \(.start[0:16]) | \(.wf) | \(.main | usd) | \(.sub.usd | usd) | \(.sub.runs) | \(.calls) | \(.bash) | \(.compacts) |"),
   "",
-  "_Prices: lib/pricing.jq (estimate, Anthropic first-party rates). Main agent duration is session wall time, not shown. Hand-back tokens are chars/4 estimates._"
+  "_Prices: lib/prices.json (estimate, Anthropic first-party rates). Main agent duration is session wall time, not shown. Hand-back tokens are chars/4 estimates._"
 ] | .[]
+end

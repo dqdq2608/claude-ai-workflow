@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Implements exactly one task from an approved implementation-plan.md, within the task's declared files. Use during the feature-workflow Execute stage. Runs on sonnet; the Main Agent overrides to opus only for the 2nd attempt of a rejected high-risk task.
+description: Implements exactly one task from an approved implementation-plan.md, within the task's declared files. Use during the feature-workflow Execute stage. Always runs on sonnet, on every attempt.
 model: sonnet
 ---
 

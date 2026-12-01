@@ -14,11 +14,12 @@ Gói cấu hình global cho Claude Code: lập kế hoạch có kiểm soát (ap
 
 ```
 CLAUDE.md                     # Policy global (planning gate, orchestration)
+.gitleaks.toml                # Config gitleaks của repo: kế thừa hooks/gitleaks.toml, chỉ bỏ qua lib/vendor/ (false positive ở shader uniform của three.js)
 agents/
   architect-reviewer.md       # opus,   read-only: challenge kiến trúc
   test-strategist.md          # sonnet, read-only: map acceptance → tests
   requirements-critic.md      # sonnet, read-only: đối chiếu plan với yêu cầu
-  implementer.md              # sonnet (opus ở lần thử 2 của task high-risk và ở lần thử 3): làm 1 task
+  implementer.md              # sonnet (mọi lần thử): làm 1 task
   reviewer.md                 # sonnet (opus cho Core Domain/high-risk), không Edit/Write: verify 1 task
   security-reviewer.md        # opus,   read-only: review bảo mật
   runner.md                   # haiku,  không sửa file: nhiều lệnh lặt vặt hoặc output dài (git check khi Resume, env/data check), trả kết quả gọn cho Main
@@ -36,7 +37,7 @@ skills/
 hooks/
   log-subagent.sh             # SubagentStop: ghi agents.log (token, chi phí)
   block-sleep-polling.sh      # PreToolUse: chặn poll bằng sleep
-  active-plan.sh              # SessionStart: báo cho context mới plan nào đang chạy; ghi phiên bản workflow của session
+  active-plan.sh              # SessionStart: báo cho context mới plan nào đang chạy; ghi phiên bản workflow của session; kiểm tra giá model nền mỗi tuần
   git-guard.sh                # PreToolUse: fetch + rebase trước khi tạo nhánh; chặn `gh pr create` khi nhánh sau main; chặn merge/push vào main, phải qua PR; quét secret bằng gitleaks trước commit/push
   gitleaks.toml               # rule gitleaks bổ sung: mật khẩu DB, URL có user:pass, file .env
   resource-guard.sh           # PreToolUse: chặn lệnh nặng khi thiếu disk
@@ -45,7 +46,9 @@ hooks/
 docs/                         # usage, rules, hooks-sandbox, cost, cost-model (hướng dẫn chi tiết)
 docs/changes/                 # Báo cáo từng đợt thay đổi: vấn đề, nguyên nhân, cách sửa
 bin/
-  cost-report.sh              # Báo cáo chi phí của một project (markdown), kèm Outcomes by workflow version
+  cost-report.sh              # Báo cáo chi phí của một project (markdown, --json), kèm Outcomes by workflow version
+  dashboard.sh                # Trang "văn phòng agent" HTML 1 file nhiều project: cảnh 3D (three.js), mỗi project một tầng 2×2 phòng có góc nghỉ, avatar đi lại, phong bì tin nhắn; nhân viên theo phòng (Quản lý, Planning, Implement, Review), panel $/token/kết quả; --serve [--port N] chạy live cục bộ, thêm log
+  update-prices.sh            # --check/--apply: so và cập nhật lib/prices.json theo trang giá chính thức
   benchmark.sh                # run/compare: đo workflow trên task cố định (tốn tiền)
   machine-profile.sh          # Disk/RAM/GPU còn trống (Gate 0); --procs để chẩn đoán tiến trình
   task-stats.sh               # Dựng tasks.tsv: token và $ theo task
@@ -54,10 +57,14 @@ bin/
   docs-check.sh               # Cổng kiểm tra cấu trúc docs ở Finish của milestone
   link-skills.sh              # Link skills/* vào ~/.claude/skills; tự chạy ở SessionStart (active-plan.sh)
 bench/tasks/                  # 3 task mẫu (small, medium, bugfix): repo/, prompt.txt, check.sh
-tests/                        # test của git-guard, cost-report, benchmark (chạy ./tests/<tên>.sh)
+tests/                        # test của script/hook (chạy ./tests/<tên>.sh), gồm model-policy.sh (implementer luôn sonnet); tests/golden/ là report mẫu
 lib/
-  pricing.jq                  # Bảng giá và cách tính chi phí (dùng chung)
+  prices.json                 # Bảng giá theo model và ngày `since` (chỉ thêm dòng)
+  pricing.jq                  # Tra giá price_at(model; ts) và cách tính chi phí (dùng chung)
   report.jq                   # Định dạng report
+  dashboard.jq                # Dựng trang văn phòng: khối dữ liệu JSON (đã che secret) + cảnh 3D, danh sách và panel dựng bằng JS (không có WebGL thì chỉ còn danh sách/panel); log chỉ khi --serve
+  vendor/                     # three.js r149 nguyên bản (three.min.js, three.LICENSE), kiểm bằng `sha256sum -c lib/vendor/SHA256SUMS`; dashboard nhúng inline 1 lần
+  dashboard-server.py         # Server cục bộ của dashboard --serve (token + kiểm tra Host)
 ```
 
 ## Cài đặt
