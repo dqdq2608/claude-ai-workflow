@@ -41,16 +41,16 @@ Contracts: feature-plan.md AC1–AC7, matrix table (AC3), prototyper spec (Propo
 - evidence: reviewer (opus) verified; verify → pass ("OK: model policy …")
 
 ### T4 — implementer ranged reads
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: []
 - files: [agents/implementer.md]
 - risk: low (one rule bullet) → review: self
 - model: sonnet
 - acceptance: AC4 implementer part, as one bullet under Rules; keep "Always runs on sonnet" frontmatter description.
 - verify: `grep -q 'grep -n' agents/implementer.md && grep -q 'offset' agents/implementer.md && grep -q '150 lines' agents/implementer.md && ./tests/model-policy.sh`
-- attempts: 0/3
+- attempts: 1/3
 - findings: —
-- evidence: —
+- evidence: verify → pass ("OK: model policy …"); self-review of diff OK
 
 ### T5 — cost-report --since overlap warning
 - owner: implementer · status: pending
