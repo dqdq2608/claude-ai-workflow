@@ -78,7 +78,7 @@ Mở phiên mới (hoặc gõ `/clear`) rồi nói:
 ```
 tiếp tục
 ```
-Hook `active-plan.sh` báo cho Claude plan nào đang ở trạng thái `Approved`/`In Progress`. Trạng thái từng task nằm trong file, nên Claude chạy tiếp từ chỗ dừng theo bước Resume. Có nhiều plan đang chạy thì Claude hỏi bạn chọn plan nào.
+Hook `active-plan.sh` báo cho Claude plan nào đang ở trạng thái `Approved`/`In Progress`; hook chỉ đọc dòng `Status:` đầu tiên (header) của mỗi implementation-plan, nên plan đã Done có trích "Status: Approved" trong nội dung sẽ không bị báo. Trạng thái từng task nằm trong file, nên Claude chạy tiếp từ chỗ dừng theo bước Resume. Có nhiều plan đang chạy thì Claude hỏi bạn chọn plan nào.
 
 **Nên `/clear` ở các mốc này.** Mỗi lượt gọi API gửi lại toàn bộ hội thoại, nên lịch sử lập plan làm mọi lượt sau đắt lên (trong word2vec context từng phình tới ~245k token):
 - sau khi duyệt plan (mặc định, chạy trực tiếp): `/clear` → `/model sonnet` → `tiếp tục — headless Execute`. Phiên này tự Execute và hỏi bạn ở checkpoint; bạn thấy mọi bước, không có tầng chuyển tiếp.

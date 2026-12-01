@@ -1,5 +1,5 @@
 # Prototype stage + team matrix — Implementation Plan
-Plan: ./feature-plan.md · Status: Approved
+Plan: ./feature-plan.md · Status: Done
 
 Contracts: feature-plan.md AC1–AC7, matrix table (AC3), prototyper spec (Proposed Design). Paste the needed parts into each task packet. Exact shared strings (both T2 and T7 use them): step heading `Prototype (optional)`, skip line `Prototype: skipped (`, matrix header `| Stage | Always | On trigger | Never |`, rows starting `| Prototype |`, `| Planning |`, `| Execute |`, `| Amendment`.
 

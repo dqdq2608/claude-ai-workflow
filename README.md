@@ -58,7 +58,7 @@ bin/
   docs-check.sh               # Cổng kiểm tra cấu trúc docs ở Finish của milestone
   link-skills.sh              # Link skills/* vào ~/.claude/skills; tự chạy ở SessionStart (active-plan.sh)
 bench/tasks/                  # 3 task mẫu (small, medium, bugfix): repo/, prompt.txt, check.sh
-tests/                        # test của script/hook (chạy ./tests/<tên>.sh), gồm model-policy.sh (implementer luôn sonnet); tests/golden/ là report mẫu
+tests/                        # test của script/hook (chạy ./tests/<tên>.sh), gồm model-policy.sh (implementer luôn sonnet), planning-policy.sh (bước Prototype, team matrix, câu chữ cũ đã bỏ); tests/golden/ là report mẫu
 lib/
   prices.json                 # Bảng giá theo model và ngày `since` (chỉ thêm dòng)
   pricing.jq                  # Tra giá price_at(model; ts) và cách tính chi phí (dùng chung)
