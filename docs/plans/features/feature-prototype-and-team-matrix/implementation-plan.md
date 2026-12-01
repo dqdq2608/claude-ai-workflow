@@ -53,16 +53,16 @@ Contracts: feature-plan.md AC1–AC7, matrix table (AC3), prototyper spec (Propo
 - evidence: verify → pass ("OK: model policy …"); self-review of diff OK
 
 ### T5 — cost-report --since overlap warning
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: []
 - files: [bin/cost-report.sh, tests/cost-report.sh]
 - risk: low (stderr only; stdout contract unchanged) → review: self
 - model: sonnet
 - acceptance: AC5 and the AC5 test cases in feature-plan Test Strategy, as fixtures inside tests/cost-report.sh (stderr captured to a file, separate from stdout). Do not run `GOLDEN=1`.
 - verify: `./tests/cost-report.sh` then, as a separate call, `git diff --exit-code tests/golden`
-- attempts: 0/3
+- attempts: 1/3
 - findings: —
-- evidence: —
+- evidence: ./tests/cost-report.sh → PASS: 80 assertions; git diff --exit-code tests/golden → rc 0; self-review of diff OK
 
 ### T8 — active-plan hook reads only the header Status
 - owner: implementer · status: pending

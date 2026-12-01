@@ -205,4 +205,23 @@ eq "cache cold = plain" "$(DASH_CACHE=$C cr "$P" | nogen)" "$base"; eq "cache wa
 eq "cache stats" "$(tr '\n' ' ' < "$C/stats")" "hits 0 misses 1 hits 1 misses 0 "
 newproj unk2; msg "$B/sU.jsonl" 2026-01-01T00:00:00Z 10 "" u1 claude-foo
 eq "json unknown>0" "$(cr "$P" --json | jq '.unknown_price_runs > 0')" true
+# --- --since overlap warning (stderr only): earlier milestone report ending after --since ---
+wr() { out=$(HOME=$H bash "$wf/bin/cost-report.sh" "$P" "$@" 2>"$tmp/err") || { echo "FAIL: exit code"; fail=1; }; err=$(cat "$tmp/err"); }
+newproj ov; session sA A1 2026-01-01T00:00:00Z 2026-01-01T01:00:00Z 400000; D=$(cd "$P" && pwd -P)/docs
+wr --since 2026-01-01T00:00:00Z; eq "overlap: no docs dir" "$err" ""
+mkdir -p "$D"; printf 'x\nGenerated 2026-01-02T00:00:00Z · Sessions: 1\n' > "$D/a-cost-report-1.md"
+printf 'Generated 2026-02-01T00:00:00Z · x\n' > "$D/project-cost-report-1.md"   # ignored
+printf 'Generated 2026-03-01T00:00:00Z · x\n\n_Range: since 2026-01-01T00:00:00Z · until 2026-01-05T00:00:00Z_\n' > "$D/b-cost-report-1.md"
+printf 'Generated 2026-01-08T00:00:00Z · x\n\n_Range: since 2026-01-01T00:00:00Z · until -_\n' > "$D/c-cost-report-1.md"
+printf '_Range: since 2026-01-01T00:00:00Z · until 2026-12-31T00:00:00Z_\n' > "$D/d-cost-report-1.md"   # no Generated -> skipped
+: > "$D/e-cost-report-1.md"   # empty stdout target -> skipped
+wr --since 2026-01-07T00:00:00Z; eq "overlap: until - falls back to Generated" "$err" "cost-report: warning: --since 2026-01-07T00:00:00Z overlaps $D/c-cost-report-1.md (ends 2026-01-08T00:00:00Z)"
+no "overlap: stdout clean" 'warning'
+wr --since 2026-01-08T06:00:00+07:00; eq "overlap: non-UTC since normalized" "$err" "cost-report: warning: --since 2026-01-07T23:00:00Z overlaps $D/c-cost-report-1.md (ends 2026-01-08T00:00:00Z)"
+wr --since 2026-01-08T00:00:00Z; eq "overlap: since == end silent" "$err" ""
+wr --since 2026-01-09T00:00:00Z; eq "overlap: since > end silent" "$err" ""
+wr --since 2026-01-06T00:00:00Z; eq "overlap: _Range until preferred over Generated" "$err" "cost-report: warning: --since 2026-01-06T00:00:00Z overlaps $D/c-cost-report-1.md (ends 2026-01-08T00:00:00Z)"
+wr --since 2026-01-04T00:00:00Z; eq "overlap: _Range until used" "$(head -1 <<<"$err")" "cost-report: warning: --since 2026-01-04T00:00:00Z overlaps $D/b-cost-report-1.md (ends 2026-01-05T00:00:00Z)"
+wr --since 2026-01-01T12:00:00Z; eq "overlap: Generated end, project-* ignored" "$(grep -c . <<<"$err")" 3   # a, b, c only
+wr; eq "overlap: no --since silent" "$err" ""
 [ $fail = 0 ] && echo "PASS: $n assertions" || { echo "FAILED"; exit 1; }
