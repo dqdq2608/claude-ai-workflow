@@ -5,16 +5,16 @@ Contracts: feature-plan.md AC1–AC7, matrix table (AC3), prototyper spec (Propo
 
 ## Phase 1
 ### T1 — prototyper agent + README agents row
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: []
 - files: [agents/prototyper.md, README.md]
 - risk: low (new read/write-only role, no Bash) → review: self
 - model: sonnet
 - acceptance: prototyper spec per feature-plan Proposed Design (frontmatter `name: prototyper`, `model: sonnet`, `tools: Read, Write, Edit, Glob, Grep`; writes only the packet path; one self-contained HTML, no network/deps; return ≤ 10 lines). README agents list gets `prototyper.md  # sonnet, chỉ ghi prototype.html: dựng prototype ở planning`.
 - verify: `test -f agents/prototyper.md && grep -q '^model: sonnet' agents/prototyper.md && grep -q 'prototype.html' agents/prototyper.md && ! grep -E '^tools:' agents/prototyper.md | grep -qE 'Bash|Agent' && grep -q 'prototyper.md' README.md && ./tests/model-policy.sh`
-- attempts: 0/3
+- attempts: 1/3
 - findings: —
-- evidence: —
+- evidence: verify → pass ("OK: model policy …"); self-review of diff OK
 
 ### T2 — feature-workflow SKILL: prototype step, matrix, amendment, UI split
 - owner: implementer · status: pending

@@ -22,6 +22,7 @@ agents/
   implementer.md              # sonnet (mọi lần thử): làm 1 task
   reviewer.md                 # sonnet (opus cho Core Domain/high-risk), không Edit/Write: verify 1 task
   security-reviewer.md        # opus,   read-only: review bảo mật
+  prototyper.md               # sonnet, chỉ ghi prototype.html: dựng prototype ở planning
   runner.md                   # haiku,  không sửa file: nhiều lệnh lặt vặt hoặc output dài (git check khi Resume, env/data check), trả kết quả gọn cho Main
 skills/
   project-init/               # Lập kế hoạch project mới → thực thi theo milestone
