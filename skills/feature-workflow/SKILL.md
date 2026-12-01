@@ -13,7 +13,7 @@ Small tasks (localized fix, typo, minor refactor, simple config) skip this skill
 
 ## Stage 1 — Plan
 
-Do not ask the user during Stage 1 (except the PROTOCOL's single no-deliverable question). Follow `~/.claude/skills/planning-team/PROTOCOL.md` (profile `feature`); record missing information as assumptions. Reuse known context.
+Stage 1 asks the user only two things: the PROTOCOL's single no-deliverable question, and the prototype review of step 3 (Prototype). Follow `~/.claude/skills/planning-team/PROTOCOL.md` (profile `feature`); record missing information as assumptions. Reuse known context.
 
 ### 1. Clarify intent
 Business problem, actors, expected behavior, business rules, acceptance criteria, in/out of scope, constraints, compatibility requirements. Derive these from the prompt instead of asking. Separate what the user stated from your interpretation. Record the original request verbatim; it is the baseline for scope checks.
@@ -28,7 +28,14 @@ Read relevant `CLAUDE.md` (including its `## Known pitfalls`), `AGENTS.md`, READ
 
 Follow the dependency path from entry point to persistence. Record evidence and gaps. Never invent paths or claim to have run something you did not run.
 
-### 3. Assumptions after Explore
+### 3. Prototype (optional)
+Trigger: user-visible UI/visual output, or a requirement with ≥ 2 readings that lead to different UX. Otherwise the plan says `Prototype: skipped (<reason>)`.
+- Main spawns `prototyper` (agent, sonnet, no Bash) with a packet: goal, screens/states, sample data, constraints. It writes one self-contained `docs/plans/features/feature-<slug>/prototype.html` (no network, no deps) and returns ≤ 10 lines.
+- The user reviews it (an allowed mid-planning question), ≤ 3 feedback rounds. Each round's feedback goes batched in one `SendMessage` to the same prototyper (fallback: a fresh prototyper with the file path + the batched feedback). Main never edits the prototype; no reviewer runs on it.
+- While rounds are open, Main may write `feature-plan.md` once with only *What This Feature Does* and *Existing System Context* (so a `/clear` loses nothing). Design, tasks and `implementation-plan.md` start after the prototype is agreed.
+- Agreed → acceptance criteria cite it (`matches prototype.html: <section>`) and Execute packets list it as a file to read. Still disagreeing after round 3 → the remaining differences go to `Assumptions to confirm` (impact large) and the approval gate.
+
+### 4. Assumptions after Explore
 Record under `Assumptions to confirm` (see PROTOCOL) if any of these hold:
 - The codebase contradicts the request or an initial assumption
 - An unusual convention that affects the design
@@ -37,36 +44,46 @@ Record under `Assumptions to confirm` (see PROTOCOL) if any of these hold:
 
 Otherwise continue.
 
-### 4. Impact and design
+### 5. Impact and design
 Map the flow, e.g. `[Actor] --(request)--> [Entry] --(call)--> [Logic] --(read/write)--> [Data owner]`. When it crosses ≥ 3 components or has async/transaction/retry behavior, draw it as a Mermaid `sequenceDiagram` using the code-map aliases (`~/.claude/skills/architecture-review/diagrams.md`). If the design adds, removes or renames a container/component or relationship, include updating the diagram + code map (`docs/architecture.md` if it exists, else `plan.md`) in a task's `files`.
 Identify affected modules/files, responsibilities, coupling, schema/migration changes, API/event contracts, authorization, transaction/concurrency/idempotency, failure behavior, backward compatibility, rollout and rollback.
 Present the recommended design and meaningful alternatives in the PROTOCOL §10 Options format. Prefer existing conventions and the simplest design that meets requirements.
-Before step 5, and on every re-plan that changes the stack: if the design adds, removes or replaces runtime/infra (Docker, system packages, DB, web server, GPU, deps, deploy target, paid services), Main invokes `/cost-estimate` (mode: budget, or stack change for a re-plan) itself and rewrites the `Resource budget` section; else write "no new resources" for D1–D7. Always fill D8 tokens with rule b (`cannot estimate` if < ~10 tasks per class). Reviewers check that section.
+Before step 6, and on every re-plan that changes the stack: if the design adds, removes or replaces runtime/infra (Docker, system packages, DB, web server, GPU, deps, deploy target, paid services), Main invokes `/cost-estimate` (mode: budget, or stack change for a re-plan) itself and rewrites the `Resource budget` section; else write "no new resources" for D1–D7. Always fill D8 tokens with rule b (`cannot estimate` if < ~10 tasks per class). Reviewers check that section.
 
-### 5. Reviews
-- Spawn `architect-reviewer` when the feature crosses module boundaries, changes dependency direction or data ownership, adds a significant abstraction, or has security/reliability/performance implications.
-- Spawn `test-strategist` when the feature has business rules, persistence, APIs, integrations, authorization, async work, or regression risk.
-- Spawn `requirements-critic` always.
+### 6. Reviews
+Who runs, per stage (the only team matrix):
+
+| Stage | Always | On trigger | Never |
+|---|---|---|---|
+| Prototype | user feedback | — | any reviewer |
+| Planning | Explore (haiku), requirements-critic | architect-reviewer (boundaries, dependency direction, data ownership, new abstraction, reliability/perf); test-strategist (rules, persistence, API, integration, async, regression); **security-reviewer** (serves HTTP/opens a port, runs commands built from untrusted input, takes untrusted input at a trust boundary, handles secrets/auth, exposes data such as logs/transcripts) | — |
+| Execute | unchanged: see `## Risk → review` | | |
+| Amendment (Checkpoint C plan change) | requirements-critic on the amended task | security-reviewer if the amended task meets the planning security trigger | the full planning team |
+
 Rounds, stop rule and lessons follow PROTOCOL (profile `feature`). Reviewers are independent and run in parallel. Integrate findings; do not accept them blindly. Record disagreements under `Unresolved disagreements`.
 
-### 6. Build the task list
+### 7. Build the task list
 Split the work into tasks using the schema below. For each task set `files` (write-set), `depends_on`, `risk`, `acceptance`, `verify`. Group into phases: a phase contains tasks whose dependencies are all in earlier phases.
+Every accepted security-reviewer planning finding of severity ≥ medium appears in a task's `acceptance` (cite `S<n>`) or in `Unresolved disagreements`.
+A UI task covers one view/component; page + list + panel work is split into separate tasks. A task implementing prototyped UI lists `prototype.html` in its packet's files to read.
 
 Environment readiness: check every `verify` command against the shell allowlist now. If a `verify` needs a live stack (servers, web server, browser E2E), add a Phase-0 task that creates one project script: start the stack, wait with ONE timeout-bounded check, run the test, stop everything on exit (`trap`). A check that stays blocked by the allowlist gets its own `owner: human` task, so no task is marked `verified` without it.
 
 Learning task: propose one task as `owner: human` — preferably a Core Domain or high-risk task small enough to finish in one sitting (≤ ~3 files), so the user learns the core logic. Its review is at least `reviewer`. The user can decline or pick another task at approval; then set it back to `implementer`.
 
-### 7. Assumptions after Plan
+### 8. Assumptions after Plan
 Record under `Assumptions to confirm` (see PROTOCOL) if any of these hold:
 - The plan contains work not in the original request (module, task, endpoint, migration outside the request)
 - A new dependency, schema change/migration, or breaking API change is needed
 - Architecture, dependency direction, or data ownership changes
 - `architect-reviewer` returned `disagree`, or a disagreement remains unresolved
 
-### 8. Write plan files and request approval
+### 9. Write plan files and request approval
 Write, unless the repository has its own planning convention (inspect existing targets before overwriting):
 - `docs/plans/features/feature-<slug>/feature-plan.md`
 - `docs/plans/features/feature-<slug>/implementation-plan.md`
+
+Feedback at the approval gate → one edit pass per round.
 
 Then report: plan paths, scope, key design decisions, risks, open questions, which reviews ran. In the chat response also list everything PROTOCOL requires: former-stop triggers, large-impact assumptions, unresolved disagreements; plus the `/code-map` suggestion when there was no map. State that implementation has not started. Ask for explicit approval. Silence is not approval.
 
@@ -163,6 +180,8 @@ A phase is done when every task is `verified` and the project build plus full te
 
 ### Checkpoint C — during Execute
 Stop and ask the user when: a task is rejected a 3rd time, or triage returns `plan-change`, a task is blocked, a file outside the write-set is needed, a new task not in the approved plan is needed, a phase gate fails, or a guard hook (resource-guard / stack-change-detect) blocked → Change impact via `/cost-estimate` → re-approval. A hook block stops whoever hit it, you included; never skip the change as "minor". Before you edit a task's files yourself (user-approved fix), set that task `in_progress`: the hook only counts `in_progress` tasks' `files`. Any material change to scope or design → revise the plan and request approval again. In PR follow-up also stop for: a fix outside the PR write-set, a manifest fix (stack-change-detect blocks manifests after Done), a 2nd failed fix, `watch` exit 3.
+
+Amendment (plan change): Main drafts the change → requirements-critic (+ security-reviewer if the amended task meets the planning security trigger; team per the Stage 1 step 6 matrix, `Amendment` row) runs on the *proposed* change → Main integrates → asks the user once, so the user approves a critiqued change once → edit the plan → resume.
 
 Who acts: the session acting as Main (the Execute session) fills the Change impact sheet; in parent+child mode the child writes it into the plan and ends with `HANDOFF: checkpoint`. Only the plan writer adds the manifest to the task's `files:`.
 

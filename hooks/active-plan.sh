@@ -21,7 +21,9 @@ fi
 
 cd "${cwd:-.}" 2>/dev/null
 if [ -d docs/plans ]; then
-  plans=$(grep -rlE --include='*implementation-plan.md' 'Status: *(Approved|In Progress)' docs/plans 2>/dev/null | sort | paste -sd, -)
+  # Only the first Status: line (the header) counts; body lines may quote other statuses.
+  plans=$(find docs/plans -name '*implementation-plan.md' 2>/dev/null | sort | while IFS= read -r f; do
+    grep -m1 'Status:' "$f" | grep -qE 'Status:\**[[:space:]]*(Approved|In Progress)' && echo "$f"; done | paste -sd, -)
   [ -z "$plans" ] || echo "Active plan(s): ${plans//,/, }. When the user says \"tiếp tục\", follow Resume in /feature-workflow for it (ask which one if several). Do not read it before that."
 fi
 # 4. Open PRs needing attention (skipped on compact: mid-session context reset).

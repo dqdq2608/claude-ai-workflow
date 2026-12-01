@@ -103,3 +103,7 @@ _Squash-merge loses trailers (`--all` only helps while branches exist). Abandone
 _Prices: lib/pricing.jq (estimate, Anthropic first-party rates). Main agent duration is session wall time, not shown. Hand-back tokens are chars/4 estimates._
 
 _Range: since 2026-11-18T14:31:28Z · until -_
+
+## Manual note
+
+Range của report này chồng lên milestone `feature-pr-autonomy-docs-sync`: $20.59 trong tổng $35.03 thuộc về milestone đó. Since đúng là `2026-11-19T04:04:59Z`; phần chi phí riêng của feature này ≈ $14.4.

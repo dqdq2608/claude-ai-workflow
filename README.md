@@ -22,6 +22,7 @@ agents/
   implementer.md              # sonnet (mọi lần thử): làm 1 task
   reviewer.md                 # sonnet (opus cho Core Domain/high-risk), không Edit/Write: verify 1 task
   security-reviewer.md        # opus,   read-only: review bảo mật
+  prototyper.md               # sonnet, chỉ ghi prototype.html: dựng prototype ở planning
   runner.md                   # haiku,  không sửa file: nhiều lệnh lặt vặt hoặc output dài (git check khi Resume, env/data check), trả kết quả gọn cho Main
 skills/
   project-init/               # Lập kế hoạch project mới → thực thi theo milestone
@@ -57,7 +58,7 @@ bin/
   docs-check.sh               # Cổng kiểm tra cấu trúc docs ở Finish của milestone
   link-skills.sh              # Link skills/* vào ~/.claude/skills; tự chạy ở SessionStart (active-plan.sh)
 bench/tasks/                  # 3 task mẫu (small, medium, bugfix): repo/, prompt.txt, check.sh
-tests/                        # test của script/hook (chạy ./tests/<tên>.sh), gồm model-policy.sh (implementer luôn sonnet); tests/golden/ là report mẫu
+tests/                        # test của script/hook (chạy ./tests/<tên>.sh), gồm model-policy.sh (implementer luôn sonnet), planning-policy.sh (bước Prototype, team matrix, câu chữ cũ đã bỏ); tests/golden/ là report mẫu
 lib/
   prices.json                 # Bảng giá theo model và ngày `since` (chỉ thêm dòng)
   pricing.jq                  # Tra giá price_at(model; ts) và cách tính chi phí (dùng chung)

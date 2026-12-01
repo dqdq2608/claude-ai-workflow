@@ -3,7 +3,7 @@
 Shared by the planning skills. Read it when the calling planning skill says to run the planning team.
 
 ## 1. Purpose
-The user prompts once. The planning team critiques the draft among itself. The user receives one final plan at the existing approval gate. No questions to the user mid-planning.
+The planning team critiques the draft among itself. The user receives one final plan at the existing approval gate. Mid-planning, the user is asked nothing except the two touchpoints in §3.
 
 ## 2. Profiles
 - `project`:
@@ -13,11 +13,13 @@ The user prompts once. The planning team critiques the draft among itself. The u
 - `feature`:
   - always: Explore (`model: haiku`) and requirements-critic (Sonnet, its default);
   - architect-reviewer and test-strategist per the calling skill's triggers;
-  - security-reviewer when relevant.
+  - security-reviewer per the calling skill's triggers.
 
 ## 3. No mid-planning questions
 - Missing information: pick the safest/smallest reasonable default and record it as an assumption.
-- Only escape hatch: the prompt names no deliverable at all. Ask exactly one question before drafting.
+- Only two user touchpoints:
+  - the prompt names no deliverable at all: ask exactly one question before drafting;
+  - the `/feature-workflow` prototype review (≤ 3 feedback rounds), only when its trigger fires.
 - Ambiguous project-vs-feature scope: default to `feature` if the cwd is a repo with code, else `project`; record it as an assumption. An explicitly invoked skill is always respected.
 
 ## 4. Lessons (before Round 1)

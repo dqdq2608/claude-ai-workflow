@@ -66,7 +66,7 @@ Skills are independent capabilities. Invoke them when the task benefits from the
 - Use `/project-init` to gather requirements and produce the project baseline.
 - Spawn `architect-reviewer` (applies `/architecture-review`) after a meaningful architecture proposal exists, before finalizing the project plan.
 - Spawn `test-strategist` (applies `/test-strategy`) after requirements and major system boundaries are sufficiently clear, before finalizing the roadmap.
-- The planning team follows `~/.claude/skills/planning-team/PROTOCOL.md` (profile `project`: rounds ≤ 2, no mid-planning questions, lessons). `requirements-critic` always runs.
+- The planning team follows `~/.claude/skills/planning-team/PROTOCOL.md` (profile `project`: rounds ≤ 2, no mid-planning questions except the `/feature-workflow` prototype review, lessons). `requirements-critic` always runs.
 - Integrate their findings into `plan.md`; avoid creating duplicate plans.
 
 ### During feature planning and execution
@@ -76,7 +76,7 @@ Skills are independent capabilities. Invoke them when the task benefits from the
 - Use `lean-context` principles: inspect narrowly, follow relevant dependencies, summarize evidence, and avoid loading unrelated files.
 - Spawn `architect-reviewer` when the feature crosses module boundaries, changes dependency direction, introduces abstractions, alters data ownership, or has meaningful reliability/security/performance implications.
 - Spawn `test-strategist` for features with business rules, persistence, API contracts, integrations, authorization, asynchronous behavior, or regression risk.
-- The planning team follows `~/.claude/skills/planning-team/PROTOCOL.md` (profile `feature`: rounds ≤ 2, no mid-planning questions, lessons). `requirements-critic` always runs.
+- The planning team follows `~/.claude/skills/planning-team/PROTOCOL.md` (profile `feature`: rounds ≤ 2, no mid-planning questions except the `/feature-workflow` prototype review, lessons). `requirements-critic` always runs.
 - Integrate findings into `feature-plan.md`. Do not create duplicate documents unless the user asks.
 
 ### Orchestration (execution of approved plans)
@@ -85,7 +85,7 @@ Skills are independent capabilities. Invoke them when the task benefits from the
 - Keep Main's context small: delegate search to `Explore` (haiku), code plus the task's `verify` run and report to `implementer`, batches of routine commands or long-output checks to `runner` (haiku); a single short command (phase gate with quiet output, `git status`) Main runs itself. Main edits plan files with `Edit`, not whole-file rewrites.
 - Phases run sequentially; tasks within a phase run in parallel only when independent and their declared `files` do not overlap. Shared files (lockfiles, manifests, migrations, registries, shared config) are always sequential. Docker build/pull/compose and large downloads are shared resources → sequential.
 - `implementer` reports `completed`; `reviewer` (and `security-reviewer` when relevant) independently returns `verified` or `rejected`. Independent review is mandatory for Core Domain and high-risk tasks.
-- Planning does not stop to ask: unexpected findings go to `Assumptions to confirm` (PROTOCOL). During Execute, stop and ask at Checkpoint C.
+- Planning does not stop to ask, except the `/feature-workflow` prototype review: unexpected findings go to `Assumptions to confirm` (PROTOCOL). During Execute, stop and ask at Checkpoint C.
 - After approval, Main hands Execute to a headless `claude -p --model sonnet` session (`/feature-workflow` `### Hand-off`), one session per plan/milestone, so the chat context stays small.
 - Model ceiling: never use a model above Opus for any agent.
 - Git: before creating a branch, `git fetch` and rebase the current branch onto its upstream (the `git-guard.sh` hook does this). Pre-authorized, no ask: commit each verified task / logical change (Conventional Commits unless the project documents another; stage files by name) and `git push` of non-main branches (skip when no remote), and `git push --force-with-lease` on the session's own non-main branch after a rebase. Ask before `gh pr create`; before it, `git fetch` and rebase onto `origin/<base>` (git-guard blocks a PR from a branch behind its base). Never merge or push into `main`/`master` yourself, including `gh pr merge`: the user merges the PR. PR follow-up: after `gh pr create`, Main watches CI with `bin/pr-status.sh watch`, fixes CI failures/conflicts inside the PR write-set (≤ 2 attempts, then asks), and never merges. Subagents never commit or push.

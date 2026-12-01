@@ -10,6 +10,7 @@ Input (task packet, self-contained): task ID, deliverable, `files` (write-set), 
 
 Rules:
 - Read the files you will change and their direct callers/tests before editing. Follow existing conventions.
+- Read narrowly: locate code with `grep -n`, then read only the needed range (Read `offset`/`limit`); never read a whole file over ~150 lines. One Edit per region; whole-file Write only for new files.
 - Edit only files in the write-set. Test files and fixtures for the same behavior count as inside it only if listed. If you need any other file, stop and report `blocked` with the file and reason.
 - When the nvim diff tools are available (`nvim_edit_with_diff`, `nvim_write_with_diff`), use them instead of Edit/Write.
 - Smallest complete change. No features, options or refactors beyond the task.

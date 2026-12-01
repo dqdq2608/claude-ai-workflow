@@ -17,6 +17,19 @@ while [ $# -gt 0 ]; do
   esac
 done
 dir=$(cd "$pd" && pwd -P)
+# Warn when an earlier milestone report ends after --since (double-counted range). project-cost-report-* covers all, skipped;
+# a report without a Generated line (e.g. the file this run's stdout is redirected to) is skipped.
+if [ -n "$since" ]; then
+  for r in "$dir"/docs/*-cost-report-*.md; do
+    case ${r##*/} in project-cost-report-*) continue ;; esac
+    [ -f "$r" ] || continue
+    g=$(sed -n 's/^Generated \([^ ]*\).*/\1/p' "$r" | head -1); [ -n "$g" ] || continue
+    e=$(sed -n 's/^_Range: since .* · until \([^_]*\)_$/\1/p' "$r" | tail -1)
+    if [ -z "$e" ] || [ "$e" = - ]; then e=$g; fi
+    if [ "$(date -u -d "$e" +%s 2>/dev/null || echo 0)" -gt "$(date -u -d "$since" +%s)" ]; then
+      echo "cost-report: warning: --since $since overlaps $r (ends $e)" >&2; fi
+  done
+fi
 base="$HOME/.claude/projects/$(printf '%s' "$dir" | sed 's|[^A-Za-z0-9]|-|g')"  # Claude Code maps every non-alphanumeric char (/ . _ …) to -
 [ -d "$base" ] || { echo "No Claude Code transcripts for $dir (looked in $base)" >&2; exit 1; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
