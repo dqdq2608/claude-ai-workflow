@@ -42,7 +42,19 @@ cd existing-project && claude
 ```
 
 1. **Explore:** Claude đọc code liên quan. Điểm lạ không hỏi bạn ngay mà ghi vào "Assumptions to confirm".
+   - **Prototype (tuỳ chọn):** chỉ chạy khi feature có UI/kết quả hiển thị cho người dùng, hoặc yêu cầu hiểu được theo ≥ 2 cách về UX; nếu không, plan ghi `Prototype: skipped (<lý do>)`. Main gọi `prototyper` (Sonnet, không có Bash) tạo một file tự chứa `docs/plans/features/feature-<slug>/prototype.html`. Bạn xem và góp ý (đây là câu hỏi được phép giữa lúc lập plan), tối đa 3 vòng; Main không tự sửa prototype. Khi chốt, tiêu chí chấp nhận ghi `matches prototype.html: <section>`.
 2. **Plan:** Claude đưa ra thiết kế (Options format như mục A; feature thêm Docker/GPU/deps/dịch vụ trả phí thì tự chạy `/cost-estimate` budget) rồi chia task. `requirements-critic` báo `missing-tradeoff` khi quyết định thiếu so sánh. Các reviewer phản biện theo 2 vòng như mục A. Cần dependency mới, migration, thay đổi gây break API hoặc việc ngoài yêu cầu cũng vào "Assumptions to confirm" và được nêu lại trong câu trả lời cuối.
+
+   Ai review ở từng giai đoạn (team matrix):
+
+   | Giai đoạn | Luôn chạy | Khi có trigger |
+   |---|---|---|
+   | Prototype | chỉ góp ý của bạn, không reviewer | — |
+   | Planning | Explore (Haiku) + `requirements-critic` | `architect-reviewer`, `test-strategist`, `security-reviewer` (mở port/HTTP, chạy lệnh từ input không tin cậy, input qua ranh giới tin cậy, secret/auth, lộ dữ liệu như log/transcript) |
+   | Execute | như cũ: theo Risk của task | `reviewer`, `security-reviewer` |
+   | Amendment (đổi plan ở Checkpoint C) | `requirements-critic` trên task bị sửa, trước khi hỏi bạn | `security-reviewer`; không bao giờ chạy cả team |
+
+   Finding bảo mật ≥ medium được chấp nhận ghi là `S<n>` trong acceptance của task. Mỗi task UI chỉ làm một view/component.
 3. Claude viết 2 file và **chờ bạn duyệt**:
    - `docs/plans/features/feature-<slug>/feature-plan.md`
    - `docs/plans/features/feature-<slug>/implementation-plan.md`
@@ -86,6 +98,7 @@ Quyết định quan trọng phải nằm trong file plan, vì `/clear` xoá l�
 | `reviewer`, `security-reviewer` | Opus cho Core Domain/high-risk |
 | `architect-reviewer` | Opus |
 | `test-strategist` | Sonnet |
+| `prototyper`: tạo `prototype.html` ở bước Prototype | Sonnet |
 | `requirements-critic` | Sonnet (Opus cho project) |
 
 ## Diagram và code map

@@ -78,16 +78,16 @@ Contracts: feature-plan.md AC1–AC7, matrix table (AC3), prototyper spec (Propo
 
 ## Phase 2
 ### T6 — user docs + annotate overlapping report
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: [T2, T3]
 - files: [docs/usage.md, docs/feature-review-convergence-cost-report-2026-11-23.md]
 - risk: low (docs) → review: self
 - model: sonnet
 - acceptance: AC6 (Vietnamese, matching T2/T3 wording: §B step list gets the Prototype step and the matrix summary; "Phân bổ model" gets `prototyper | Sonnet`). Old report: append a `## Manual note` saying its range overlaps `feature-pr-autonomy-docs-sync` ($20.59 of its $35.03); correct since `2026-11-19T04:04:59Z`; own share ≈ $14.4.
 - verify: `grep -q 'Prototype' docs/usage.md && grep -q 'prototyper' docs/usage.md && grep -q 'feature-pr-autonomy-docs-sync' docs/feature-review-convergence-cost-report-2026-11-23.md && grep -q '2026-11-19T04:04:59Z' docs/feature-review-convergence-cost-report-2026-11-23.md`
-- attempts: 0/3
+- attempts: 1/3
 - findings: —
-- evidence: —
+- evidence: verify grep chain → pass; self-review of diff OK (Prototype as sub-bullet of §B step 1, matrix table in step 2)
 
 ### T7 — planning-policy regression test
 - owner: implementer · status: pending
