@@ -87,6 +87,53 @@ Hook `active-plan.sh` báo cho Claude plan nào đang ở trạng thái `Approve
 
 Quyết định quan trọng phải nằm trong file plan, vì `/clear` xoá lịch sử chat. `CLAUDE.md`, skill, agent và hook vẫn được nạp lại tự động.
 
+## Quy mô và giai đoạn (Profile)
+
+Project nhỏ không cần đủ bộ phản biện như project chạm tiền thật. Profile cho Claude biết project của bạn thuộc loại nào để thêm hoặc bớt review cho hợp. Luật chi tiết nằm ở `skills/planning-team/PROTOCOL.md` §2a (PROTOCOL §2a).
+
+Khai báo một dòng:
+```
+Profile: criticality=<C|D|E|L> stage=<explore|mvp|production|maintenance> [team=<n>]
+```
+- **criticality** = thiệt hại khi hỏng.
+- **team** = số người làm, lấy từ git trong 90 ngày gần nhất (tuỳ chọn).
+- **stage** = code đã ổn định đến đâu.
+
+| criticality | Ý nghĩa | Ví dụ |
+|---|---|---|
+| C | chỉ phiền, không mất gì | script cá nhân đổi tên file ảnh |
+| D | mất ít tiền hoặc dữ liệu khôi phục được | tool nội bộ của team xem báo cáo |
+| E | mất tiền thật, dữ liệu không khôi phục, rủi ro pháp lý | web bán hàng có thanh toán |
+| L | ảnh hưởng an toàn, sức khoẻ | phần mềm điều khiển thiết bị y tế |
+
+| stage | Ý nghĩa | Ví dụ |
+|---|---|---|
+| explore | thử nghiệm, có thể bỏ code | spike thử một API mới |
+| mvp | đang mở rộng, cấu trúc còn đổi nhiều | app mới ra bản đầu cho vài user |
+| production | ổn định, đang dùng thường xuyên | hệ thống đã deploy cho khách |
+| maintenance | như production, chỉ sửa lỗi và nâng cấp nhỏ | tool nội bộ chạy nhiều năm |
+
+Quy mô (small/medium/large) lấy theo cái cao hơn của criticality và team: C hoặc 1 người = small; D hoặc 2–6 người = medium; E, L, hoặc trên 6 người = large.
+
+Bạn sẽ thấy:
+- small: `architect-reviewer` và `test-strategist` chỉ chạy khi có trigger; `/code-map` không được gợi ý. large: hai agent này luôn chạy, thêm review cho thay đổi dữ liệu người dùng hoặc contract bên ngoài, và gate yêu cầu `/code-map` trước.
+- explore: bỏ `architect-reviewer`, chỉ 1 vòng (vòng 2 chỉ khi có blocker bảo mật), phần NFR chỉ cần hành vi khi lỗi. production: bắt buộc đủ NFR (rollback, tương thích ngược, observability, migrate dữ liệu cũ).
+- Không bao giờ nới: cổng duyệt plan, `requirements-critic`, `security-reviewer`, `verify` cho từng task, review độc lập cho task high-risk.
+
+Ví dụ:
+```
+Profile: criticality=C stage=explore team=1        # script cá nhân
+Profile: criticality=D stage=mvp team=4            # tool nội bộ của team
+Profile: criticality=E stage=production team=8     # sản phẩm xử lý thanh toán
+```
+
+- Không khai báo gì: Claude suy ra D/mvp và chỉ áp các kiểm tra chặt hơn; không bao giờ tự suy ra C hay explore.
+- Có người thứ hai commit: số người từ git tăng quy mô, kể cả khi bạn khai `team=` thấp hơn. Một người dùng nhiều tên/email thì thêm `.mailmap` để git đếm là một.
+- Khai báo ở `plan.md` ngay dưới tiêu đề, nếu không có thì ở `docs/architecture.md`.
+- Chỉ Profile đã được duyệt (bạn nêu trong yêu cầu hoặc duyệt ở gate) mới được nới; Profile suy ra không nới gì.
+- Nâng lên production = một plan hardening qua `/feature-workflow` (rollback, observability, regression test), task cuối sửa dòng Profile.
+- Commit mang trailer `Profile: <criticality>/<stage>/team=<n> (declared|inferred)`.
+
 ## Phân bổ model
 | Vai trò | Model |
 |---|---|
