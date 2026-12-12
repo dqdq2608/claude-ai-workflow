@@ -26,6 +26,8 @@ Establish:
 
 The user's prompt should state the goal, users and constraints (stack, deadline, budget). A one-line prompt produces a long `Assumptions to confirm` list.
 
+Profile (`PROTOCOL §2a`): derive criticality (C/D/E/L) from the prompt's users, stakes and constraints, and stage from its intent. `C` and `explore` only from the user's own words; team from git if a repo exists, else 1. Write `Profile: criticality=… stage=…` directly under the plan.md title, plus an `A<n>` assumption in `Assumptions to confirm`.
+
 ### 2. Domain boundaries
 
 Identify:
@@ -57,6 +59,8 @@ When a meaningful architecture proposal exists, run this as Round 1 of PROTOCOL 
 - Failure modes, scaling assumptions, and operational complexity.
 - Simpler alternatives and likely overengineering.
 
+The planning team follows `PROTOCOL §2a`; an unapproved draft Profile applies only stricter cells.
+
 Integrate findings into the plan. Record unresolved disagreements under `Unresolved disagreements`; do not treat reviewer output as automatically correct.
 
 If the subagent is unavailable, invoke `/architecture-review` directly, or perform a clearly labeled lightweight review.
@@ -81,6 +85,8 @@ Once core requirements and boundaries are clear, run this as Round 1 of PROTOCOL
 - Negative, boundary, authorization, failure, and regression cases.
 - CI quality gates proportionate to project risk.
 
+The planning team follows `PROTOCOL §2a`; an unapproved draft Profile applies only stricter cells.
+
 Integrate the strategy into `plan.md`. Avoid treating coverage percentage as proof of correctness.
 
 ### 8. Risks and roadmap
@@ -98,6 +104,7 @@ Order work to reduce uncertainty early. Include a thin end-to-end path where app
 ## Required `plan.md` structure
 
 # <Project Name> — Project Plan
+Profile: criticality=<C|D|E|L> stage=<explore|mvp|production|maintenance>
 
 ## What This Is
 Problem, users, outcomes, success criteria, scope, and non-goals.

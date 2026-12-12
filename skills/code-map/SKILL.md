@@ -27,6 +27,7 @@ Open every entry point and the config files the rows rely on; confirm each relat
 Follow `~/.claude/skills/architecture-review/diagrams.md`:
 ```markdown
 # Architecture — <repo>
+Profile: criticality=<C|D|E|L> stage=<explore|mvp|production|maintenance>  <!-- assumption: the user confirms it at the §6 review gate -->
 _Mapped <YYYY-MM-DD> at commit <short sha> by /code-map. Update when containers or relationships change._
 
 ## System context
