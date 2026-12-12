@@ -15,7 +15,7 @@ Scale values are the words `small|medium|large`; there is no `scale=` key (task-
 
 ## Phase 1
 ### T1 — PROTOCOL §2a Scale and stage
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: []
 - files: [skills/planning-team/PROTOCOL.md]
 - risk: high (workflow core: sets review for every future plan) → review: reviewer
@@ -35,9 +35,9 @@ Scale values are the words `small|medium|large`; there is no `scale=` key (task-
 
   §2 gets one line: "Both profiles are adjusted by §2a." No other section changes.
 - verify: `grep -qF '## 2a. Scale and stage' skills/planning-team/PROTOCOL.md && grep -qF 'Profile: criticality=' skills/planning-team/PROTOCOL.md && grep -qF '| Knob | explore | mvp | production / maintenance |' skills/planning-team/PROTOCOL.md && grep -qF '| Knob | small | medium | large |' skills/planning-team/PROTOCOL.md && grep -qF 'higher of criticality and team' skills/planning-team/PROTOCOL.md && grep -qF 'unapproved Profile' skills/planning-team/PROTOCOL.md && grep -qF 'never yields' skills/planning-team/PROTOCOL.md && grep -qF 'stricter value wins' skills/planning-team/PROTOCOL.md && grep -qF 'Never relaxed' skills/planning-team/PROTOCOL.md && grep -qF '.mailmap' skills/planning-team/PROTOCOL.md && ./tests/planning-policy.sh`
-- attempts: 0/3
-- findings: —
-- evidence: —
+- attempts: 1/3
+- findings: F1 [minor] PROTOCOL.md:53 — explore Rounds cell drops Round 2 for non-security blockers, §6 has no pointer to §2a · class: cross-reference · status: follow-up
+- evidence: reviewer (opus) verified; verify grep chain + ./tests/planning-policy.sh → OK, exit 0; 2 `| Knob |` lines, 0 `scale=`
 
 ## Phase 2
 ### T2 — feature-workflow points to §2a + Profile trailer
@@ -126,3 +126,4 @@ Scale values are the words `small|medium|large`; there is no `scale=` key (task-
 - evidence: —
 
 ## Phase gate log
+- Phase 1: ./tests/planning-policy.sh → OK (T1 verify)
