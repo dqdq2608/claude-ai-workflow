@@ -1,5 +1,5 @@
 # Project scale + stage profile — Implementation Plan
-Plan: ./feature-plan.md · Status: Approved
+Plan: ./feature-plan.md · Status: Done
 
 Contracts: feature-plan.md AC1–AC8 and Proposed Design (Profile line, criticality/team bands, scale rule, stage definitions, signal sources, approval rule, lookup/inference, combination, both matrices, never-relaxed list, stage change, trailer, sources). Paste the needed parts into each task packet.
 

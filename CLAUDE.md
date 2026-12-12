@@ -128,4 +128,4 @@ State the plan path, scope, major design decisions, risks, open questions, `Assu
 
 ## Known pitfalls
 
-- Shell allowlist (lean-ctx) rejects the whole command when it runs `$var`, `bash <script>` or a loop of them: write `verify` and phase gates as literal `./tests/<name>.sh` calls, and keep `git commit` in its own call.
+- Shell allowlist (lean-ctx) rejects the whole command when it runs `$var`, `bash <script>` or a loop of them: write `verify` and phase gates as literal `./tests/<name>.sh` calls, and keep `git commit` in its own call. A new test script is blocked until `lean-ctx allow <name>.sh`: ask for it at planning, not at Execute.
