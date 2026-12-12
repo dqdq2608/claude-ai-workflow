@@ -91,6 +91,8 @@ Main writes the `Profile:` header line of `implementation-plan.md` once at plann
 
 Feedback at the approval gate → one edit pass per round.
 
+Idle cache: a reply after > 1h rewrites the whole planning context. Whenever Stage 1 stops to wait for the user (prototype review, approval gate), first save what is agreed to the plan files, then end the message with: "Replying after more than 1 hour? Send `/clear` first, then your feedback with the plan path."
+
 Then report: plan paths, scope, key design decisions, risks, open questions, which reviews ran. In the chat response also list everything PROTOCOL requires: former-stop triggers, large-impact assumptions, unresolved disagreements; plus the `/code-map` suggestion when there was no map. State that implementation has not started. Ask for explicit approval. Silence is not approval.
 
 Do not edit application code, run migrations, or install dependencies before approval.
