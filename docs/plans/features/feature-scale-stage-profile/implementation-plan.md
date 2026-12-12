@@ -104,7 +104,7 @@ Scale values are the words `small|medium|large`; there is no `scale=` key (task-
 
 ## Phase 3
 ### T5 — policy test guard + README + .mailmap
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: [T1, T2, T3, T4]
 - files: [tests/scale-stage-policy.sh, README.md, .mailmap]
 - risk: low (test, two README lines, .mailmap) → review: self
@@ -121,10 +121,11 @@ Scale values are the words `small|medium|large`; there is no `scale=` key (task-
 
   New `.mailmap`, one name-only line: `dqdq <148328743+dqdq2608@users.noreply.github.com>` (no other email is needed, since §2a counts names). The test script does not assert the author count.
 - verify: `git log --since=90.days --format=%aN | sort -u | wc -l | grep -qx 1 && ./tests/scale-stage-policy.sh && ./tests/planning-policy.sh && ./tests/model-policy.sh && ./tests/docs-check.sh && ./tests/active-plan.sh && ./tests/stack-change-detect.sh`
-- attempts: 0/3
-- findings: —
-- evidence: —
+- attempts: 1/3
+- findings: F3 [minor] tests/scale-stage-policy.sh:22 — packet asked ≥ 2 occurrences of the Profile template string, but T2's trailer rule says `Profile: <value of that header line…>`; assertion changed to template once + that literal in the rule · class: packet-mismatch · status: resolved (in attempt 1, an implementer continuation after a failed verify, not a rejection)
+- evidence: self (Main read the diff); verify as literal calls → author count 1; scale-stage-policy, planning-policy, model-policy, docs-check, active-plan, stack-change-detect all pass
 
 ## Phase gate log
 - Phase 1: ./tests/planning-policy.sh → OK (T1 verify)
 - Phase 2: planning-policy, model-policy, docs-check, active-plan, stack-change-detect → all pass
+- Phase 3: scale-stage-policy, planning-policy, model-policy, docs-check, active-plan, stack-change-detect → all pass; authors in 90 days = 1
