@@ -41,7 +41,7 @@ Scale values are the words `small|medium|large`; there is no `scale=` key (task-
 
 ## Phase 2
 ### T2 — feature-workflow points to §2a + Profile trailer
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: [T1]
 - files: [skills/feature-workflow/SKILL.md]
 - risk: high (workflow core) → review: reviewer
@@ -56,12 +56,12 @@ Scale values are the words `small|medium|large`; there is no `scale=` key (task-
 
   No change to the Phase gate, Prototype or the rest of Execute. Keep every line that `tests/planning-policy.sh` and `tests/model-policy.sh` grep.
 - verify: `grep -qF 'PROTOCOL §2a' skills/feature-workflow/SKILL.md && grep -qF 'Profile: <criticality>/<stage>/team=<n> (declared|inferred)' skills/feature-workflow/SKILL.md && ! grep -qF '| Knob |' skills/feature-workflow/SKILL.md && ./tests/planning-policy.sh && ./tests/model-policy.sh && ./tests/docs-check.sh`
-- attempts: 0/3
-- findings: —
-- evidence: —
+- attempts: 1/3
+- findings: F2 [minor] SKILL.md:22,94 — older lines still say always suggest `/code-map` when no map; line 31 defers to the scale matrix · class: cross-reference · status: follow-up
+- evidence: reviewer (opus) verified; verify chain → pass, exit 0
 
 ### T3 — project-init and code-map write the Profile
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: [T1]
 - files: [skills/project-init/SKILL.md, skills/code-map/SKILL.md]
 - risk: low (pointer text) → review: self
@@ -72,12 +72,12 @@ Scale values are the words `small|medium|large`; there is no `scale=` key (task-
   - `## Required plan.md structure` shows the line under the title.
   - code-map §5 template gets the `Profile:` line under its title, marked as an assumption the user confirms at its §6 review gate.
 - verify: `grep -qF 'Profile: criticality=' skills/project-init/SKILL.md && grep -qF 'PROTOCOL §2a' skills/project-init/SKILL.md && grep -qF 'Profile: criticality=' skills/code-map/SKILL.md`
-- attempts: 0/3
+- attempts: 1/3
 - findings: —
-- evidence: —
+- evidence: self (Main read the diff); implementer verify → pass
 
 ### T4 — CLAUDE.md line and user guide to scale and stage
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: [T1]
 - files: [CLAUDE.md, docs/usage.md]
 - risk: low (docs; CLAUDE.md is global) → review: self
@@ -98,9 +98,9 @@ Scale values are the words `small|medium|large`; there is no `scale=` key (task-
     - the commit trailer (applied Profile, marked declared/inferred);
     - `.mailmap` for one person with several emails.
 - verify: `grep -qF 'PROTOCOL §2a' CLAUDE.md && grep -qF '## Quy mô và giai đoạn (Profile)' docs/usage.md && grep -qF 'Profile: criticality=' docs/usage.md && ./tests/planning-policy.sh && ./tests/docs-check.sh`
-- attempts: 0/3
+- attempts: 1/3
 - findings: —
-- evidence: —
+- evidence: self (Main read the diff); implementer verify → pass
 
 ## Phase 3
 ### T5 — policy test guard + README + .mailmap
@@ -127,3 +127,4 @@ Scale values are the words `small|medium|large`; there is no `scale=` key (task-
 
 ## Phase gate log
 - Phase 1: ./tests/planning-policy.sh → OK (T1 verify)
+- Phase 2: planning-policy, model-policy, docs-check, active-plan, stack-change-detect → all pass

@@ -28,6 +28,8 @@ Read relevant `CLAUDE.md` (including its `## Known pitfalls`), `AGENTS.md`, READ
 
 Follow the dependency path from entry point to persistence. Record evidence and gaps. Never invent paths or claim to have run something you did not run.
 
+Read `Profile:` from `plan.md`, else `docs/architecture.md`, else infer it per `PROTOCOL §2a`; count git authors per `PROTOCOL §2a`; an inferred Profile is recorded as assumption `A<n>` impact large; apply the code-map rule of the scale matrix in `PROTOCOL §2a`.
+
 ### 3. Prototype (optional)
 Trigger: user-visible UI/visual output, or a requirement with ≥ 2 readings that lead to different UX. Otherwise the plan says `Prototype: skipped (<reason>)`.
 - Main spawns `prototyper` (agent, sonnet, no Bash) with a packet: goal, screens/states, sample data, constraints. It writes one self-contained `docs/plans/features/feature-<slug>/prototype.html` (no network, no deps) and returns ≤ 10 lines.
@@ -47,7 +49,7 @@ Otherwise continue.
 ### 5. Impact and design
 Map the flow, e.g. `[Actor] --(request)--> [Entry] --(call)--> [Logic] --(read/write)--> [Data owner]`. When it crosses ≥ 3 components or has async/transaction/retry behavior, draw it as a Mermaid `sequenceDiagram` using the code-map aliases (`~/.claude/skills/architecture-review/diagrams.md`). If the design adds, removes or renames a container/component or relationship, include updating the diagram + code map (`docs/architecture.md` if it exists, else `plan.md`) in a task's `files`.
 Identify affected modules/files, responsibilities, coupling, schema/migration changes, API/event contracts, authorization, transaction/concurrency/idempotency, failure behavior, backward compatibility, rollout and rollback.
-Present the recommended design and meaningful alternatives in the PROTOCOL §10 Options format. Prefer existing conventions and the simplest design that meets requirements.
+Present the recommended design and meaningful alternatives in the PROTOCOL §10 Options format. Prefer existing conventions and the simplest design that meets requirements. NFR depth follows `PROTOCOL §2a`.
 Before step 6, and on every re-plan that changes the stack: if the design adds, removes or replaces runtime/infra (Docker, system packages, DB, web server, GPU, deps, deploy target, paid services), Main invokes `/cost-estimate` (mode: budget, or stack change for a re-plan) itself and rewrites the `Resource budget` section; else write "no new resources" for D1–D7. Always fill D8 tokens with rule b (`cannot estimate` if < ~10 tasks per class). Reviewers check that section.
 
 ### 6. Reviews
@@ -59,6 +61,8 @@ Who runs, per stage (the only team matrix):
 | Planning | Explore (haiku), requirements-critic | architect-reviewer (boundaries, dependency direction, data ownership, new abstraction, reliability/perf); test-strategist (rules, persistence, API, integration, async, regression); **security-reviewer** (serves HTTP/opens a port, runs commands built from untrusted input, takes untrusted input at a trust boundary, handles secrets/auth, exposes data such as logs/transcripts) | — |
 | Execute | unchanged: see `## Risk → review` | | |
 | Amendment (Checkpoint C plan change) | requirements-critic on the amended task | security-reviewer if the amended task meets the planning security trigger | the full planning team |
+
+The planning row is adjusted by the project's Profile (`PROTOCOL §2a`).
 
 Rounds, stop rule and lessons follow PROTOCOL (profile `feature`). Reviewers are independent and run in parallel. Integrate findings; do not accept them blindly. Record disagreements under `Unresolved disagreements`.
 
@@ -82,6 +86,8 @@ Record under `Assumptions to confirm` (see PROTOCOL) if any of these hold:
 Write, unless the repository has its own planning convention (inspect existing targets before overwriting):
 - `docs/plans/features/feature-<slug>/feature-plan.md`
 - `docs/plans/features/feature-<slug>/implementation-plan.md`
+
+Main writes the `Profile:` header line of `implementation-plan.md` once at planning, with the Profile actually applied (team = the git count when higher than declared).
 
 Feedback at the approval gate → one edit pass per round.
 
@@ -116,7 +122,7 @@ Start only when `feature-plan.md` approval status is `Approved` by the user. App
 | Merge | user | - |
 | Fallback mode (no parent) | the session does both roles, asks the user directly | PR only |
 
-Commit message: Conventional Commits (`<type>(<scope>): <subject>`) unless the project documents another (check CONTRIBUTING, CLAUDE.md, `git log --no-merges`). Body: one line what/why. Trailers: `Task: T3`, `Attempts: <plan attempts + 1>`, `Review: self|reviewer|reviewer+security`, `Plan: <slug>`, `Session: <uuid>` (direct mode: the uuid in the scratchpad path of the system prompt, not a task-output directory name, which can belong to another session), then the Co-Authored-By trailer from the system attribution. Stage that task's `files` + `implementation-plan.md` by name, never `-A`/`.`/`-a`.
+Commit message: Conventional Commits (`<type>(<scope>): <subject>`) unless the project documents another (check CONTRIBUTING, CLAUDE.md, `git log --no-merges`). Body: one line what/why. Trailers: `Task: T3`, `Attempts: <plan attempts + 1>`, `Review: self|reviewer|reviewer+security`, `Plan: <slug>`, `Profile: <value of that header line of implementation-plan.md>`, `Session: <uuid>` (direct mode: the uuid in the scratchpad path of the system prompt, not a task-output directory name, which can belong to another session), then the Co-Authored-By trailer from the system attribution. Stage that task's `files` + `implementation-plan.md` by name, never `-A`/`.`/`-a`.
 
 **Parent steps** (a fresh headless Sonnet session runs Execute, so the chat context stays small):
 0. Before launching: branch and commit the approved plan docs as above.
@@ -236,6 +242,7 @@ Main = the child resumed with "yes", or the direct/fallback session; the parent 
 High risk if the task touches any of: auth/authz, money/payments, migrations or data deletion, public API/event contracts, concurrency/transactions, security-sensitive input or data, or modules the project's `CLAUDE.md` labels Core Domain.
 - High risk → `review: reviewer` (add `+security` for auth/authz, secrets, user input at trust boundaries, data exposure)
 - Otherwise → `review: self`
+- Plus the large-scale additions in `PROTOCOL §2a`.
 
 ## `implementation-plan.md` template
 
@@ -243,6 +250,7 @@ High risk if the task touches any of: auth/authz, money/payments, migrations or 
 # <Feature> — Implementation Plan
 Plan: ./feature-plan.md · Status: Draft | Approved | In Progress | Done
 Steps: <roadmap step numbers this plan delivers, e.g. 3, 4; required for milestone plans>
+Profile: <criticality>/<stage>/team=<n> (declared|inferred)
 
 ## Phase 1
 ### T1 — <deliverable>
