@@ -58,7 +58,7 @@ bin/
   docs-check.sh               # Cổng kiểm tra cấu trúc docs ở Finish của milestone
   link-skills.sh              # Link skills/* vào ~/.claude/skills; tự chạy ở SessionStart (active-plan.sh)
 bench/tasks/                  # 3 task mẫu (small, medium, bugfix): repo/, prompt.txt, check.sh
-tests/                        # test của script/hook (chạy ./tests/<tên>.sh), gồm model-policy.sh (implementer luôn sonnet), planning-policy.sh (bước Prototype, team matrix, câu chữ cũ đã bỏ); tests/golden/ là report mẫu
+tests/                        # test của script/hook (chạy ./tests/<tên>.sh), gồm model-policy.sh (implementer luôn sonnet), planning-policy.sh (bước Prototype, team matrix, câu chữ cũ đã bỏ), scale-stage-policy.sh (Profile quy mô/giai đoạn); tests/golden/ là report mẫu
 lib/
   prices.json                 # Bảng giá theo model và ngày `since` (chỉ thêm dòng)
   pricing.jq                  # Tra giá price_at(model; ts) và cách tính chi phí (dùng chung)
@@ -116,7 +116,7 @@ Việc nhỏ (bug cục bộ, typo, config đơn giản) không cần workflow, 
 
 | File | Nội dung |
 |---|---|
-| [docs/usage.md](docs/usage.md) | Cách dùng từng luồng (project mới, codebase cũ, feature), vừa làm vừa học, làm tiếp sau khi dừng, `/clear`, phân bổ model, diagram và code map |
+| [docs/usage.md](docs/usage.md) | Cách dùng từng luồng (project mới, codebase cũ, feature), vừa làm vừa học, làm tiếp sau khi dừng, `/clear`, phân bổ model, diagram và code map, quy mô và giai đoạn (Profile) |
 | [docs/rules.md](docs/rules.md) | Quy tắc thực thi: vòng đời task, review độc lập, song song, mẫu task, commit/push/PR, lessons, lưu ý |
 | [docs/hooks-sandbox.md](docs/hooks-sandbox.md) | Các hook bảo vệ (sleep, git-guard, khởi động session) và sandbox, kèm cách cài |
 | [docs/cost.md](docs/cost.md) | Log agent, cost report, `/cost-review`, benchmark |

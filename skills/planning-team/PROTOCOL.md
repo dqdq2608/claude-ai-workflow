@@ -14,6 +14,57 @@ The planning team critiques the draft among itself. The user receives one final 
   - always: Explore (`model: haiku`) and requirements-critic (Sonnet, its default);
   - architect-reviewer and test-strategist per the calling skill's triggers;
   - security-reviewer per the calling skill's triggers.
+- Both profiles are adjusted by §2a.
+
+## 2a. Scale and stage
+Sources: Cockburn Scale (criticality × team size) and Kent Beck 3X (Explore/Expand/Extract); bands adapt Cockburn, other sources give different team cut-offs.
+
+- **Profile line**, directly under the title of plan.md (else docs/architecture.md): `Profile: criticality=<C|D|E|L> stage=<explore|mvp|production|maintenance> [team=<n>]`. `stage` is the project stage, not the workflow's Stage 1/2 or the §6 rows of feature-workflow.
+- **Criticality** (Cockburn: what a failure costs): C comfort = only inconvenience; D discretionary money = small money loss or recoverable data; E essential money = real money loss, unrecoverable data, or legal exposure; L life = safety or health.
+- **Team**: human authors in the last 90 days.
+- **Scale** (small|medium|large; words only) is the higher of criticality and team:
+
+| Scale | Criticality | Team |
+|---|---|---|
+| small | C | 1 |
+| medium | D | 2–6 |
+| large | E or L | > 6 or ≥ 2 teams |
+
+- **Stage** (Kent Beck 3X; says nothing about damage): explore = speculative, code may be thrown away; mvp = expanding, structure still changes often; production = extracting, stable and in regular use; maintenance = production (same column, only intent differs).
+
+| Signal | Source | Can raise to | Inferred? |
+|---|---|---|---|
+| Criticality | the user's words: request, project-init prompt, or a gate answer | any level | no (repo cannot show what a failure costs) |
+| Team size | git: distinct human author names with commits in last 90 days via `git log --since=90.days --format=%aN \| sort -u` (`%aN` applies `.mailmap`), excluding bots and Co-Authored-By lines | medium, large | yes |
+| Stage production | repo: deploy job in CI, release tags, production deploy config | production | yes |
+| Repo traits (Docker, DB, CODEOWNERS, lines of code) | — | — | not used (they show code shape, not damage or people) |
+
+- `C` and `explore` come only from the user's words; skills propose them and they take effect only after the user approves at a gate.
+- `.mailmap` maps one person's several names/emails to one name; without it two names count as two people.
+- **Approval**: an `unapproved Profile` (inferred, or a project-init/code-map draft before its gate) applies only cells stricter than today. Approved = the user stated the value in the request or approved it at a gate. A declared `team=` never overrides a higher git count: the git count wins and the difference is recorded as an `A<n>` assumption.
+- **Lookup + inference**: order plan.md → docs/architecture.md → infer. Inferred: criticality = D; stage = production with deploy/release evidence else mvp; team = git count. Inference never yields `C` or `explore`. An inferred Profile is unapproved, so inferred D/mvp with team 1 behaves exactly as today; record it as an `A<n>` assumption, impact large, listing signals found.
+- **Combination**: per knob the stricter value wins. Examples: explore + large → architect-reviewer always; explore + small with the architect trigger hit → on trigger (model: sonnet), because "on trigger" is stricter than "not spawned".
+
+Stage matrix (— = as today):
+
+| Knob | explore | mvp | production / maintenance |
+|---|---|---|---|
+| architect-reviewer | not spawned | — | — |
+| Rounds | Round 1; Round 2 only for a security blocker | — | — |
+| NFR in Impact and design | failure behavior only; the rest `N/A (stage explore)` | failure behavior + rollback; the rest only where the design touches it | full list required: rollout/rollback, backward compatibility, observability, migration of existing data |
+
+Scale matrix:
+
+| Knob | small | medium | large |
+|---|---|---|---|
+| architect-reviewer | on trigger, spawned with `model: sonnet` | — | always |
+| test-strategist | on trigger (also in profile `project`) | — | always |
+| Risk → review | — | — | also high risk: any change to persistent user data or to a contract used outside the repo |
+| `/code-map` when missing | not suggested | suggested; `A<n>` impact large when team ≥ 2 | `A<n>` impact large; the gate asks to run `/code-map` first |
+
+- **Never relaxed** at any level: approval gate; requirements-critic; the security-reviewer trigger and its blocker → Round 2; a `verify` per task; Execute risk → review (Core Domain / high risk keeps independent review per CLAUDE.md §6).
+- **Stage change**: raising the stage to `production` is a `/feature-workflow` `hardening` plan whose tasks bring existing code to the production column (rollback, observability, regression tests); its last task edits the Profile line. Any other Profile change is made only at an approval gate and recorded as a decision.
+- **Trailer**: Main writes the applied Profile as `Profile: <criticality>/<stage>/team=<n> (declared|inferred)` into the implementation-plan header; commits copy it as a trailer.
 
 ## 3. No mid-planning questions
 - Missing information: pick the safest/smallest reasonable default and record it as an assumption.

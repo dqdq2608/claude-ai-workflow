@@ -66,7 +66,7 @@ Skills are independent capabilities. Invoke them when the task benefits from the
 - Use `/project-init` to gather requirements and produce the project baseline.
 - Spawn `architect-reviewer` (applies `/architecture-review`) after a meaningful architecture proposal exists, before finalizing the project plan.
 - Spawn `test-strategist` (applies `/test-strategy`) after requirements and major system boundaries are sufficiently clear, before finalizing the roadmap.
-- The planning team follows `~/.claude/skills/planning-team/PROTOCOL.md` (profile `project`: rounds ≤ 2, no mid-planning questions except the `/feature-workflow` prototype review, lessons). `requirements-critic` always runs.
+- The planning team follows `~/.claude/skills/planning-team/PROTOCOL.md` (profile `project`, adjusted by the project's Profile (PROTOCOL §2a): rounds ≤ 2, no mid-planning questions except the `/feature-workflow` prototype review, lessons). `requirements-critic` always runs.
 - Integrate their findings into `plan.md`; avoid creating duplicate plans.
 
 ### During feature planning and execution
@@ -76,7 +76,7 @@ Skills are independent capabilities. Invoke them when the task benefits from the
 - Use `lean-context` principles: inspect narrowly, follow relevant dependencies, summarize evidence, and avoid loading unrelated files.
 - Spawn `architect-reviewer` when the feature crosses module boundaries, changes dependency direction, introduces abstractions, alters data ownership, or has meaningful reliability/security/performance implications.
 - Spawn `test-strategist` for features with business rules, persistence, API contracts, integrations, authorization, asynchronous behavior, or regression risk.
-- The planning team follows `~/.claude/skills/planning-team/PROTOCOL.md` (profile `feature`: rounds ≤ 2, no mid-planning questions except the `/feature-workflow` prototype review, lessons). `requirements-critic` always runs.
+- The planning team follows `~/.claude/skills/planning-team/PROTOCOL.md` (profile `feature`, adjusted by the project's Profile (PROTOCOL §2a): rounds ≤ 2, no mid-planning questions except the `/feature-workflow` prototype review, lessons). `requirements-critic` always runs.
 - Integrate findings into `feature-plan.md`. Do not create duplicate documents unless the user asks.
 
 ### Orchestration (execution of approved plans)
@@ -128,4 +128,4 @@ State the plan path, scope, major design decisions, risks, open questions, `Assu
 
 ## Known pitfalls
 
-- Shell allowlist (lean-ctx) rejects the whole command when it runs `$var`, `bash <script>` or a loop of them: write `verify` and phase gates as literal `./tests/<name>.sh` calls, and keep `git commit` in its own call.
+- Shell allowlist (lean-ctx) rejects the whole command when it runs `$var`, `bash <script>` or a loop of them: write `verify` and phase gates as literal `./tests/<name>.sh` calls, and keep `git commit` in its own call. A new test script is blocked until `lean-ctx allow <name>.sh`: ask for it at planning, not at Execute.
