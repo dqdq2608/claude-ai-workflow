@@ -112,6 +112,7 @@ Text that existing tests pin and tasks must keep: `tests/dashboard.sh:91` (no-We
 - files: [docs/dashboard.md, docs/cost.md]
 - risk: low → review: self
 - model: sonnet
+- result: verified (self) — the five-grep `verify` passed
 - acceptance:
   - `docs/dashboard.md` (Vietnamese): active floors and the toggle, the counts, "dừng dở", session filter, limit note.
   - A section on viewing from a laptop or iPhone:
@@ -128,3 +129,6 @@ Text that existing tests pin and tasks must keep: `tests/dashboard.sh:91` (no-We
 
 ## Phase gate log
 Gate for each phase: `./tests/dashboard.sh`, `./tests/dashboard-serve.sh`, `./tests/model-policy.sh`.
+- Phase 1: all three passed (125 + 232 checks, model policy OK)
+- Phase 2: all three passed (132 + 232 checks, model policy OK)
+- Phase 3: docs only; same three passed (132 + 232 checks, model policy OK)
