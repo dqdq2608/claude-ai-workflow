@@ -1,5 +1,5 @@
 # Dashboard floors and remote access — Implementation Plan
-Plan: ./feature-plan.md · Status: Approved
+Plan: ./feature-plan.md · Status: Done
 Prototype: ./prototype.html (left column, states, texts; the scene there is a placeholder)
 Branch: feat/dashboard-floors-remote (stacked on feat/scale-stage-profile)
 Steps: none (no roadmap)

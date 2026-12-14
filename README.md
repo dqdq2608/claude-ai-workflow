@@ -48,7 +48,7 @@ docs/                         # usage, rules, hooks-sandbox, cost, cost-model (h
 docs/changes/                 # Báo cáo từng đợt thay đổi: vấn đề, nguyên nhân, cách sửa
 bin/
   cost-report.sh              # Báo cáo chi phí của một project (markdown, --json), kèm Outcomes by workflow version
-  dashboard.sh                # Trang "văn phòng agent" HTML 1 file nhiều project: cảnh 3D (three.js), mỗi project một tầng 2×2 phòng có góc nghỉ, avatar đi lại, phong bì tin nhắn; nhân viên theo phòng (Quản lý, Planning, Implement, Review), panel $/token/kết quả; --serve [--port N] chạy live cục bộ, thêm log
+  dashboard.sh                # Trang "văn phòng agent" HTML 1 file nhiều project: cảnh 3D (three.js), mỗi project một tầng 2×2 phòng có góc nghỉ, avatar đi lại, phong bì tin nhắn; nhân viên theo phòng (Quản lý, Planning, Implement, Review), panel $/token/kết quả; mặc định chỉ hiện tầng đang hoạt động, lọc theo session, giao diện điện thoại; --serve [--port N] chạy live cục bộ, thêm log, --allow-host để truy cập qua `tailscale serve`
   update-prices.sh            # --check/--apply: so và cập nhật lib/prices.json theo trang giá chính thức
   benchmark.sh                # run/compare: đo workflow trên task cố định (tốn tiền)
   machine-profile.sh          # Disk/RAM/GPU còn trống (Gate 0); --procs để chẩn đoán tiến trình
