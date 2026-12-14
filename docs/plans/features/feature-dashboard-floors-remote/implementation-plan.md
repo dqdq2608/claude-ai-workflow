@@ -2,7 +2,6 @@
 Plan: ./feature-plan.md · Status: Done
 Prototype: ./prototype.html (left column, states, texts; the scene there is a placeholder)
 Branch: feat/dashboard-floors-remote (stacked on feat/scale-stage-profile)
-Steps: none (no roadmap)
 Profile: D/mvp/team=1 (inferred)
 
 All tasks run one after another: they share `bin/dashboard.sh`, `lib/dashboard.jq` and the two test files.
