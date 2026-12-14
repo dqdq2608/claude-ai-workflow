@@ -52,8 +52,8 @@ Text that existing tests pin and tasks must keep: `tests/dashboard.sh:91` (no-We
     - repeated with the option: `loopback-only`, `token-not-in-argv`, `log-redacted`.
 - verify: `./tests/dashboard-serve.sh && ./tests/dashboard.sh`
 - attempts: 0/3
-- findings: —
-- evidence: —
+- findings: F2 [minor] bin/dashboard.sh:16 — a port with leading zeros is accepted but can never match (fails closed) · class: input validation · status: follow-up; S1 [low] lib/dashboard-server.py:16 — log redaction misses a percent-encoded `k` key (pre-existing, token holder only) · class: log redaction · status: follow-up
+- evidence: verified; `./tests/dashboard-serve.sh && ./tests/dashboard.sh` → 232 + 125 checks passed (reviewer, security-reviewer)
 
 ## Phase 2 — page
 

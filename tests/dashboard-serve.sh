@@ -34,11 +34,11 @@ launch() { # port [extra args]; sets pid, output in $tmp/out, $tmp/err
 }
 ready() { [ -s "$tmp/out" ] || ! kill -0 "$pid" 2>/dev/null; }
 wait_for() { local t=$1; shift; timeout "$t" bash -c "until $*; do sleep 0.1; done"; }
-start() { # sets port, url, tok; one retry if the port was taken in between
+start() { # [extra args]; sets port, url, tok; one retry if the port was taken in between
   local i
   for i in 1 2; do
     port=$(freeport) || { echo "SKIP: loopback bind refused by the sandbox"; exit 0; }
-    rm -rf "$live"; launch "$port"; export port
+    rm -rf "$live"; launch "$port" "$@"; export port
     wait_for 20 ready || true
     kill -0 "$pid" 2>/dev/null && break
     grep -q 'in use or cannot' "$tmp/err" || break
@@ -58,6 +58,11 @@ fails() { grep -c 'render failed, keeping previous data' "$tmp/err" || true; }
 export -f stats_is ver odj total no_tmp ready all_dead entries fails
 export tmp
 
+loopback_only() { yes loopback-only 'ss -ltn "sport = :$port" | grep -q "127.0.0.1:$port" && ! ss -ltn "sport = :$port" | grep -qE "(0.0.0.0|\*|\[::\]):$port"'; }
+no_leak() {
+  yes token-not-in-argv '! for q in $(pgrep -g "$pid"); do cat "/proc/$q/cmdline" 2>/dev/null; done | grep -qaF "$tok"'
+  yes log-redacted 'grep -qF "k=***" "$tmp/err" && ! grep -qF "$tok" "$tmp/err"'
+}
 # --- serving and security ---
 start
 yes live-data '[ "$(odj | jq .live)" = true ]'
@@ -66,15 +71,15 @@ eq page "$(code "$base/?k=$tok")" 200; eq version "$(code "$base/version.json?k=
 eq no-token "$(code "$base/")" 403; eq bad-token "$(code "$base/?k=nope")" 403
 eq bad-host "$(code -H 'Host: evil.com' "$base/?k=$tok")" 403; eq bad-host-port "$(code -H "Host: localhost:1" "$base/?k=$tok")" 403
 eq localhost-host "$(code -H "Host: localhost:$port" "$base/?k=$tok")" 200
+eq host-not-allowed "$(code -H 'Host: box.tail0.ts.net' "$base/?k=$tok")" 403
 for p in '/../' '/%2e%2e/' '/..%2f..%2fetc/passwd' '/sub/' '/../dashboard-cache/' '/dashboard-cache/stats' '/index.html.tmp'; do
   yes "blocked $p" '[[ $(code "$base$p?k=$tok") =~ ^(403|404)$ ]]'
 done
-yes loopback-only 'ss -ltn "sport = :$port" | grep -q "127.0.0.1:$port" && ! ss -ltn "sport = :$port" | grep -qE "(0.0.0.0|\*|\[::\]):$port"'
+loopback_only
 yes live-js 'curl -s --noproxy "*" "$url" > "$tmp/live.html" && grep -q setInterval "$tmp/live.html"'
 yes headers '[ "$(curl -s --noproxy "*" -D - -o /dev/null "$url" | tr -d "\r" | grep -cxE "Referrer-Policy: no-referrer|X-Content-Type-Options: nosniff|Cache-Control: no-store")" = 3 ]'
 yes server-in-group 'pgrep -g "$pid" -f dashboard-server.py >/dev/null'
-yes token-not-in-argv '! for q in $(pgrep -g "$pid"); do cat "/proc/$q/cmdline" 2>/dev/null; done | grep -qaF "$tok"'
-yes log-redacted 'grep -qF "k=***" "$tmp/err" && ! grep -qF "$tok" "$tmp/err"'
+no_leak
 
 # --- files ---
 eq live-dir "$(stat -c %a "$live")" 700; eq cache-dir "$(stat -c %a "$cache")" 700
@@ -263,6 +268,33 @@ yes nopy-static 'PATH=$nopy HOME=$H "$(command -v bash)" "$wf/bin/dashboard.sh" 
 
 # --- cleanup: stop the first server, then SIGINT / SIGTERM / SIGHUP each leave nothing behind ---
 kill -TERM -- "-$pid" 2>/dev/null || true
+
+# --- --allow-host ---
+for v in '' '*.ts.net' 'a@b' 'a/b' 'a?b' 'https://a' 'a b' $'a\n' $'a\nb' 'a:0' 'a:99999' '-a' 'a.' $'b\xc3\xa9'; do
+  rc=0; HOME=$H timeout 10 bash "$wf/bin/dashboard.sh" --serve --port "$port" --allow-host "$v" "$P" > "$tmp/out5" 2> "$tmp/err5" || rc=$?
+  eq "allow-host bad '$v'" "$rc:$(cat "$tmp/out5")" 2:; yes "allow-host msg '$v'" 'grep -q -- --allow-host "$tmp/err5"'
+done
+rc=0; HOME=$H timeout 10 bash "$wf/bin/dashboard.sh" --serve "$P" --allow-host > /dev/null 2>&1 || rc=$?; eq allow-host-missing "$rc" 2
+start --allow-host box.tail0.ts.net --allow-host Other.example:443
+wait_for 5 '[ "$(wc -l < "$tmp/out")" -ge 3 ]' || true
+eq allow-urls "$(cat "$tmp/out")" "http://127.0.0.1:$port/?k=$tok
+https://box.tail0.ts.net/?k=$tok
+https://Other.example:443/?k=$tok"
+h='Host: box.tail0.ts.net'
+eq allow-host "$(code -H "$h" "$base/?k=$tok")" 200; eq allow-host-case "$(code -H 'Host: BOX.TAIL0.TS.NET' "$base/?k=$tok")" 200
+eq allow-second "$(code -H 'Host: other.example:443' "$base/?k=$tok")" 200; eq allow-local "$(code "$base/?k=$tok")" 200
+eq allow-no-token "$(code -H "$h" "$base/")" 403; eq allow-bad-token "$(code -H "$h" "$base/?k=nope")" 403
+for v in evil.box.tail0.ts.net box.tail0.ts.net.evil.com box.tail0.ts.net:1; do eq "allow-reject $v" "$(code -H "Host: $v" "$base/?k=$tok")" 403; done
+eq allow-no-host "$(code -H 'Host:' "$base/?k=$tok")" 403
+eq allow-forwarded "$(code -H 'Host: evil.com' -H 'X-Forwarded-Host: box.tail0.ts.net' "$base/?k=$tok")" 403
+eq allow-funnel "$(code -H "$h" -H 'Tailscale-Funnel-Request: ?1' "$base/?k=$tok")" 403
+python3 -c 'import socket,sys; s=socket.create_connection(("127.0.0.1", int(sys.argv[1]))); s.sendall(b"GET /CTL\x1b\x1cMARK HTTP/1.0\r\n\r\n"); s.recv(100)' "$port" || true
+wait_for 5 'grep -q CTL "$tmp/err"' || true
+yes log-ctl-escaped 'grep -qF "CTL\x1b" "$tmp/err" && ! grep -q $'"'"'\x1b'"'"' "$tmp/err"'
+yes allow-no-traceback '! grep -q Traceback "$tmp/err"'
+loopback_only; no_leak
+kill -TERM -- "-$pid" 2>/dev/null || true
+
 for sig in INT TERM HUP; do
   start; export port; ps_before=$(pgrep -g "$pid" | tr '\n' ' '); gid=$pid
   yes "$sig has children" '[ $(wc -w <<<"$ps_before") -ge 2 ]'

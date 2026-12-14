@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Agent office page (one self-contained HTML file) over the cost reports and subagent transcripts of several projects.
 # Usage: dashboard.sh [project_dir...] [--since T] > dashboard.html
-#        dashboard.sh --serve [--port N] [project_dir...] [--since T]   live page on 127.0.0.1 (default port 8765), URL carries a per-run token
+#        dashboard.sh --serve [--port N] [--allow-host NAME[:PORT]]... [project_dir...] [--since T]   live page on 127.0.0.1 (default port 8765), URL carries a per-run token
+#   --allow-host (repeatable): also accept this Host header and print its https URL, for a proxy such as `tailscale serve`.
 #   Default projects: unique cwds in ~/.claude/logs/workflow-version.log, minus benchmark dirs and dirs that no longer exist.
 # Needs jq (--serve also python3). Every $ is computed from transcript tokens (cost-report.sh --json); agents.log is never used for $.
 # Only --serve reads child logs (exec/*.jsonl) and event/result text for the manager and employee panels; log text never appears in the static file.
@@ -9,12 +10,18 @@
 set -euo pipefail
 here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"; lib="$here/../lib"
 logs="$HOME/.claude/logs"
-dirs=(); since=""; serve=""; port=8765
+dirs=(); since=""; serve=""; port=8765; hosts=()
+valid_host() { # NAME[:PORT], ASCII only whatever the locale
+  local LC_ALL=C
+  [[ $1 =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:([0-9]{1,5}))?$ ]] || return 1
+  [ -z "${BASH_REMATCH[3]}" ] || ((10#${BASH_REMATCH[3]} >= 1 && 10#${BASH_REMATCH[3]} <= 65535))
+}
 while [ $# -gt 0 ]; do
   case "$1" in
     --since) [ $# -ge 2 ] || { echo "--since needs a time" >&2; exit 2; }
       date -u -d "$2" >/dev/null 2>&1 || { echo "bad time for --since: $2" >&2; exit 2; }; since=$2; shift 2 ;;
     --serve) serve=1; shift ;;
+    --allow-host) [ $# -ge 2 ] && valid_host "$2" || { echo "--allow-host needs NAME[:PORT]" >&2; exit 2; }; hosts+=("$2"); shift 2 ;;
     --port) [ $# -ge 2 ] && [[ $2 =~ ^[0-9]+$ ]] || { echo "--port needs a number" >&2; exit 2; }; port=$2; shift 2 ;;
     *) dirs+=("$1"); shift ;;
   esac
@@ -206,7 +213,7 @@ tick() {
     prune
   else rm -f "$live/index.html.tmp"; echo "dashboard: render failed, keeping previous data" >&2; fi
 }
-DASH_TOKEN=$token python3 "$lib/dashboard-server.py" "$port" "$live" >&2 &
+DASH_TOKEN=$token python3 "$lib/dashboard-server.py" "$port" "$live" ${hosts[@]+"${hosts[@]}"} >&2 &
 spid=$!
 tick
 # Alive and answering this token (404 = up but the first render failed) before the URL is printed.
@@ -220,4 +227,5 @@ for _ in range(50):
     except OSError: time.sleep(0.1)
 sys.exit(1)' "$port" || { echo "dashboard: server did not start or answer on 127.0.0.1:$port" >&2; exit 1; }
 echo "http://127.0.0.1:$port/?k=$token"
+for h in ${hosts[@]+"${hosts[@]}"}; do echo "https://$h/?k=$token"; done
 while :; do sleep "${DASH_INTERVAL:-5}" & wait $!; tick; done
