@@ -42,15 +42,15 @@ def office_data:
      msgs: [($o.msgs // [])[] | {session, at, kind, from: (.from | lgto(200)), to: (.to | lgto(200)), text: (.text | lgt)}]};
 
 def mono: "'JetBrains Mono',ui-monospace,monospace";
-def css: ":root{--bg:#EEF1F6;--surface:#FFFFFF;--sunk:#E3E8F0;--line:#CCD4E1;--fg:#172033;--muted:#566178;--accent:#3B63E8;--work:#3B82F6;--wait:#D99A00;--done:#22A05B}
-@media(prefers-color-scheme:dark){:root{--bg:#10151F;--surface:#171E2B;--sunk:#0C1018;--line:#2B3548;--fg:#E8EDF6;--muted:#97A3B8;--accent:#7C9BFF;--work:#60A5FA;--wait:#F2B530;--done:#3CCB7F;color-scheme:dark}}
+def css: ":root{--bg:#EEF1F6;--surface:#FFFFFF;--sunk:#E3E8F0;--line:#CCD4E1;--fg:#172033;--muted:#566178;--accent:#3B63E8;--work:#3B82F6;--wait:#D99A00;--done:#22A05B;--stall:#8A93A5}
+@media(prefers-color-scheme:dark){:root{--bg:#10151F;--surface:#171E2B;--sunk:#0C1018;--line:#2B3548;--fg:#E8EDF6;--muted:#97A3B8;--accent:#7C9BFF;--work:#60A5FA;--wait:#F2B530;--done:#3CCB7F;--stall:#7C879B;color-scheme:dark}}
 *{box-sizing:border-box}html,body{height:100%}
 body{background:var(--bg);color:var(--fg);font:14px/1.5 'Inter',system-ui,sans-serif;display:flex;flex-direction:column;margin:0;padding:12px 16px;gap:10px}
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}h1{font:700 20px/1.2 system-ui,sans-serif;margin:0}
 .tag{font:500 11px/1 \(mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:5px 7px}
 .legend{display:flex;gap:14px;margin-left:auto;flex-wrap:wrap;color:var(--muted);font-size:13px}
 .dot{display:inline-block;flex:none;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
-.s-working{background:var(--work)}.s-waiting{background:var(--wait)}.s-done{background:var(--done)}
+.s-working{background:var(--work)}.s-waiting{background:var(--wait)}.s-done{background:var(--done)}.s-stalled{background:var(--stall)}
 main{flex:1;min-height:0;display:grid;grid-template-columns:270px minmax(0,1fr) 400px;grid-template-areas:'list stage panel';gap:12px}
 .card{min-width:0;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 #list{grid-area:list}#panel{grid-area:panel}.stage{grid-area:stage}
@@ -64,14 +64,24 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:270px minmax(0,1fr) 
 .feed time{color:var(--muted);font:400 11px/1.4 \(mono)}.feed .to{color:var(--accent);font-weight:600}.feed .back{color:var(--done);font-weight:600}.feed p{margin:6px 0 0;color:var(--muted);font-size:11px}
 @media(max-width:600px){.feed{display:none}}
 button{font:inherit;cursor:pointer}button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.floors{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.floors{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line);flex-wrap:wrap;max-height:210px;overflow-y:auto}
 .floors button{flex:1 1 110px;min-width:0;font:500 12px/1.3 system-ui,sans-serif;color:var(--fg);background:var(--sunk);border:1px solid transparent;border-radius:6px;padding:7px 9px;text-align:left}
 .floors button b{display:block;font:600 11px/1.2 \(mono);color:var(--muted)}
-.floors button span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.floors button>span,.floors button small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.floors button small{color:var(--muted);font-size:10.5px}
+.floors button.off{opacity:.62}.floors button.off b{font-style:italic}
+.floors button.tog{flex:1 1 100%;text-align:center;background:none;border:1px dashed var(--line);color:var(--accent);font-weight:600}
+.cn{margin-right:8px;white-space:nowrap;color:var(--fg);font-weight:500}
+.sess{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap;max-height:110px;overflow-y:auto}.sess[hidden]{display:none}
+.sess button{font:500 12px/1.3 system-ui,sans-serif;color:var(--fg);background:var(--sunk);border:1px solid transparent;border-radius:14px;padding:5px 10px;text-align:left}
+.sess button[aria-pressed=true]{background:var(--surface);border-color:var(--accent)}
+.sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.stall{font:600 11px/1 system-ui,sans-serif;color:var(--surface);background:var(--stall);border-radius:4px;padding:3px 6px}
+.stag{display:inline-block;font:600 10.5px/1 \(mono);color:var(--fg);border:1px solid;border-radius:4px;padding:2px 4px;margin-right:6px}
+.cap{margin:8px 4px 4px;padding-top:8px;border-top:1px dashed var(--line);color:var(--muted);font-size:12px}
 .floors button[aria-pressed=true]{background:var(--surface);border-color:var(--accent)}.floors button[aria-pressed=true] b{color:var(--accent)}
 .groups{overflow-y:auto;flex:1;min-height:0;padding:4px 6px 10px}
 .grp{border-bottom:1px solid var(--line);padding-bottom:6px}.grp:last-child{border-bottom:0}
-.grp h4{display:flex;align-items:center;gap:8px;margin:10px 6px 4px;font:600 12px/1.2 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em}
+.grp h4{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 6px 4px;font:600 12px/1.2 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em}
 .grp h4 i{width:10px;height:10px;border-radius:3px;flex:none}
 .grp h4 span{margin-left:auto;font:500 11px/1 \(mono);color:var(--muted);text-transform:none;letter-spacing:0}
 .done summary{margin:4px 8px 2px;cursor:pointer;list-style:none;color:var(--muted);font-size:12px}
@@ -100,6 +110,7 @@ ol.log li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;padding:
 ol.log li:first-child{border-top:0}ol.log time{color:var(--muted)}
 ol.log .u{display:block;color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}ol.log .live{color:var(--work)}
 .empty{padding:24px 16px;color:var(--muted)}
+.empty button{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:10px 14px;min-height:44px;font-weight:600}
 @media(max-width:1200px){main{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:minmax(380px,58vh) minmax(0,auto);grid-template-areas:'stage stage' 'list panel'}.card{max-height:70vh}}
 @media(max-width:720px){main{grid-template-columns:1fr;grid-template-rows:minmax(280px,45vh) auto auto;grid-template-areas:'stage' 'list' 'panel'}body{padding:8px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}";
@@ -264,9 +275,10 @@ function makeOffice(cv){
 # Office UI: list (floors -> rooms -> active, then Đã xong), right panel. DOM creation and textContent only (never innerHTML).
 # office() re-reads #od; the live swap replaces #od's text and calls it again: selection (by id), open groups and scroll positions live in JS/DOM outside #lb.
 def js: "var ROOMS={mgr:['Quản lý','#8FA8D6'],plan:['Planning','#7FA3E0'],impl:['Implement','#E5A66B'],review:['Review','#A98AD8']},RO=['mgr','plan','impl','review'],
-IMPL=['implementer','runner'],REV=['reviewer','security-reviewer'],STT={working:'đang làm',waiting:'đang chờ',done:'xong'};
+IMPL=['implementer','runner'],REV=['reviewer','security-reviewer'],STT={working:'đang làm',waiting:'đang chờ',done:'xong',stalled:'dừng dở'};
 var D={floors:[]},sel=null,opener=null,floor=0,fname=null,doneOpen={};
-var FE=document.getElementById('floors'),GE=document.getElementById('groups'),PE=document.getElementById('panel');
+var ALL=[],showAll=false,fs=null,SC=Object.create(null),nSC=0,ACC=['#8B5CF6','#EC4899','#14B8A6','#F97316'];
+var FE=document.getElementById('floors'),SE=document.getElementById('sess'),GE=document.getElementById('groups'),PE=document.getElementById('panel');
 function roomOf(p){return p.mgr?'mgr':IMPL.indexOf(p.type)>=0?'impl':REV.indexOf(p.type)>=0?'review':'plan'}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function fk(n){n=n||0;return n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?(n/1e3).toFixed(1)+'k':String(n)}
@@ -290,21 +302,46 @@ function msgLines(p,msgs,lab){var me=function(id,m){return p.mgr?(id==='main'||i
 function uline(u){var a=['in '+fk(u.in),'out '+fk(u.out)+(u.think?' (think '+fk(u.think)+')':'')];
  [['cr',u.cr],['cw5m',u.cw5m],['cw1h',u.cw1h]].forEach(function(x){if(x[1])a.push(x[0]+' '+fk(x[1]))});return a.join(' · ')}
 function row(p){var b=el('button','row'),s=t0(p);b.dataset.id=p.id;
- b.append(el('i','dot s-'+p.st),el('b',null,who(p)),p.st==='done'?el('em',null,usd(p.r&&p.r.usd)+' · '+fd(dur(p))):s==null?el('em'):live(el('em'),s,''),el('small',null,p.desc));
+ b.append(el('i','dot s-'+p.st),el('b',null,who(p)),p.st==='stalled'?el('span','stall','dừng dở'):p.st==='done'?el('em',null,usd(p.r&&p.r.usd)+' · '+fd(dur(p))):s==null?el('em'):live(el('em'),s,''),el('small',null,p.desc));
  b.setAttribute('aria-pressed',String(p.id===sel));b.setAttribute('aria-label',who(p)+', '+stx(p)+', '+p.desc);b.onclick=function(){pick(p.id)};return b}
-function renderList(){FE.replaceChildren();
- D.floors.forEach(function(f,i){var b=el('button'),n=f.people.filter(function(p){return p.st!=='done'}).length;
-  b.append(el('b',null,'T'+(i+1)+' · '+n+' đang làm'),el('span',null,f.project));b.title=f.project;b.setAttribute('aria-pressed',String(i===floor));
-  b.onclick=function(){floor=i;fname=f.project;renderList()};FE.append(b)});
- var f=D.floors[floor],keep=GE.scrollTop;GE.replaceChildren();if(!f)return;
- RO.forEach(function(rm){var ps=f.people.filter(function(p){return p.room===rm}),act=ps.filter(function(p){return p.st!=='done'}),
-  dn=ps.filter(function(p){return p.st==='done'}).sort(function(a,b){return b.end-a.end}),g=el('section','grp'),h=el('h4'),sw=el('i');
-  sw.style.background=ROOMS[rm][1];h.append(sw,document.createTextNode(ROOMS[rm][0]),el('span',null,act.length+' đang làm · '+dn.length+' xong'));g.append(h);
+function cnt(ps){var c={working:0,waiting:0,done:0,stalled:0};ps.forEach(function(p){c[p.st]++});return c}
+function counts(e,c){[['working',' làm'],['waiting',' chờ']].forEach(function(x){var s=el('span','cn');s.append(el('i','dot s-'+x[0]),document.createTextNode(c[x[0]]+x[1]));e.append(s)});return e}
+// session ids of a floor, the ones with working or waiting people first
+function sessions(f){var ids=[],busy={};f.people.forEach(function(p){if(ids.indexOf(p.sess)<0)ids.push(p.sess);if(p.st==='working'||p.st==='waiting')busy[p.sess]=1});
+ return ids.sort(function(a,b){return (busy[a]?0:1)-(busy[b]?0:1)})}
+function sid(s){return String(s).slice(0,8)}
+function tog(){var b=el('button','tog',showAll?'Chỉ tầng hoạt động ('+ALL.filter(active).length+')':'Hiện tất cả ('+ALL.length+')');
+ b.setAttribute('aria-pressed',String(showAll));b.onclick=function(){showAll=!showAll;show()};return b}
+function renderFloors(){FE.replaceChildren();
+ D.floors.forEach(function(f,i){var on=active(f),b=el('button',on?'':'off'),h=el('b',null,'T'+(i+1)+' ');
+  if(on)counts(h,cnt(f.people));else h.append(document.createTextNode('· không hoạt động 24h'));
+  b.append(h,el('span',null,f.project.split('/').pop()||f.project),el('small',null,f.project));b.title=f.project;b.setAttribute('aria-pressed',String(i===floor));
+  b.onclick=function(){if(fname!==f.project)fs=null;fname=f.project;show()};FE.append(b)});
+ FE.append(tog())}
+function renderSess(f){var ids=f?sessions(f):[];SE.replaceChildren();SE.hidden=ids.length<2;if(SE.hidden)return;
+ function chip(id,label){var b=el('button'),ps=id==null?f.people:f.people.filter(function(p){return p.sess===id});
+  if(id!=null){var sw=el('i','sw');sw.style.background=SC[id];b.append(sw)}
+  b.append(document.createTextNode(label+' '));counts(b,cnt(ps));b.setAttribute('aria-pressed',String(fs===id));b.onclick=function(){fs=id;show()};SE.append(b)}
+ chip(null,'Tất cả ('+ids.length+' phiên)');
+ ids.forEach(function(id){var m=f.people.filter(function(p){return p.mgr&&p.sess===id})[0];chip(id,(m?who(m)+' · ':'')+sid(id))})}
+function renderList(){renderFloors();var f=D.floors[floor],keep=GE.scrollTop;renderSess(f);GE.replaceChildren();
+ if(!f){var e=el('div','empty'),t=tog();t.className='';e.append(el('p',null,'Không có project nào hoạt động trong 24 giờ qua'),t);GE.append(e);return}
+ if(!active(f)){GE.append(el('p','none','Tầng này không hoạt động 24h: không có nhân viên nào.'));return}
+ var tags=fs==null&&sessions(f).length>=2,all=f.people.filter(function(p){return fs==null||p.sess===fs});
+ function add(to,p){var b=row(p);if(tags){var s=el('span','stag',sid(p.sess));s.style.borderColor=SC[p.sess];s.title=p.sess;
+   var sm=b.lastChild;sm.textContent='';sm.append(s,document.createTextNode(p.desc||''))}to.append(b)}
+ function by(ps,st){return ps.filter(function(p){return p.st===st}).sort(function(a,b){return b.end-a.end})}
+ RO.forEach(function(rm){var ps=all.filter(function(p){return p.room===rm}),act=ps.filter(function(p){return p.st==='working'||p.st==='waiting'}),
+  dn=by(ps,'done'),sd=by(ps,'stalled'),c=cnt(ps),g=el('section','grp'),h=el('h4'),sw=el('i');
+  sw.style.background=ROOMS[rm][1];h.append(sw,document.createTextNode(ROOMS[rm][0]),el('span',null,c.working+' làm · '+c.waiting+' chờ · '+c.done+' xong'+(c.stalled?' · '+c.stalled+' dừng':'')));g.append(h);
   if(!act.length)g.append(el('p','none',rm==='mgr'?'Không có phiên nào đang mở':'Không ai đang làm'));
-  act.forEach(function(p){g.append(row(p))});
-  if(dn.length){var k=f.project+'|'+rm,d=el('details','done');d.append(el('summary',null,'Đã xong ('+dn.length+')'));d.open=!!doneOpen[k];
-   d.ontoggle=function(){doneOpen[k]=d.open};dn.forEach(function(p){d.append(row(p))});g.append(d)}
+  act.forEach(function(p){add(g,p)});
+  if(dn.length||sd.length){var k=f.project+'|'+rm,d=el('details','done'),parts=[];
+   if(dn.length)parts.push('Đã xong ('+dn.length+')');if(sd.length)parts.push((dn.length?'dừng dở (':'Dừng dở (')+sd.length+')');
+   d.append(el('summary',null,parts.join(' · ')));d.open=!!doneOpen[k]||sd.some(function(p){return p.id===sel});
+   d.ontoggle=function(){doneOpen[k]=d.open};dn.concat(sd).forEach(function(p){add(d,p)});g.append(d)}
   GE.append(g)});
+ if(f.more>0)GE.append(el('p','cap','Hiện 24 nhân viên mới nhất của tầng này (còn '+f.more+' người cũ hơn)'));
  GE.scrollTop=keep}
 function stat(k,v,sub){var d=el('div');d.append(el('small',null,k),el('b',null,v));if(sub)d.append(el('span','sub',sub));return d}
 function renderPanel(keep){var p=byId(sel),y=keep&&PE.firstChild?PE.firstChild.scrollTop:0;PE.replaceChildren();
@@ -334,14 +371,20 @@ function renderPanel(keep){var p=byId(sel),y=keep&&PE.firstChild?PE.firstChild.s
    if(e.u)line.append(document.createTextNode(' · '+uline(e.u)));body.append(line);li.append(el('time',null,hm(a)),body);ol.append(li)});
   if(!ol.firstChild&&D.live)sc.append(el('div','note','(chưa có log)'));sc.append(ol)}
  PE.append(sc);sc.scrollTop=y}
-function pick(id){var p=byId(id);sel=id;opener=id;if(p){floor=p.fl;fname=D.floors[p.fl].project}renderList();renderPanel(false)}
+function pick(id){var p=byId(id);sel=id;opener=id;if(p){if(p.fl!==floor)fs=null;floor=p.fl;fname=D.floors[p.fl].project}renderList();renderPanel(false)}
 document.addEventListener('keydown',function(e){if(e.key!=='Escape'||sel==null)return;var id=opener;sel=null;renderList();renderPanel(false);
  GE.querySelectorAll('button[data-id]').forEach(function(b){if(b.dataset.id===id)b.focus()})});
 function tick(){document.querySelectorAll('[data-t0]').forEach(function(e){e.textContent=e.dataset.pre+fd((Date.now()-Number(e.dataset.t0))/1000)});setTimeout(tick,1000)}
-function office(){try{D=JSON.parse(document.getElementById('od').textContent)}catch(x){D={floors:[]}}people();
- var i=D.floors.findIndex(function(f){return f.project===fname});floor=i>=0?i:Math.min(floor,Math.max(0,D.floors.length-1));
+function active(f){return f.people.length>0}
+// D.floors is what show() leaves visible; ALL keeps every floor, active first, so the T<n> labels do not move on toggle.
+function show(){D.floors=showAll?ALL:ALL.filter(active);people();
+ var i=D.floors.findIndex(function(f){return f.project===fname});if(i<0){i=0;fs=null}floor=i;var f=D.floors[i];fname=f?f.project:null;
+ if(fs!=null){var ids=f?sessions(f):[];if(ids.length<2||ids.indexOf(fs)<0)fs=null}
  if(S)try{S.apply()}catch(x){console.error(x)}
  renderList();renderPanel(true);feed()}
+function office(){try{D=JSON.parse(document.getElementById('od').textContent)}catch(x){D={floors:[]}}
+ ALL=D.floors.filter(active).concat(D.floors.filter(function(f){return !active(f)}));
+ ALL.forEach(function(f){f.people.forEach(function(p){if(!SC[p.sess])SC[p.sess]=ACC[nSC++%ACC.length]})});show()}
 " + scene + "office();tick();";
 
 # --serve only: poll version.json; on a new version copy the new #od text into the page and call office(). Nothing outside #od is replaced.
@@ -359,8 +402,8 @@ def esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") |
 "<!DOCTYPE html><html lang=vi><head><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>Agent Office</title><style>\(css)</style></head><body>"
 + "<header><h1>Agent Office</h1><span class=tag>Generated \($now | esc)\(if $since != "" then " · since \($since | esc)" else "" end)</span>"
 + (if $live != "" then "<span class=tag><b id=st>live</b> <span id=age></span></span>" else "" end)
-+ "<div class=legend aria-label=\"Chú thích trạng thái\"><span><i class=\"dot s-working\"></i>đang làm</span><span><i class=\"dot s-waiting\"></i>đang chờ</span><span><i class=\"dot s-done\"></i>xong</span></div></header>"
-+ "<main><div class=card id=list role=region aria-label=\"Danh sách nhân viên\"><div class=floors id=floors role=group aria-label=\"Chọn tầng\"></div><div class=groups id=groups></div></div>"
++ "<div class=legend aria-label=\"Chú thích trạng thái\"><span><i class=\"dot s-working\"></i>đang làm</span><span><i class=\"dot s-waiting\"></i>đang chờ</span><span><i class=\"dot s-done\"></i>xong</span><span><i class=\"dot s-stalled\"></i>dừng dở</span></div></header>"
++ "<main><div class=card id=list role=region aria-label=\"Danh sách nhân viên\"><div class=floors id=floors role=group aria-label=\"Chọn tầng\"></div><div class=sess id=sess role=group aria-label=\"Lọc theo phiên\" hidden></div><div class=groups id=groups></div></div>"
 + "<section class=stage id=stage aria-label=\"Toà nhà văn phòng\"><canvas id=cv aria-hidden=true></canvas><div class=hint>Kéo để xoay · cuộn để zoom · bấm vào nhân viên</div>"
 + "<div class=feed aria-label=\"Giao tiếp giữa các agent\"><h3>Giao tiếp</h3><ol id=feedl></ol><p>Xanh dương: agent chính giao việc. Xanh lá: subagent báo cáo.</p></div>"
 + "<div class=nowebgl id=nogl hidden>Trình duyệt không bật WebGL. Danh sách và panel vẫn dùng được.</div></section>"

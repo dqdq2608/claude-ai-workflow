@@ -126,6 +126,61 @@ if command -v node >/dev/null; then
     console.log(JSON.stringify([M,E,O].map(p=>msgLines(p,msgs,lab).map(l=>l.t+"@"+l.at+"/"+l.d))))' "$tmp/js/s2.js")
   eq msg-lines "$ml" '[["→ agent-x: do it@2026-01-01T00:00:00Z/-1","← agent-x báo cáo: done@2026-01-01T00:01:00Z/-1"],["← ★ Execute giao: do it@2026-01-01T00:00:00Z/-1","→ ★ Execute: done@2026-01-01T00:01:00Z/-1"],[]]'
 else echo "NOTE: node not found, inline <script> syntax and msg log lines not checked"; fi
+# Office UI in node with a small DOM stub (no THREE, setTimeout a no-op): floors, toggle, counts, session chips, live update.
+cat > "$tmp/ui.js" <<'EOF'
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+class N{constructor(t){this.tag=t;this.kids=[];this.dataset={};this.style={};this.attrs={};this.className='';this.text=''}
+ get firstChild(){return this.kids[0]}get lastChild(){return this.kids[this.kids.length-1]}
+ get textContent(){return this.text+this.kids.map(k=>k.textContent).join('')}set textContent(v){this.kids=[];this.text=String(v)}
+ append(...a){this.kids.push(...a)}replaceChildren(...a){this.kids=a;this.text=''}setAttribute(k,v){this.attrs[k]=v}addEventListener(){}
+ all(f){return this.kids.flatMap(k=>(f(k)?[k]:[]).concat(k.all(f)))}}
+const ids={},get=i=>ids[i]||(ids[i]=new N(i)),text=t=>{const n=new N('#text');n.text=String(t);return n};
+const c={console,document:{getElementById:get,createElement:t=>new N(t),createTextNode:text,addEventListener(){},querySelectorAll:()=>[]},setTimeout(){}};
+get('od').textContent='{broken';
+vm.createContext(c);vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),c);
+const floors=()=>get('floors').kids.filter(b=>b.className!=='tog'),labels=()=>floors().map(b=>b.kids[0].textContent.split(' ')[0]+' '+b.title),
+ tog=()=>get('floors').kids.find(b=>b.className==='tog'),chips=()=>get('sess').hidden?[]:get('sess').kids,
+ by=cl=>get('groups').all(n=>n.className===cl),txt=cl=>by(cl).map(n=>n.textContent),heads=()=>get('groups').all(n=>n.tag==='h4').map(h=>h.lastChild.textContent),
+ sums=()=>get('groups').all(n=>n.tag==='summary').map(n=>n.textContent),pressed=a=>a.map(b=>b.attrs['aria-pressed']);
+// broken #od: empty state, no crash
+assert(get('groups').textContent.includes('Không có project nào hoạt động trong 24 giờ qua'));
+const A='aaaaaaaa-1111',B='bbbbbbbb-2222';
+const P=(id,type,st,sess,end)=>({id,mgr:type==='main',sess,kind:sess===A?'execute':'chat',type,desc:'<i>'+id,st,end:end||0,r:null});
+const idle={project:'/w/idle',more:0,people:[]},city={project:'/w/city',more:0,people:[P('c1','main','working','cccccccc-3333')]};
+const shop={project:'/w/shop',more:7,people:[P(B,'main','waiting',B),P(A,'main','working',A),P('i1','implementer','working',A),P('v1','reviewer','waiting',A),
+ P('r1','runner','done',B),P('i2','implementer','stalled',A)]};
+const load=f=>{get('od').textContent=JSON.stringify({live:false,msgs:[],floors:f});c.office()};
+load([idle,shop,city]);
+assert.deepStrictEqual(labels(),['T1 /w/shop','T2 /w/city']);
+assert.deepStrictEqual(floors()[0].all(n=>n.className==='cn').map(n=>n.textContent),['2 làm','2 chờ']);
+assert.deepStrictEqual(heads(),['1 làm · 1 chờ · 0 xong','0 làm · 0 chờ · 0 xong','1 làm · 0 chờ · 1 xong · 1 dừng','0 làm · 1 chờ · 0 xong']);
+assert.deepStrictEqual(sums(),['Đã xong (1) · dừng dở (1)']);
+assert.deepStrictEqual(txt('stall'),['dừng dở']);
+assert.deepStrictEqual(txt('cap'),['Hiện 24 nhân viên mới nhất của tầng này (còn 7 người cũ hơn)']);
+assert.strictEqual(tog().textContent,'Hiện tất cả (3)');assert.strictEqual(tog().attrs['aria-pressed'],'false');
+tog().onclick();
+assert.deepStrictEqual(labels(),['T1 /w/shop','T2 /w/city','T3 /w/idle']);
+assert.strictEqual(tog().textContent,'Chỉ tầng hoạt động (2)');assert.strictEqual(tog().attrs['aria-pressed'],'true');
+floors()[2].onclick();assert(get('groups').textContent.includes('không hoạt động 24h'));
+tog().onclick();assert.deepStrictEqual(labels(),['T1 /w/shop','T2 /w/city']);assert.deepStrictEqual(pressed(floors()),['true','false']);
+floors()[1].onclick();assert.strictEqual(chips().length,0);assert.strictEqual(by('stag').length,0);
+floors()[0].onclick();
+assert.deepStrictEqual(chips().map(b=>b.textContent),['Tất cả (2 phiên) 2 làm2 chờ','★ Chat · bbbbbbbb 0 làm1 chờ','★ Execute · aaaaaaaa 2 làm1 chờ']);
+assert.strictEqual(by('stag').length,6);
+const color=()=>chips()[2].kids[0].style.background,col=color();
+chips()[2].onclick();assert.strictEqual(by('row').length,4);assert.strictEqual(by('stag').length,0);assert.deepStrictEqual(pressed(chips()),['false','false','true']);
+// live update: toggle, floor, filter and session colour stay, also with an earlier floor added
+tog().onclick();
+load([{project:'/w/new',more:0,people:[P('n1','main','working','dddddddd-4444')]},idle,shop,city]);
+assert.strictEqual(tog().attrs['aria-pressed'],'true');assert.deepStrictEqual(pressed(floors()),['false','true','false','false']);
+assert.deepStrictEqual(pressed(chips()),['false','false','true']);assert.strictEqual(color(),col);assert.strictEqual(by('row').length,4);
+// only stalled left in a room; a vanished session resets the filter
+load([idle,{project:'/w/shop',more:0,people:[P(B,'main','waiting',B),P('e1','Explore','stalled',B),P('c2','main','working','cccccccc-3333')]},city]);
+assert.deepStrictEqual(pressed(chips()),['true','false','false']);assert.strictEqual(by('row').length,3);assert.deepStrictEqual(sums(),['Dừng dở (1)']);assert.strictEqual(by('cap').length,0);
+console.log('ok')
+EOF
+if command -v node >/dev/null; then eq office-ui "$(node "$tmp/ui.js" "$tmp/js/s2.js" 2>&1)" ok
+else echo "NOTE: node not found, office UI (AC1, AC2, AC3, AC4, AC6, AC8) not checked"; fi
 ok msg-panel 'msgLines(p,D.msgs,nm)'
 # Self-contained, design.
 n=$((n+1)); ! grep -qiE 'https?://|(href|src)=' "$html" || { echo "FAIL: external ref"; fail=1; }

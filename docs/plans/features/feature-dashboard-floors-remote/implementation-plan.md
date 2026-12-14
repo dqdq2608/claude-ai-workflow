@@ -64,6 +64,7 @@ Text that existing tests pin and tasks must keep: `tests/dashboard.sh:91` (no-We
 - risk: low → review: self
 - model: sonnet
 - read first: `prototype.html` (floors, sess, groups), `lib/dashboard.jq` `js`
+- result: verified (self) — `./tests/dashboard.sh && ./tests/dashboard-serve.sh` → 126 + 232 checks passed; no real-browser check
 - acceptance:
   - Matches `prototype.html`: floor buttons, toggle, session chips, session tag on rows, summary text, limit note, empty state. Room names, `who()`, `$` and time on rows stay as in `lib/dashboard.jq` today.
   - `office()` parses `#od`, keeps all floors with active ones (`people.length > 0`) first, otherwise in the original order, then calls `show()`. `show()` sets `D.floors` to the visible floors and updates scene, list and panel. Toggle, floor and chip clicks call `show()`.
