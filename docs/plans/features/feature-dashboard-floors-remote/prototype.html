@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent Office - prototype</title>
+<meta name="claude:search" content="Clickable mock-up of an agent dashboard: floors for active projects, a show-all toggle, separate working and waiting counts, and a session filter. Sample data only.">
+<style>
+:root{--bg:#EEF1F6;--surface:#FFFFFF;--sunk:#E3E8F0;--line:#CCD4E1;--fg:#172033;--muted:#566178;--accent:#3B63E8;--work:#3B82F6;--wait:#D99A00;--done:#22A05B;--stall:#8A93A5}
+@media(prefers-color-scheme:dark){:root{--bg:#10151F;--surface:#171E2B;--sunk:#0C1018;--line:#2B3548;--fg:#E8EDF6;--muted:#97A3B8;--accent:#7C9BFF;--work:#60A5FA;--wait:#F2B530;--done:#3CCB7F;--stall:#7C879B;color-scheme:dark}}
+*{box-sizing:border-box}html,body{height:100%}html{overflow-x:hidden}main,.card{min-width:0}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 'Inter',system-ui,sans-serif;display:flex;flex-direction:column;margin:0;padding:12px 16px;gap:10px;overflow-x:hidden}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}h1{font:700 20px/1.2 system-ui,sans-serif;margin:0}
+.legend{display:flex;gap:14px;margin-left:auto;flex-wrap:wrap;color:var(--muted);font-size:13px}
+.proto{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:2px dashed var(--wait);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--muted)}
+.proto button{font:500 12px/1.2 system-ui,sans-serif;color:var(--fg);background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+.proto button[aria-pressed=true]{border-color:var(--accent);background:var(--surface)}
+.dot{display:inline-block;flex:none;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.s-working{background:var(--work)}.s-waiting{background:var(--wait)}.s-done{background:var(--done)}.s-stalled{background:var(--stall)}
+main{flex:1;min-height:0;display:grid;grid-template-columns:270px minmax(0,1fr) 400px;grid-template-areas:'list stage panel';gap:12px}
+.card{min-width:0;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#list{grid-area:list}#panel{grid-area:panel}.stage{grid-area:stage}
+.stage{min-width:0;min-height:200px;border:1px solid var(--line);border-radius:10px;overflow:auto;background:var(--sunk);padding:14px;font-size:13px;color:var(--muted)}
+.stage h3{margin:0 0 6px;color:var(--fg);font:600 14px/1.3 system-ui,sans-serif}.stage p{margin:4px 0;overflow-wrap:anywhere}.stage .dim{opacity:.45;text-decoration:line-through}.stage .hi{color:var(--fg);font-weight:600}
+button{font:inherit;cursor:pointer}button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.floors{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line);flex-wrap:wrap;max-height:210px;overflow-y:auto}
+.floors button{flex:1 1 110px;min-width:0;font:500 12px/1.3 system-ui,sans-serif;color:var(--fg);background:var(--sunk);border:1px solid transparent;border-radius:6px;padding:7px 9px;text-align:left}
+.floors button b{display:block;font:600 11px/1.3 ui-monospace,monospace;color:var(--muted)}
+.floors button span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.floors button small{display:block;color:var(--muted);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.floors button[aria-pressed=true]{background:var(--surface);border-color:var(--accent)}.floors button[aria-pressed=true] b{color:var(--accent)}
+.floors button.off{opacity:.62}.floors button.off b{font-style:italic}
+.floors button.tog{flex:1 1 100%;text-align:center;background:none;border:1px dashed var(--line);color:var(--accent);font-weight:600}
+.cn{margin-right:8px;white-space:nowrap;color:var(--fg);font-weight:500}
+.sess{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.sess button{font:500 12px/1.3 system-ui,sans-serif;color:var(--fg);background:var(--sunk);border:1px solid transparent;border-radius:14px;padding:5px 10px;text-align:left}
+.sess button[aria-pressed=true]{background:var(--surface);border-color:var(--accent)}
+.sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.groups{overflow-y:auto;flex:1;min-height:0;padding:4px 6px 10px}
+.grp{border-bottom:1px solid var(--line);padding-bottom:6px}.grp:last-child{border-bottom:0}
+.grp h4{display:flex;align-items:center;gap:8px;margin:10px 6px 4px;font:600 12px/1.2 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em}
+.grp h4 i{width:10px;height:10px;border-radius:3px;flex:none}
+.grp h4 span{margin-left:auto;font:500 11px/1 ui-monospace,monospace;color:var(--muted);text-transform:none;letter-spacing:0}
+.done summary{margin:4px 8px 2px;cursor:pointer;list-style:none;color:var(--muted);font-size:12px;padding:4px 0}
+.done summary::-webkit-details-marker{display:none}.done summary::before{content:'▸ '}.done[open] summary::before{content:'▾ '}
+.row{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:2px 8px;padding:7px 8px;border:1px solid transparent;border-radius:7px;background:none;color:var(--fg);text-align:left}
+.row:hover{background:var(--sunk)}.row[aria-pressed=true]{background:var(--sunk);border-color:var(--accent)}
+.row .dot{margin:0}.row b{font:600 13px/1.25 system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row small{grid-column:2/4;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row em{font:400 11.5px/1 ui-monospace,monospace;color:var(--muted);font-style:normal}
+.stall{font:600 11px/1 system-ui,sans-serif;color:var(--surface);background:var(--stall);border-radius:4px;padding:3px 6px}
+.stag{display:inline-block;font:600 10.5px/1 ui-monospace,monospace;color:var(--fg);border:1px solid;border-radius:4px;padding:2px 4px;margin-right:6px}
+.none,.cap{margin:2px 8px 4px;color:var(--muted);font-size:12px}.cap{padding:8px 4px 0;border-top:1px dashed var(--line);margin-top:8px}
+.empty{padding:24px 16px;color:var(--muted);display:grid;gap:12px;justify-items:start}
+.empty button{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:10px 14px;min-height:44px;font-weight:600}
+.ph{padding:16px;display:grid;gap:10px}.ph h2{font:700 17px/1.25 system-ui,sans-serif;margin:0;overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;gap:6px}.chip{font:500 12px/1 ui-monospace,monospace;padding:5px 8px;border-radius:5px;background:var(--sunk);color:var(--muted)}.chip.st{color:var(--fg)}
+.back{display:none;background:var(--sunk);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:10px 14px;min-height:44px;text-align:left}
+@media(max-width:1200px){main{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-areas:'stage stage' 'list panel'}.card{max-height:70vh}}
+@media(max-width:600px){
+ body{padding:8px;height:auto;min-height:100%}main{grid-template-columns:minmax(0,1fr);grid-template-areas:'list' 'stage' 'panel'}
+ .stage{min-height:110px;max-height:150px}.card{max-height:none}#list{max-height:75vh}
+ .floors{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-height:none}.floors button{flex:0 0 auto;min-width:130px;max-width:190px;min-height:44px}.floors button.tog{flex:0 0 auto;min-width:150px}
+ .sess{flex-wrap:nowrap;overflow-x:auto}.sess button{flex:0 0 auto;min-height:44px;white-space:nowrap}
+ .row{min-height:44px}.done summary{min-height:44px;display:flex;align-items:center}.back{display:block}.proto button{min-height:44px}.legend{margin-left:0}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style></head><body>
+<div class="proto" role="group" aria-label="Prototype: trạng thái mẫu"><b>Prototype: trạng thái mẫu</b><span id="modes"></span></div>
+<header><h1>Agent Office</h1><div class="legend" aria-label="Chú thích trạng thái"><span><i class="dot s-working"></i>đang làm</span><span><i class="dot s-waiting"></i>đang chờ</span><span><i class="dot s-done"></i>xong</span><span><i class="dot s-stalled"></i>dừng dở</span></div></header>
+<main>
+<div class="card" id="list" role="region" aria-label="Danh sách nhân viên"><div class="floors" id="floors" role="group" aria-label="Chọn tầng"></div><div class="sess" id="sess" role="group" aria-label="Lọc theo phiên" hidden></div><div class="groups" id="groups"></div></div>
+<section class="stage" id="stage" aria-label="Toà nhà văn phòng"></section>
+<aside class="card" id="panel" aria-live="polite"></aside>
+</main>
+<script>
+var ROOMS={mgr:['Quản lý','#8FA8D6'],plan:['Planning','#7FA3E0'],impl:['Implement','#E5A66B'],review:['Review','#A98AD8']},RO=['mgr','plan','impl','review'];
+function roomOf(t){return t==='main'?'mgr':t==='implementer'||t==='runner'?'impl':t==='reviewer'||t==='security-reviewer'?'review':'plan'}
+var KIND={a753e5f7:'Execute',"9c01d2aa":'Chat',e41b07c9:'Execute','5d20ffa1':'Chat'},ACC=['#8B5CF6','#EC4899','#14B8A6','#F97316'],ST={working:'đang làm',waiting:'đang chờ',done:'xong',stalled:'dừng dở'};
+var MODES=[['multi','Nhiều project'],['one','Một session'],['none','Không có gì hoạt động']];
+var mode='multi',showAll=false,cur=null,fs='all',sel=null,n=0;
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function P(type,st,sess,desc,usd){return{id:'p'+(++n),type:type,st:st,room:roomOf(type),sess:sess,desc:desc,usd:usd}}
+function M(st,sess,usd){return P('main',st,sess,KIND[sess]+' · phiên '+sess,usd)}
+function build(){n=0;var A='a753e5f7',C='9c01d2aa',E='e41b07c9',W='5d20ffa1',one=mode==='one',act=mode!=='none';
+ function F(path,on,people,extra){var f={path:path,active:act&&on,people:act?people:[]};for(var k in extra||{})f[k]=extra[k];return f}
+ var S2=one?A:C,shop=[M('working',A,3.1)].concat(one?[]:[M('waiting',C,0.9)],[P('implementer','working',A,'T3: API giỏ hàng',1.84),P('reviewer','waiting',A,'T2: review luồng thanh toán',0.62),
+  P('security-reviewer','working',S2,'Rà soát bảo mật: xác thực JWT',0.41),P('implementer','stalled',A,'T1: migrate đơn hàng (im lặng 47 phút)',1.2)]),
+  T=['architect-reviewer','requirements-critic','Explore','runner','implementer','reviewer'];
+ for(var i=0;i<20;i++)shop.push(P(T[i%6],'done',i%2?A:S2,'Việc đã xong #'+(i+1),0.05+i*0.03));
+ return[F('~/code/shop-api',1,shop,{older:7,shown:24}),
+  F('~/code/city-app',1,[M('working',E,0.8),P('reviewer','waiting',E,'Review bản đồ tầng',0.5),P('Explore','done',E,'Khảo sát thư mục scene',0.05),P('runner','done',E,'Chạy lint',0.02),P('implementer','done',E,'Thêm nhãn tầng',0.7)]),
+  F('~/code/landing-page',1,[M('waiting',W,0.3)]),
+  F('~',0,[]),F('~/Downloads',0,[]),F('~/code/ml-notes',0,[]),F('~/code/course-site',0,[]),F('~/code/city-app/docs/prototype',0,[]),F('~/code/city-app/poc/a',0,[]),F('~/code/city-app/poc/b',0,[])]}
+var D=build();
+function vis(){return D.filter(function(f){return showAll||f.active})}
+function cur_f(){return D.find(function(f){return f.path===cur})}
+function ensure(){var v=vis();if(!v.some(function(f){return f.path===cur})){cur=v.length?v[0].path:null;fs='all'}}
+function cnt(ps){var c={w:0,a:0,d:0,s:0};ps.forEach(function(p){if(p.st==='working')c.w++;else if(p.st==='waiting')c.a++;else if(p.st==='done')c.d++;else c.s++});return c}
+function counts(c){var f=document.createDocumentFragment(),s;
+ [['w','làm','working'],['a','chờ','waiting']].forEach(function(x){s=el('span','cn');s.append(el('i','dot s-'+x[2]),document.createTextNode(c[x[0]]+' '+x[1]));f.append(s)});return f}
+function sessions(f){var ids=[];f.people.forEach(function(p){if(ids.indexOf(p.sess)<0)ids.push(p.sess)});return ids}
+function acc(id){return ACC[Object.keys(KIND).indexOf(id)%ACC.length]}
+function tag(id){var t=el('span','stag',id);t.style.borderColor=acc(id);t.title='Phiên '+KIND[id]+' · '+id;return t}
+function who(p){return p.type==='main'?'★ '+KIND[p.sess]:p.type}
+function row(p,showTag){var b=el('button','row'),s=el('small');b.append(el('i','dot s-'+p.st),el('b',null,who(p)),
+  p.st==='stalled'?el('span','stall','dừng dở'):el('em',null,'$'+p.usd.toFixed(2)));
+ if(showTag)s.append(tag(p.sess));s.append(document.createTextNode(p.desc));b.append(s);
+ b.setAttribute('aria-pressed',String(p.id===sel));b.setAttribute('aria-label',p.type+', '+ST[p.st]+', '+p.desc);
+ b.onclick=function(){sel=p.id;render();if(matchMedia('(max-width:600px)').matches)document.getElementById('panel').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};return b}
+function renderModes(){var m=document.getElementById('modes');m.replaceChildren();MODES.forEach(function(x){var b=el('button',null,x[1]);b.setAttribute('aria-pressed',String(mode===x[0]));
+ b.onclick=function(){mode=x[0];D=build();showAll=false;cur=null;fs='all';sel=null;ensure();render()};m.append(b,document.createTextNode(' '))})}
+function renderFloors(){var box=document.getElementById('floors');box.replaceChildren();
+ D.forEach(function(f,i){if(!showAll&&!f.active)return;var b=el('button',f.active?'':'off'),name=f.path.split('/').pop();
+  var h=el('b',null,'T'+(i+1)+' ');if(f.active)h.append(counts(cnt(f.people)));else h.append(document.createTextNode('· không hoạt động 24h'));
+  b.append(h,el('span',null,name),el('small',null,f.path));b.title='/home/user'+f.path.slice(1);b.setAttribute('aria-pressed',String(f.path===cur));
+  b.onclick=function(){cur=f.path;fs='all';render()};box.append(b)});
+ var t=el('button','tog',showAll?'Chỉ tầng hoạt động ('+D.filter(function(f){return f.active}).length+')':'Hiện tất cả ('+D.length+')');
+ t.setAttribute('aria-pressed',String(showAll));t.onclick=toggle;box.append(t)}
+function toggle(){showAll=!showAll;ensure();render()}
+function renderSess(){var box=document.getElementById('sess'),f=cur_f(),ids=f?sessions(f):[];box.replaceChildren();box.hidden=ids.length<2;if(box.hidden)return;
+ function chip(id,label){var b=el('button'),ps=id==='all'?f.people:f.people.filter(function(p){return p.sess===id});
+  if(id!=='all'){var sw=el('i','sw');sw.style.background=acc(id);b.append(sw)}
+  b.append(document.createTextNode(label+' '),counts(cnt(ps)));b.setAttribute('aria-pressed',String(fs===id));b.onclick=function(){fs=id;render()};box.append(b)}
+ chip('all','Tất cả ('+ids.length+' phiên)');ids.forEach(function(id){chip(id,'★ '+KIND[id]+' · '+id)})}
+function renderList(){var G=document.getElementById('groups'),f=cur_f();G.replaceChildren();
+ if(!f){var e=el('div','empty');e.append(el('p',null,'Không có project nào hoạt động trong 24 giờ qua'));var b=el('button',null,'Hiện tất cả ('+D.length+')');b.onclick=toggle;e.append(b);G.append(e);return}
+ if(!f.active){G.append(el('p','none','Tầng này không hoạt động 24h: không có nhân viên nào.'));return}
+ var tags=fs==='all'&&sessions(f).length>=2,ps0=f.people.filter(function(p){return fs==='all'||p.sess===fs});
+ RO.forEach(function(rm){var ps=ps0.filter(function(p){return p.room===rm}),act=ps.filter(function(p){return p.st==='working'||p.st==='waiting'}),
+  fin=ps.filter(function(p){return p.st==='done'}),sd=ps.filter(function(p){return p.st==='stalled'}),c=cnt(ps),g=el('section','grp'),h=el('h4'),sw=el('i');
+  sw.style.background=ROOMS[rm][1];h.append(sw,document.createTextNode(ROOMS[rm][0]),el('span',null,c.w+' làm · '+c.a+' chờ · '+c.d+' xong'+(c.s?' · '+c.s+' dừng':'')));g.append(h);
+  if(!act.length)g.append(el('p','none',rm==='mgr'?'Không có phiên nào đang mở':'Không ai đang làm'));act.forEach(function(p){g.append(row(p,tags))});
+  if(fin.length||sd.length){var d=el('details','done'),parts=[];if(fin.length)parts.push('Đã xong ('+fin.length+')');if(sd.length)parts.push((fin.length?'dừng dở (':'Dừng dở (')+sd.length+')');
+   d.append(el('summary',null,parts.join(' · ')));fin.concat(sd).forEach(function(p){d.append(row(p,tags))});if(sd.some(function(p){return p.id===sel}))d.open=true;g.append(d)}
+  G.append(g)});
+ if(f.older)G.append(el('p','cap','Hiện '+f.shown+' nhân viên mới nhất của tầng này (còn '+f.older+' người cũ hơn)'))}
+function renderStage(){var s=document.getElementById('stage'),f=cur_f();s.replaceChildren(el('h3',null,'Cảnh 3D (không đổi trong prototype)'));
+ s.append(el('p',null,'Các tầng sẽ được vẽ: '+(vis().map(function(x){return x.path}).join(', ')||'(không có)')));
+ if(!f||!f.active)return;var hi=[],dim=[];f.people.forEach(function(p){(fs==='all'||p.sess===fs?hi:dim).push(p)});
+ function line(lbl,arr,cls){var p=el('p'),w=el('span',cls,lbl+': ');p.append(w);arr.forEach(function(x,i){p.append(el('span',cls,(i?', ':'')+who(x)+' ['+x.sess+']'))});if(!arr.length)p.append(document.createTextNode('(không có)'));s.append(p)}
+ line('Avatar sáng ở '+f.path,hi,'hi');line('Avatar bị làm mờ (phiên khác)',dim,'dim')}
+function renderPanel(){var P_=document.getElementById('panel'),f=cur_f(),p=f&&f.people.find(function(x){return x.id===sel});P_.replaceChildren();
+ var ph=el('div','ph'),b=el('button','back','← Danh sách');b.onclick=function(){document.getElementById('list').scrollIntoView()};ph.append(b);
+ if(!p){ph.append(el('div','empty','Chọn một nhân viên trong danh sách để xem chi tiết.'));P_.append(ph);return}
+ var m=el('div','meta'),st=el('span','chip st');st.append(el('i','dot s-'+p.st),document.createTextNode(ST[p.st]));
+ m.append(st,el('span','chip',p.type),el('span','chip','Phiên '+KIND[p.sess]+' · '+p.sess),el('span','chip','$'+p.usd.toFixed(2)));ph.append(m,el('h2',null,p.desc),el('p',null,'Tầng: '+f.path+' · Phòng '+ROOMS[p.room][0]));P_.append(ph)}
+function render(){ensure();renderModes();renderFloors();renderSess();renderList();renderStage();renderPanel()}
+render();
+</script></body></html>
