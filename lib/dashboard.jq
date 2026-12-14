@@ -26,7 +26,7 @@ def office_data:
      floors: [$dirs + ([($o.employees // [])[], ($o.managers // [])[] | .project] | unique - $dirs) | .[] as $p
        | (($P | map(select(.dir == $p)) | first // {}) | .report.runs // []) as $runs
        | ($runs | map({key: (.id | tostring), value: .}) | from_entries) as $R
-       | {project: $p, people: (
+       | {project: $p, more: ($o.more[$p] // 0), people: (
            [($o.managers // [])[] | select(.project == $p) | .session as $s | $X[$s] as $x
             | ([$runs[] | select(.agent == "main" and .session == $s)] | first | rr) as $r
             | {id: $s, mgr: true, sess: $s, kind, type: "main", desc: ((if .kind == "execute" then "Execute" else "Chat" end) + " · phiên " + $s[:8]),
@@ -35,7 +35,7 @@ def office_data:
                fin: (if $live != "" and ($x.res.h // "") != "" then $x.res.h | lgtn(400) else null end),
                ev: (if $live == "" then [] else [$x.ev[]? | {t: lgt, at: null, d: -1, u: null}] end)}]
          + [($o.employees // [])[] | select(.project == $p)
-            | {id, mgr: false, sess: .session, type: (.type | lgto(80)), desc: (.desc | lgto(200)), model: (.model | lgto(80)), st: (if .finished then "done" elif .mt < 120 then "working" else "waiting" end),
+            | {id, mgr: false, sess: .session, type: (.type | lgto(80)), desc: (.desc | lgto(200)), model: (.model | lgto(80)), st: (if .finished then "done" elif .mt < 120 then "working" elif .mt < 1800 then "waiting" else "stalled" end),
                end: ($t0 - .mt), r: ($R[.id | tostring] | rr),
                fin: (if $live != "" and .fin != null then .fin | lgtn(400) else null end),
                ev: (if $live == "" then [] else [.ev[]? | {t: (.t | lgt), at, d, u, mid}] | dedup end)}])}],

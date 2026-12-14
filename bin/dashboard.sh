@@ -52,27 +52,31 @@ build_logs() { # sessions -> $1 (one JSON object per line)
   done > "$1" || true
 }
 # Office view data -> $1 as {employees: [{project, session, id, type, desc, model, finished, mt, fin, ev}], managers: [{project, session, kind, mt, status}],
-#   msgs: [{session, at, from, to, kind, text}], now}. Static and --serve; fin (report text) and ev only in --serve (null / [] in the static file). Bounded reads (tail -c 64K); raw text, dashboard.jq redacts.
+#   msgs: [{session, at, from, to, kind, text}], now, more: {project: subagents beyond the 24}}. Static and --serve; fin (report text) and ev only in --serve (null / [] in the static file). Bounded reads (tail -c 64K); raw text, dashboard.jq redacts.
 #   Any unreadable file, corrupt meta or bad line is skipped; this function never fails the render. DASH_OFFICE_OUT=<file> also copies the data there (tests).
 officejq='def secs: try (capture("^(?<b>[^.]*?)(?<f>\\.[0-9]+)?Z$") | (.b + "Z" | fromdate) + ("0" + (.f // "") | tonumber)) catch null;
   def dsec($a; $b): ($a | secs) as $x | ($b | secs) as $y | if $x == null or $y == null then null else ($x - $y) * 1000 | round / 1000 end;'
 build_office() { # out project_paths...
-  local out=$1 p b f m s t mt now=$(date +%s) bases=() emp=$root/office-emp.jsonl ses=$root/office-ses.txt; shift
+  local out=$1 p b f m n s t mt now=$(date +%s) bases=() emp=$root/office-emp.jsonl ses=$root/office-ses.txt; shift
   local -A proj=()
   for p in "$@"; do
     b=$HOME/.claude/projects/$(printf '%s' "$p" | sed 's|[^A-Za-z0-9]|-|g')   # same encoding as bin/cost-report.sh:20
     [ -d "$b" ] && [ -z "${proj[$b]+x}" ] && bases+=("$b") && proj[$b]=$p
   done
-  : > "$emp"; : > "$ses"; : > "$root/office-msgs.jsonl"
+  : > "$emp"; : > "$ses"; : > "$root/office-msgs.jsonl"; : > "$root/office-more.jsonl"
   if [ ${#bases[@]} -gt 0 ]; then
     # NUL-delimited, mtime validated before arithmetic, names with tab/newline skipped: a file name never injects a line, a path or code.
     # Process substitution: an unreadable dir (find exits non-zero) never trips set -e/pipefail.
+    # 24 newest per project; the rest of the window is only counted (n is a plain integer: no path ever reaches arithmetic).
+    for b in "${bases[@]}"; do
+    n=0
     while IFS=$'\t' read -r -d '' t f; do
       [[ $t =~ ^[0-9]+(\.[0-9]+)?$ ]] || continue
       case $f in *$'\n'*|*$'\t'*) continue ;; esac
       [ -f "$f" ] && [ -r "$f" ] || continue
+      n=$((n+1)); [ "$n" -le 24 ] || continue
       m=${f%.jsonl}.meta.json; [ -f "$m" ] || m=/dev/null
-      s=${f%/subagents/*}; b=${s%/*}; p=${f##*/}
+      s=${f%/subagents/*}; p=${f##*/}
       # finished = meta .finished (Claude Code sets it when the run ends) or the last assistant line stopped with end_turn (no pending tool use).
       tail -c 65536 "$f" | jq -Rc 'fromjson? // empty | objects' | jq -sc --slurpfile meta "$m" --arg p "${proj[$b]-}" --arg s "${s##*/}" --arg id "${p%.jsonl}" \
         --argjson mt $((now - ${t%.*})) --arg serve "$serve" "$officejq def ev: $evjq
@@ -92,13 +96,17 @@ build_office() { # out project_paths...
                d: (if .tid != null then (if \$res[.tid | tostring] == null then null else dsec(\$res[.tid | tostring]; \$l.timestamp) end)   # null: no result yet
                    elif \$l.type == \"assistant\" then \$P[\$i] as \$pv | (if \$pv == null then -1 else dsec(\$l.timestamp; \$pv) end)   # -1: previous line outside the tail
                    else null end)}] | .[-40:] | reverse end)}" >> "$emp" 2>/dev/null || true
-    done < <(find "${bases[@]}" -maxdepth 3 -path '*/subagents/agent-*.jsonl' -mmin -1440 -printf '%T@\t%p\0' 2>/dev/null | sort -z -rn | head -z -n 24)
+    done < <(find "$b" -maxdepth 3 -path '*/subagents/agent-*.jsonl' -mmin -1440 -printf '%T@\t%p\0' 2>/dev/null | sort -z -rn)
+    [ "$n" -le 24 ] || jq -nc --arg p "${proj[$b]-}" --argjson n "$((n-24))" '{($p): $n}' >> "$root/office-more.jsonl" || true
+    done
     # Sessions: those with employees, plus main transcripts touched in the window.
     { jq -r '[.project, .session] | @tsv' "$emp"
+      for b in "${bases[@]}"; do
       while IFS= read -r -d '' f; do
         case $f in *$'\n'*|*$'\t'*) continue ;; esac
-        s=${f##*/}; b=${f%/*}; printf '%s\t%s\n' "${proj[$b]-}" "${s%.jsonl}"
-      done < <(find "${bases[@]}" -maxdepth 1 -name '*.jsonl' -mmin -1440 -printf '%T@\t%p\0' 2>/dev/null | sort -z -rn | head -z -n 24 | cut -z -f2-)
+        s=${f##*/}; printf '%s\t%s\n' "${proj[$b]-}" "${s%.jsonl}"
+      done < <(find "$b" -maxdepth 1 -name '*.jsonl' -mmin -1440 -printf '%T@\t%p\0' 2>/dev/null | sort -z -rn | head -z -n 24 | cut -z -f2-)
+      done
     } 2>/dev/null | sort -u > "$ses" || true
   fi
   local exe; exe=$(find "$logs/exec" -maxdepth 1 -name '*.jsonl' -printf '%f\n' 2>/dev/null | sed 's/\.jsonl$//' | jq -Rsc 'split("\n") | map(select(. != ""))') || exe='[]'
@@ -138,8 +146,8 @@ build_office() { # out project_paths...
         else empty end) | {session: $s, at: $at} + .' >> "$root/office-msgs.jsonl" 2>/dev/null || true
   done < "$ses"
   jq -sc '{employees: map(select(.mgr != true) | del(.tool)), managers: map(select(.mgr == true) | del(.mgr))}' "$emp" 2>/dev/null > "$root/office-a.json" || echo '{"employees":[],"managers":[]}' > "$root/office-a.json"
-  { jq -sc --slurpfile a "$root/office-a.json" --argjson now "$now" '$a[0] + {msgs: ., now: $now}' "$root/office-msgs.jsonl" 2>/dev/null || echo '{"employees":[],"managers":[],"msgs":[]}'; } > "$out"
-  rm -f "$emp" "$ses" "$root/office-a.json" "$root/office-msgs.jsonl"
+  { jq -sc --slurpfile a "$root/office-a.json" --slurpfile more "$root/office-more.jsonl" --argjson now "$now" '$a[0] + {msgs: ., now: $now, more: ($more | add // {})}' "$root/office-msgs.jsonl" 2>/dev/null || echo '{"employees":[],"managers":[],"msgs":[]}'; } > "$out"
+  rm -f "$emp" "$ses" "$root/office-a.json" "$root/office-msgs.jsonl" "$root/office-more.jsonl"
   if [ -n "${DASH_OFFICE_OUT:-}" ]; then   # mktemp: unpredictable name, mode 600
     local o; o=$(mktemp "$DASH_OFFICE_OUT.XXXXXX") && { cat "$out" > "$o" && mv -f "$o" "$DASH_OFFICE_OUT" || rm -f "$o"; }
   fi

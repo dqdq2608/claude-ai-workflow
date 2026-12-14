@@ -159,4 +159,12 @@ eq lj-mid "$(q '[.floors[0].people[0].ev[] | .u != null] | @json')" '[true,false
 eq lj-fin "$(q '.floors[0].people[0].fin | length')" 400; eq lj-msg "$(q '.msgs[0].text')" '</script>MSG'
 lj '' > "$html"; od "$html" > "$J"
 eq lj-static "$(q '.floors[0].people[0] | [.ev, .fin] | @json')" '[[],null]'
+# Status by age (hand-written mt) and the per-floor "more" count.
+emp() { jq -nc --argjson mt "$1" --argjson f "$2" '{project: "/p", session: "s", id: "a\($mt)-\($f)", finished: $f, mt: $mt, ev: []}'; }
+off=$({ for a in 119 120 1799 1800; do emp "$a" false; done; emp 90000 true; } | jq -sc '{now: 100000, managers: [], msgs: [], employees: .}')
+lj '' > "$html"; od "$html" > "$J"
+eq lj-status "$(q '[.floors[0].people[].st] | @json')" '["working","waiting","waiting","stalled","done"]'
+eq lj-more-default "$(q '.floors[0].more')" 0
+off=$(jq -c '.more = {"/p": 2}' <<< "$off"); lj '' > "$html"; od "$html" > "$J"
+eq lj-more "$(q '.floors[0].more')" 2
 [ "$fail" = 0 ] && echo "dashboard: $n checks passed" || exit 1

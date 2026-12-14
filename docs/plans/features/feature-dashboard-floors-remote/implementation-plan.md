@@ -28,8 +28,8 @@ Text that existing tests pin and tasks must keep: `tests/dashboard.sh:91` (no-We
     - A project directory named `x$(touch CANARY)` with subagents leaves no canary file.
 - verify: `./tests/dashboard.sh && ./tests/dashboard-serve.sh`
 - attempts: 0/3
-- findings: —
-- evidence: —
+- findings: F1 [minor] bin/dashboard.sh:114-128 — `--argjson ix` can exceed the argv limit at ~60+ active projects and silently drop managers · class: argv size · status: follow-up
+- evidence: verified; `./tests/dashboard.sh && ./tests/dashboard-serve.sh` → 125 + 184 checks passed (reviewer)
 
 ### T2 — `--allow-host` for `--serve`
 - owner: implementer · status: pending

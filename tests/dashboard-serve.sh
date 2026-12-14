@@ -233,6 +233,18 @@ S4=$B/s4/subagents; mkdir -p "$S4"; otx OUNREAD "$(at 6)" > "$S4/agent-ou.jsonl"
 chmod 700 "$S4"; [ "$(id -u)" != 0 ] || echo "NOTE: running as root, chmod 000 does not block reads: office-unreadable is not a real check"
 eq office-unreadable-rc "$rc" 0; yes office-unreadable-page '[ -s "$tmp/unread.html" ]'; yes office-no-inject '[ ! -e "$tmp/OCANARY" ]'
 
+# Limits are per project: B's 3 older subagents survive A's 26. A hostile directory name (with more than 24) stays data.
+many() { # project dir, count, age s
+  local i b; mkdir -p "$1"; b=$H/.claude/projects/$(printf '%s' "$(cd "$1" && pwd -P)" | sed 's|[^A-Za-z0-9]|-|g')
+  S=$b/s1/subagents; mkdir -p "$S"
+  for i in $(seq 1 "$2"); do otx "M$i" "$(at 1)" | omk "m$i" "$(($3 + i))" '{"agentType":"x"}'; done
+}
+PA=$tmp/pa PB=$tmp/pb PX="$tmp/x\$(touch CANARY)"; many "$PA" 26 600; many "$PB" 3 7200; many "$PX" 25 600
+OM=$tmp/office-multi.json; (cd "$tmp" && HOME=$H DASH_OFFICE_OUT=$OM bash "$wf/bin/dashboard.sh" "$PA" "$PB" "$PX") > /dev/null
+per() { jq -r --arg p "$(cd "$1" && pwd -P)" '[([.employees[] | select(.project == $p)] | length), .more[$p] // 0] | @json' "$OM"; }
+eq office-per-a "$(per "$PA")" '[24,2]'; eq office-per-b "$(per "$PB")" '[3,0]'; eq office-per-hostile "$(per "$PX")" '[24,1]'
+yes office-dir-no-inject '[ ! -e "$tmp/CANARY" ]'
+
 # --- startup errors ---
 python3 -c 'import socket,time,sys; s=socket.socket(); s.bind(("127.0.0.1",0)); s.listen(); print(s.getsockname()[1], flush=True); time.sleep(60)' > "$tmp/busy" &
 bp=$!; pids+=("$bp"); wait_for 5 '[ -s "$tmp/busy" ]' || true
