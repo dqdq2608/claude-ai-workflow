@@ -89,6 +89,7 @@ Text that existing tests pin and tasks must keep: `tests/dashboard.sh:91` (no-We
 - risk: low → review: self
 - model: sonnet
 - read first: `lib/dashboard.jq` `scene`, `renderPanel`, `css`
+- result: verified (self) — `./tests/dashboard.sh` → 132 checks passed; 3D scene and phone layout not checked in a real browser
 - acceptance:
   - Two pure functions outside `makeOffice`: `parked(st)` (done or stalled) and `dimmed(p)` (a filter is set and `p.sess` differs). Every `st === 'done'` / `!== 'done'` test in the scene (`dashboard.jq:190, 193, 199, 200, 203, 204, 246`) is reviewed: movement uses `parked`, the "✓ $ · time" label stays for done only.
   - Filter on: avatars and labels of other sessions on the floor are dimmed; filter off restores them. Clicking a dimmed avatar clears the filter and selects that person.

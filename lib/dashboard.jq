@@ -112,7 +112,8 @@ ol.log .u{display:block;color:var(--muted);font-size:11.5px;font-variant-numeric
 .empty{padding:24px 16px;color:var(--muted)}
 .empty button{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:10px 14px;min-height:44px;font-weight:600}
 @media(max-width:1200px){main{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:minmax(380px,58vh) minmax(0,auto);grid-template-areas:'stage stage' 'list panel'}.card{max-height:70vh}}
-@media(max-width:720px){main{grid-template-columns:1fr;grid-template-rows:minmax(280px,45vh) auto auto;grid-template-areas:'stage' 'list' 'panel'}body{padding:8px}}
+.tolist{display:none;position:sticky;top:0;z-index:1;width:100%;background:var(--surface);color:var(--accent);border:0;border-bottom:1px solid var(--line);text-align:left;padding:10px 16px}
+@media(max-width:720px){main{grid-template-columns:1fr;grid-template-rows:auto minmax(280px,45vh) auto;grid-template-areas:'list' 'stage' 'panel';flex:none}html,body{height:auto}body{padding:8px}.floors,.sess{flex:none;flex-wrap:nowrap;overflow-x:auto;max-height:none}.floors button,.floors button.tog,.sess button{flex:none;max-width:60vw;white-space:nowrap}button,.row,summary{min-height:44px}.tolist{display:block}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}";
 
 # 3D office (three.js inlined once in <script id=three>). Port of prototype v7: per floor 4 rooms (2x2) around a cross corridor, elevator at its left end,
@@ -122,8 +123,10 @@ ol.log .u{display:block;color:var(--muted);font-size:11.5px;font-variant-numeric
 def scene: "var S=null,CV=document.getElementById('cv'),lastAt=null;
 try{S=makeOffice(CV)}catch(x){S=null;CV.style.display='none';document.getElementById('nogl').hidden=false}
 function nm(id,s){if(id==='main'){var m=people().filter(function(p){return p.mgr&&p.sess===s})[0];return m?who(m):'★ main'}var p=id!=null&&byId(id);return p?who(p):id||'?'}
+function parked(st){return st==='done'||st==='stalled'}
+function dimmed(p){return fs!=null&&p.sess!==fs}
 function feed(){var m=(D.msgs||[]).filter(function(x){return ms(x.at)!=null}).sort(function(a,b){return ms(b.at)-ms(a.at)}),ol=document.getElementById('feedl');ol.replaceChildren();
- m.slice(0,6).forEach(function(x){var li=el('li'),s=el('span');
+ m.filter(function(x){return fs==null||x.session===fs}).slice(0,6).forEach(function(x){var li=el('li'),s=el('span');
   s.append(el('span',x.kind==='report'?'back':'to',nm(x.from,x.session)+' → '+nm(x.to,x.session)),document.createTextNode(' · '+(x.text||'')));li.append(el('time',null,hm(ms(x.at))),s);ol.append(li)});
  var top=m.length?ms(m[0].at):0;
  if(lastAt!=null&&S)m.filter(function(x){return ms(x.at)>lastAt}).slice(0,6).reverse().forEach(function(x){S.comm(x)});
@@ -133,7 +136,7 @@ function makeOffice(cv){
   LOUNGE=[[.9,1.95],[2.05,1.95],[3.2,1.95],[.9,2.85],[2.05,2.85],[3.2,2.85]],
   RP={mgr:[-5.4,4.9,0xD9E2EF],plan:[-5.4,-4.9,0xDCE6F7],impl:[5.4,-4.9,0xF6E3CF],review:[5.4,4.9,0xE8DDF5]},
   COLOR={main:0x3B63E8,implementer:0xF2994A,reviewer:0x9B6BDF,'security-reviewer':0xE0525F,'architect-reviewer':0x2BB3A3,'test-strategist':0x5BBF4A,
-   'requirements-critic':0x2A9FD6,Explore:0x8C99B0,'web-fetch':0xA3B1C6,runner:0xC2A05A},STC={working:0x3B82F6,waiting:0xE6A400,done:0x22A05B};
+   'requirements-critic':0x2A9FD6,Explore:0x8C99B0,'web-fetch':0xA3B1C6,runner:0xC2A05A},STC={working:0x3B82F6,waiting:0xE6A400,done:0x22A05B,stalled:0x8A93A5};
  var r=new THREE.WebGLRenderer({canvas:cv,antialias:true});
  r.setPixelRatio(Math.min(window.devicePixelRatio||1,2));r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
  var sc=new T.Scene(),cam=new T.PerspectiveCamera(42,1,.1,250),sun=new T.DirectionalLight(0xffffff,.75);sc.background=new T.Color(0xDCE3EE);
@@ -198,7 +201,7 @@ function makeOffice(cv){
   av.add(body,head,legs[0],legs[1],beacon,ring);F.g.add(av);
   var n=nodes[p.id]={p:p,F:F,rm:p.room,av:av,body:body,head:head,legs:legs,beacon:beacon,ring:ring,tag:null,txt:'',bub:null,dk:null,seat:null,pos:new T.Vector3(),
    loc:'seat',path:[],mode:'sit',t:0,prev:p.st,ph:Math.random()*6,doneAt:(p.end||0)*1000};
-  if(p.st==='done'){n.pos.copy(spot(n));n.loc='lounge';n.mode='stand'}   // finished before this page saw it: starts in the lounge
+  if(parked(p.st)){n.pos.copy(spot(n));n.loc='lounge';n.mode='stand'}   // finished before this page saw it: starts in the lounge
   else{desk(n);n.pos.copy(n.seat);if(!first){n.pos.copy(ELEV);n.loc='elev';walk(n,'seat','sit')}}   // new on a swap: elevator -> corridor -> room -> desk
   av.position.copy(n.pos);return n}
  function tag(n){var p=n.p,t=who(p)+(p.st==='done'?'  ✓ '+usd(p.r&&p.r.usd)+' · '+fd(dur(p)):'');if(t===n.txt)return;
@@ -207,12 +210,12 @@ function makeOffice(cv){
   D.floors.forEach(function(f,i){var F=FL[f.project]||(FL[f.project]=mkFloor()),t='T'+(i+1)+' · '+(f.project.split('/').pop()||f.project);fs[f.project]=1;F.i=i;F.g.position.y=i*FH;
    if(F.txt!==t){drop(F.lab);F.txt=t;F.lab=at(label(t,1.1,true),0,3.6,-DP/2+.3);F.g.add(F.lab)}});
   people().sort(function(a,b){return a.end-b.end}).forEach(function(p){var n=nodes[p.id],F=FL[D.floors[p.fl].project];seen[p.id]=1;
-   if(n&&(n.F!==F||n.rm!==p.room||(n.gone&&p.st!=='done'))){kill(n);n=null}   // moved, or resumed after leaving: comes back in by the elevator
-   if(!n){if(p.st==='done'&&now-p.end*1000>STAY)return;n=add(p,F)}
+   if(n&&(n.F!==F||n.rm!==p.room||(n.gone&&!parked(p.st)))){kill(n);n=null}   // moved, or resumed after leaving: comes back in by the elevator
+   if(!n){if(p.st==='stalled'||p.st==='done'&&now-p.end*1000>STAY)return;n=add(p,F)}   // already stalled when first seen: list and panel only
    n.p=p;if(n.gone)return;
    var c=STC[p.st]||STC.waiting;n.beacon.material.color.setHex(c);n.beacon.material.emissive.setHex(c);
-   if(n.prev!==p.st){if(p.st==='done'){freeDesk(n);n.doneAt=now;n.mode=p.mgr?'rest':'cheer';n.t=0}   // ended manager rests, no celebration
-    else if(n.prev==='done'){freeSpot(n);desk(n);walk(n,'seat','sit')}
+   if(n.prev!==p.st){if(parked(p.st)){if(!parked(n.prev)){freeDesk(n);n.doneAt=now;n.mode=p.mgr||p.st==='stalled'?'rest':'cheer';n.t=0}}   // ended manager and stalled rest, no celebration
+    else if(parked(n.prev)){freeSpot(n);desk(n);walk(n,'seat','sit')}
     n.prev=p.st}
    tag(n)});
   Object.keys(nodes).forEach(function(id){if(!seen[id])kill(nodes[id])});
@@ -222,7 +225,11 @@ function makeOffice(cv){
  var th=.4,phi=.9,rad=32,tgt=new T.Vector3(0,.8,0),want=tgt.clone();
  function fade(){cur=floor;want.set(0,floor*FH+.8,0);
   Object.keys(FL).forEach(function(k){var F=FL[k],on=F.i===floor;F.g.visible=F.i<=floor;
-   F.g.traverse(function(o){if(o.isSprite){o.visible=on;return}var m=o.material;if(m&&m.isMeshStandardMaterial){m.transparent=!on;m.opacity=on?1:.14;m.depthWrite=on}})})}
+   F.g.traverse(function(o){if(o.isSprite){o.visible=on;return}var m=o.material;if(m&&m.isMeshStandardMaterial){m.transparent=!on;m.opacity=on?1:.14;m.depthWrite=on}})});
+  Object.keys(nodes).forEach(function(id){shade(nodes[id])})}
+ // session filter: avatar and labels of other sessions are dimmed (needsUpdate: three recompiles when transparency flips)
+ function shade(n){var dm=dimmed(n.p),on=n.F.i===floor;n.av.traverse(function(o){var m=o.material;if(!m)return;
+  var a=(dm?.25:1)*(on||o.isSprite||!m.isMeshStandardMaterial?1:.14),tr=a<1||!!o.isSprite;if(m.transparent!==tr){m.transparent=tr;m.needsUpdate=true}m.opacity=a;m.depthWrite=a===1})}
  function place(){cam.position.set(tgt.x+rad*Math.sin(phi)*Math.sin(th),tgt.y+rad*Math.cos(phi),tgt.z+rad*Math.sin(phi)*Math.cos(th));cam.lookAt(tgt);
   sun.position.set(tgt.x-12,tgt.y+24,tgt.z+14);sun.target.position.copy(tgt)}
  // hand-written drag-orbit, wheel and pinch zoom; a click without drag raycasts and selects like the list button
@@ -238,7 +245,7 @@ function makeOffice(cv){
  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
  cv.addEventListener('wheel',function(e){e.preventDefault();rad=Math.min(60,Math.max(9,rad*(1+e.deltaY*.001)))},{passive:false});
  // communication: envelope on a dashed arc (blue task/send, green report), speech bubbles at both ends
- function bubble(n,text){if(n.gone)return;drop(n.bub);n.bub=at(label(text.length>36?text.slice(0,35)+'…':text,.72,false),0,3.15,0);n.bub.visible=n.F.i===floor;n.bubT=3;n.av.add(n.bub)}
+ function bubble(n,text){if(n.gone)return;drop(n.bub);n.bub=at(label(text.length>36?text.slice(0,35)+'…':text,.72,false),0,3.15,0);n.bub.visible=n.F.i===floor;n.bubT=3;n.av.add(n.bub);shade(n)}
  function end(id,s){if(id==='main'){var k=Object.keys(nodes).filter(function(k){return nodes[k].p.mgr&&nodes[k].p.sess===s})[0];return k?nodes[k]:null}return id!=null&&nodes[id]||null}
  function comm(m){var a=end(m.from,m.session),b=end(m.to,m.session),back=m.kind==='report';if(!a||!b||a===b||a.gone||b.gone||a.F!==b.F)return;
   var col=back?0x22A05B:0x3B63E8,env=new T.Group(),line=new T.Line(new T.BufferGeometry(),new T.LineDashedMaterial({color:col,dashSize:.25,gapSize:.15,transparent:true}));
@@ -254,7 +261,7 @@ function makeOffice(cv){
  function size(){var w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
  new ResizeObserver(size).observe(cv);size();
  r.setAnimationLoop(function(tm){var s=tm/1000,dt=Math.min(.05,Math.max(0,s-last)),now=Date.now();last=s;if(floor!==cur)fade();
-  if(s-chk>1){chk=s;Object.keys(nodes).forEach(function(id){var n=nodes[id];if(!n.gone&&n.p.st==='done'&&n.mode==='stand'&&now-n.doneAt>STAY)leave(n)})}   // lounge stay: 10 min
+  if(s-chk>1){chk=s;Object.keys(nodes).forEach(function(id){var n=nodes[id];if(!n.gone&&parked(n.p.st)&&n.mode==='stand'&&now-n.doneAt>STAY)leave(n)})}   // lounge stay: 10 min
   tgt.lerp(want,.08);place();
   Object.keys(nodes).forEach(function(id){var n=nodes[id],y=0,sw=0;if(!n||n.gone)return;n.ring.visible=id===sel;
    if(n.bub&&(n.bubT-=dt)<=0){drop(n.bub);n.bub=null}
@@ -349,29 +356,32 @@ function renderPanel(keep){var p=byId(sel),y=keep&&PE.firstChild?PE.firstChild.s
  var sc=el('div','scroll'),ph=el('div','ph'),meta=el('div','meta'),st=el('span','chip st'),r=p.r||{},s0=t0(p);
  st.append(el('i','dot s-'+p.st),document.createTextNode(stx(p)));
  meta.append(st,el('span','chip',p.type),el('span','chip',p.model||'?'),el('span','chip','Phòng '+ROOMS[p.room][0]),el('span','chip','T'+(p.fl+1)+' · '+D.floors[p.fl].project));
- if(p.st==='done'&&S&&!S.has(p.id))meta.append(el('span','chip','đã rời toà nhà'));
+ if(parked(p.st)&&S&&!S.has(p.id))meta.append(el('span','chip','đã rời toà nhà'));
  ph.append(meta,el('h2',null,p.desc));
  if(p.st==='done'){var c=el('div','result'),rh=el('div','rh'),s=el('div','stats');
   rh.append(document.createTextNode(p.mgr?'Phiên kết thúc':'Kết quả'),el('span',null,p.verdict||r.verdict||'-'));c.append(rh);if(p.fin)c.append(el('p',null,p.fin));
   s.append(stat('Tổng chi phí',usd(r.usd)),stat('Tổng thời gian',fd(dur(p))),stat('Xong lúc',hm(s0==null?null:s0+dur(p)*1000)),
    stat('Bắt đầu',hm(s0)),stat('Lượt gọi API',String(r.calls||0)),stat('Tool call',String(r.tools||0)));c.append(s);ph.append(c)}
+ else if(p.st==='stalled'){ph.append(el('p','run','Dừng dở · hoạt động cuối '+hm(p.end*1000)+' · '+usd(r.usd)+' · '+(r.calls||0)+' lượt API'));if(p.fin)ph.append(el('p','run',p.fin))}
  else{var run=el('p','run'),b=el('b');if(s0==null)b.textContent='?';else live(b,s0,'');
   run.append(document.createTextNode('Bắt đầu '+hm(s0)+' · đã chạy '),b,document.createTextNode(' · '+usd(r.usd)+' đến giờ · '+(r.calls||0)+' lượt API'));
   ph.append(run);if(p.fin)ph.append(el('p','run',p.fin))}
  var kv=el('div','kv'),T=function(k){return r[k]||0};
  kv.append(stat('Input',fk(T('in'))),stat('Output',fk(T('out')),'gồm thinking '+fk(T('think'))),stat('Cache read',fk(T('cr'))),
   stat('Cache write 5m',fk(T('cw5m'))),stat('Cache write 1h',fk(T('cw1h'))),stat('Tổng token',fk(T('in')+T('out')+T('cr')+T('cw5m')+T('cw1h'))));
- ph.append(kv);var lh=el('div','logh');lh.append(el('span',null,'Log · mới nhất trước'),el('span',null,'Esc để đóng'));sc.append(ph,lh);
+ ph.append(kv);var lh=el('div','logh');lh.append(el('span',null,'Log · mới nhất trước'),el('span',null,'Esc để đóng'));
+ var bk=el('button','tolist','← Danh sách');bk.onclick=function(){document.getElementById('list').scrollIntoView()};sc.append(bk,ph,lh);
  if(!D.live)sc.append(el('div','note','Log: chạy bin/dashboard.sh --serve để xem log'));
  var k=9e15,E=(D.live?p.ev||[]:[]).map(function(e){var a=ms(e.at);if(a!=null)k=a;return [k,e]})   // ev without a time stays next to its predecessor
   .concat(msgLines(p,D.msgs,nm).map(function(e){var a=ms(e.at);return [a==null?-1:a,e]})).sort(function(a,b){return b[0]-a[0]});
  {var ol=el('ol','log');E.forEach(function(z){var e=z[1],li=el('li'),body=el('span'),line=el('span','u'),a=ms(e.at);
    body.append(document.createTextNode(e.t));
-   if(e.d==null)line.append(a==null?el('span','live','⏱ đang chạy'):live(el('span','live'),a,'⏱ đang chạy '));else line.append(el('span','d',e.d<0?'—':'⏱ '+fd(e.d)));
+   if(e.d==null&&p.st==='stalled')line.append(el('span','d','—'));else if(e.d==null)line.append(a==null?el('span','live','⏱ đang chạy'):live(el('span','live'),a,'⏱ đang chạy '));else line.append(el('span','d',e.d<0?'—':'⏱ '+fd(e.d)));
    if(e.u)line.append(document.createTextNode(' · '+uline(e.u)));body.append(line);li.append(el('time',null,hm(a)),body);ol.append(li)});
   if(!ol.firstChild&&D.live)sc.append(el('div','note','(chưa có log)'));sc.append(ol)}
  PE.append(sc);sc.scrollTop=y}
-function pick(id){var p=byId(id);sel=id;opener=id;if(p){if(p.fl!==floor)fs=null;floor=p.fl;fname=D.floors[p.fl].project}renderList();renderPanel(false)}
+function pick(id){var p=byId(id),clr=!!p&&dimmed(p);sel=id;opener=id;if(p){if(p.fl!==floor||clr)fs=null;floor=p.fl;fname=D.floors[p.fl].project}
+ if(clr)show();else renderList();renderPanel(false);if(p&&matchMedia('(max-width:720px)').matches)PE.scrollIntoView()}
 document.addEventListener('keydown',function(e){if(e.key!=='Escape'||sel==null)return;var id=opener;sel=null;renderList();renderPanel(false);
  GE.querySelectorAll('button[data-id]').forEach(function(b){if(b.dataset.id===id)b.focus()})});
 function tick(){document.querySelectorAll('[data-t0]').forEach(function(e){e.textContent=e.dataset.pre+fd((Date.now()-Number(e.dataset.t0))/1000)});setTimeout(tick,1000)}

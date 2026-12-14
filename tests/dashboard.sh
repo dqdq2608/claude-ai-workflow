@@ -90,7 +90,7 @@ eq renderer-once "$(grep -o 'new THREE.WebGLRenderer' "$full" | wc -l)" 1
 o3=$(grep -bo '<script id=three>' "$full" | cut -d: -f1); n=$((n+1)); [ -n "$o3" ] && [ "$o3" -gt "$(grep -bo 'id=lb' "$full" | cut -d: -f1)" ] || { echo "FAIL: three.js not after #lb"; fail=1; }
 ok no-webgl "catch(x){S=null;CV.style.display='none';document.getElementById('nogl').hidden=false}"; ok no-webgl-msg 'id=nogl hidden'
 for t in 'id=cv' 'fillText' 'CapsuleGeometry' 'Raycaster' "addEventListener('wheel'" "'pointermove'" 'setAnimationLoop' "prefers-reduced-motion: reduce" "'Thang máy'" "'khu nghỉ'" \
-  'STAY=600000' 'LMAX=6' '// shortcut: ' "'đã rời toà nhà'" 'Giao tiếp' 'id=feedl' 'LineDashedMaterial' "✓ '+usd(" 'S.apply()' "mode=p.mgr?'rest':'cheer'"; do ok scene "$t"; done
+  'STAY=600000' 'LMAX=6' '// shortcut: ' "'đã rời toà nhà'" 'Giao tiếp' 'id=feedl' 'LineDashedMaterial' "✓ '+usd(" 'S.apply()' "mode=p.mgr||p.st==='stalled'?'rest':'cheer'" 'stalled:0x8A93A5' 'function parked(st)' 'function dimmed(p)'; do ok scene "$t"; done
 no orbit OrbitControls; no three-cdn 'cdn.jsdelivr'
 # Floors: one per project, bench and missing cwds skipped.
 eq floors "$(q '.floors | length')" 3; no bench-cwd "$L/bench/x"; no missing-cwd gone_dir
@@ -129,13 +129,14 @@ else echo "NOTE: node not found, inline <script> syntax and msg log lines not ch
 # Office UI in node with a small DOM stub (no THREE, setTimeout a no-op): floors, toggle, counts, session chips, live update.
 cat > "$tmp/ui.js" <<'EOF'
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-class N{constructor(t){this.tag=t;this.kids=[];this.dataset={};this.style={};this.attrs={};this.className='';this.text=''}
+const scrolled=[];
+class N{scrollIntoView(){scrolled.push(this)}constructor(t){this.tag=t;this.kids=[];this.dataset={};this.style={};this.attrs={};this.className='';this.text=''}
  get firstChild(){return this.kids[0]}get lastChild(){return this.kids[this.kids.length-1]}
  get textContent(){return this.text+this.kids.map(k=>k.textContent).join('')}set textContent(v){this.kids=[];this.text=String(v)}
  append(...a){this.kids.push(...a)}replaceChildren(...a){this.kids=a;this.text=''}setAttribute(k,v){this.attrs[k]=v}addEventListener(){}
  all(f){return this.kids.flatMap(k=>(f(k)?[k]:[]).concat(k.all(f)))}}
 const ids={},get=i=>ids[i]||(ids[i]=new N(i)),text=t=>{const n=new N('#text');n.text=String(t);return n};
-const c={console,document:{getElementById:get,createElement:t=>new N(t),createTextNode:text,addEventListener(){},querySelectorAll:()=>[]},setTimeout(){}};
+const c={console,document:{getElementById:get,createElement:t=>new N(t),createTextNode:text,addEventListener(){},querySelectorAll:()=>[]},setTimeout(){},matchMedia:()=>({matches:true})};
 get('od').textContent='{broken';
 vm.createContext(c);vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),c);
 const floors=()=>get('floors').kids.filter(b=>b.className!=='tog'),labels=()=>floors().map(b=>b.kids[0].textContent.split(' ')[0]+' '+b.title),
@@ -177,6 +178,23 @@ assert.deepStrictEqual(pressed(chips()),['false','false','true']);assert.strictE
 // only stalled left in a room; a vanished session resets the filter
 load([idle,{project:'/w/shop',more:0,people:[P(B,'main','waiting',B),P('e1','Explore','stalled',B),P('c2','main','working','cccccccc-3333')]},city]);
 assert.deepStrictEqual(pressed(chips()),['true','false','false']);assert.strictEqual(by('row').length,3);assert.deepStrictEqual(sums(),['Dừng dở (1)']);assert.strictEqual(by('cap').length,0);
+// scene rules, feed and envelopes (fake S records the calls), stalled panel, phone navigation
+assert.deepStrictEqual(['working','waiting','done','stalled'].map(s=>c.parked(s)),[false,false,true,true]);
+const flown=[];c.S={apply(){},comm:m=>flown.push(m.text),has:()=>false};c.lastAt=null;
+const C='cccccccc-3333',msg=(session,min,text)=>({session,at:'2026-01-01T00:0'+min+':00Z',from:'main',to:'x',kind:'task',text}),msgs=[msg(B,1,'mB'),msg(C,2,'mC')],
+ swap=()=>{get('od').textContent=JSON.stringify({live:false,msgs,floors:[{project:'/w/shop',more:0,people:[P(B,'main','waiting',B),P('s1','Explore','stalled',B,1767225600),P('c2','main','working',C)]}]});c.office()},
+ feed=()=>get('feedl').kids.map(li=>li.textContent.split(' · ').pop());
+swap();assert.strictEqual(flown.length,0);assert.deepStrictEqual(feed(),['mC','mB']);assert.strictEqual(c.dimmed({sess:C}),false);
+const chip=id=>chips().find(b=>b.textContent.includes(id.slice(0,8)));
+chip(B).onclick();assert.strictEqual(flown.length,0);assert.deepStrictEqual(feed(),['mB']);assert.deepStrictEqual([c.dimmed({sess:B}),c.dimmed({sess:C})],[false,true]);
+msgs.push(msg(C,3,'late'));swap();assert.deepStrictEqual(flown,['late']);assert.deepStrictEqual(feed(),['mB']);
+chips()[0].onclick();assert.strictEqual(flown.length,1);assert.deepStrictEqual(feed(),['late','mC','mB']);
+// picking a dimmed person clears the filter; on a phone the panel is scrolled to and has a way back
+scrolled.length=0;chip(B).onclick();c.pick('c2');assert.deepStrictEqual(pressed(chips()),['true','false','false']);assert.strictEqual(feed().length,3);
+assert.deepStrictEqual(scrolled,[get('panel')]);get('panel').all(n=>n.className==='tolist')[0].onclick();assert.strictEqual(scrolled[1],get('list'));
+c.pick('s1');const pt=get('panel').textContent;
+for(const t of ['dừng dở','hoạt động cuối '+c.hm(1767225600000),'đã rời toà nhà'])assert(pt.includes(t),t);
+assert(!pt.includes('đã chạy')&&!pt.includes('đang chạy'));
 console.log('ok')
 EOF
 if command -v node >/dev/null; then eq office-ui "$(node "$tmp/ui.js" "$tmp/js/s2.js" 2>&1)" ok
@@ -187,6 +205,8 @@ n=$((n+1)); ! grep -qiE 'https?://|(href|src)=' "$html" || { echo "FAIL: externa
 for t in '@media(max-width:1200px)' '@media(max-width:720px)' 'prefers-color-scheme:dark' 'prefers-reduced-motion' ':focus-visible' 'tabular-nums'; do ok design "$t"; done
 # O9: only 1200 (list|panel share a row under the stage) and 720 (one column) breakpoints.
 no bp-860 'max-width:860px'; ok bp-720-stack "@media(max-width:720px){main{grid-template-columns:1fr;"
+m720=$(grep '^@media(max-width:720px)' "$html")
+for t in "grid-template-areas:'list' 'stage' 'panel'" 'min-height:44px' 'overflow-x:auto'; do n=$((n+1)); grep -qF -- "$t" <<< "$m720" || { echo "FAIL: 720px block — missing: $t"; fail=1; }; done
 no ac9 99999
 # --since filters run records ($/tokens), not the people.
 dash --since 2026-01-03 > "$html"; od "$html" > "$J"
