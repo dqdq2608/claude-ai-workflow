@@ -82,6 +82,8 @@ Không bao giờ dùng `tailscale funnel` (đưa trang ra internet công khai); 
 
 ## Kiểm tra thủ công trên trình duyệt
 
+Danh sách đầy đủ test case smoke và regression: [dashboard-test-cases.md](dashboard-test-cases.md).
+
 - [ ] Kéo chuột xoay cảnh; cuộn chuột hoặc chụm 2 ngón để zoom.
 - [ ] Bấm nút tầng: cảnh và danh sách đổi sang project khác.
 - [ ] Bấm một avatar trong cảnh: đúng người đó được chọn trong danh sách và panel mở ra; bấm trong danh sách thì ngược lại.
