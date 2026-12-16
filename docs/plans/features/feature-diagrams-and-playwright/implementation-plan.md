@@ -113,7 +113,7 @@ flowchart LR
 ## Phase 2
 
 ### T7 — docs: usage + README
-- owner: implementer · status: pending
+- owner: implementer · status: verified (task verify pass + Main diff read, a1)
 - depends_on: [T1, T4, T5, T6]
 - files: [docs/usage.md, README.md, docs/changes/18-diagrams-and-playwright.md, docs/changes/README.md]
 - risk: low → review: self
@@ -125,7 +125,7 @@ flowchart LR
 - evidence: —
 
 ### T8 — policy test pins the new wording
-- owner: implementer · status: pending
+- owner: implementer · status: verified (`./tests/planning-policy.sh` pass, pins all "Exact shared strings" except docs/usage.md + lacks old heading; a1)
 - depends_on: [T1, T2, T3, T4, T5, T6]
 - files: [tests/planning-policy.sh]
 - risk: low → review: self
@@ -137,5 +137,5 @@ flowchart LR
 - evidence: —
 
 ## Phase gate log
-- Phase 1: `./tests/planning-policy.sh && ./tests/scale-stage-policy.sh && ./tests/model-policy.sh && ./tests/docs-check.sh` → —
-- Phase 2: same → —
+- Phase 1: `./tests/planning-policy.sh && ./tests/scale-stage-policy.sh && ./tests/model-policy.sh && ./tests/docs-check.sh` → pass (4/4)
+- Phase 2: same → pass (4/4)
