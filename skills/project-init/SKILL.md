@@ -43,7 +43,7 @@ Do not force DDD terminology onto a simple domain.
 
 Propose a high-level architecture appropriate to the scale. Evaluate relevant deployment topology, module boundaries, dependency direction, APIs/events, authentication/authorization, asynchronous work, failure handling, idempotency, observability, and operations.
 
-Draw it as Mermaid `C4Context` + `C4Container` with a code map (planned paths), following `~/.claude/skills/architecture-review/diagrams.md`. This map is what every later agent reads first to select context.
+Draw it in `docs/architecture.md`, in the `/code-map` skill's layout: Mermaid `C4Context` + `C4Container` with a code map (planned paths), plus an `erDiagram` under `## Data model` and `stateDiagram-v2` diagrams under `## Lifecycles` when the thresholds in `~/.claude/skills/architecture-review/diagrams.md` are met. Follow that file for the diagrams. This map is what every later agent reads first to select context.
 
 Explain meaningful alternatives in the PROTOCOL §10 Options format (`~/.claude/skills/planning-team/PROTOCOL.md`). Avoid speculative microservices or abstractions without a concrete reason.
 
@@ -119,7 +119,7 @@ Datastore purpose, ownership, conceptual model, relationships, consistency, and 
 Capabilities, bounded contexts where relevant, actors, workflows, and business rules.
 
 ## Architecture Diagrams
-`C4Context`, `C4Container` (Mermaid) and the code map table: Element | Path(s) | Entry point / tests. Update when a milestone adds, removes or renames a container or relationship.
+See [docs/architecture.md](docs/architecture.md): diagrams and code map.
 
 ## Modules
 Table: Module | Responsibility | Inputs/Outputs | Dependencies | Data Ownership.
