@@ -39,7 +39,7 @@ flowchart LR
 ## Phase 1
 
 ### T1 — diagrams.md: three new diagram types and one placement section
-- owner: implementer · status: pending
+- owner: implementer · status: verified (task verify pass + Main diff read, a1)
 - depends_on: []
 - files: [skills/architecture-review/diagrams.md]
 - risk: low → review: self
@@ -51,7 +51,7 @@ flowchart LR
 - evidence: —
 
 ### T2 — project-init: standing diagrams go to docs/architecture.md
-- owner: implementer · status: pending
+- owner: implementer · status: verified (task verify pass + Main diff read, a1)
 - depends_on: []
 - files: [skills/project-init/SKILL.md]
 - risk: low → review: self
@@ -63,7 +63,7 @@ flowchart LR
 - evidence: —
 
 ### T3 — code-map: optional data model and lifecycles
-- owner: implementer · status: pending
+- owner: implementer · status: verified (task verify pass + Main diff read, a1)
 - depends_on: []
 - files: [skills/code-map/SKILL.md]
 - risk: low → review: self
@@ -75,7 +75,7 @@ flowchart LR
 - evidence: —
 
 ### T4 — feature-workflow: deltas, task graph, Playwright E2E + reviewer browser check
-- owner: implementer · status: pending
+- owner: implementer · status: verified (task verify pass + Main diff read, a1)
 - depends_on: []
 - files: [skills/feature-workflow/SKILL.md]
 - risk: low → review: self
@@ -87,7 +87,7 @@ flowchart LR
 - evidence: —
 
 ### T5 — test-strategy + test-strategist: browser E2E level
-- owner: implementer · status: pending
+- owner: implementer · status: verified (task verify pass + Main diff read, a1)
 - depends_on: []
 - files: [skills/test-strategy/SKILL.md, agents/test-strategist.md]
 - risk: low → review: self
@@ -99,7 +99,7 @@ flowchart LR
 - evidence: —
 
 ### T6 — agents: Playwright CLI on UI tasks, diagram checks
-- owner: implementer · status: pending
+- owner: implementer · status: verified (task verify pass + Main diff read, a1)
 - depends_on: []
 - files: [agents/implementer.md, agents/reviewer.md, agents/architect-reviewer.md]
 - risk: low → review: self
