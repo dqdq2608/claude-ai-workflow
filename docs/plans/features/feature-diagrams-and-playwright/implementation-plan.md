@@ -1,5 +1,5 @@
 # Diagrams for reviewers + Playwright E2E — Implementation Plan
-Plan: ./feature-plan.md · Status: Approved
+Plan: ./feature-plan.md · Status: Done
 Profile: D/mvp/team=1 (inferred)
 
 Contracts: feature-plan.md AC1–AC10, Proposed Design ("Where diagrams live" table, thresholds, Playwright bullets), D1–D3. Paste the needed parts into each task packet.
