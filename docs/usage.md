@@ -151,11 +151,29 @@ Profile: criticality=E stage=production team=8     # sản phẩm xử lý thanh
 ## Diagram và code map
 
 Diagram vừa để giải thích thiết kế, vừa là **bản đồ code** để agent chọn file cần đọc thay vì quét cả repo:
-- `project-init` vẽ `C4Context` + `C4Container` (Mermaid) vào `plan.md`, kèm bảng **code map**: `Element | Path(s) | Entry point / tests`.
+- `project-init` vẽ `C4Context` + `C4Container` (Mermaid) vào `docs/architecture.md`, kèm bảng **code map**: `Element | Path(s) | Entry point / tests`.
 - Codebase cũ chưa có bản đồ: chạy `/code-map` một lần để tạo `docs/architecture.md`. Thứ tự agent tìm bản đồ: `docs/architecture.md` → `plan.md` → `feature-plan.md`.
 - `feature-workflow` đọc code map trước, chỉ gửi `Explore` cho phần bản đồ chưa có. Luồng đi qua ≥ 3 thành phần hoặc có async/transaction thì vẽ `sequenceDiagram` trong `feature-plan.md`.
 - Task packet của implementer kèm các dòng code map liên quan, nên implementer không phải tự tìm file.
 - Task nào thêm/xoá/đổi tên container hoặc quan hệ thì phải cập nhật diagram + code map; `architect-reviewer` coi bản đồ sai với code là một finding.
+
+Sơ đồ nằm ở ba chỗ, theo vòng đời:
+- `docs/architecture.md`: sự thật lâu dài của project (C4, code map, `## Data model`, `## Lifecycles`).
+- `feature-plan.md`: chỉ phần delta mà feature thay đổi.
+- `implementation-plan.md` → `## Task graph`: thứ tự và song song của các task.
+
+Năm loại sơ đồ (ngưỡng khi nào vẽ: xem [diagrams.md](../skills/architecture-review/diagrams.md)):
+- C4: hệ thống, các container và quan hệ giữa chúng.
+- Sequence: một luồng chạy qua các thành phần.
+- `erDiagram`: entity được lưu và quan hệ giữa chúng.
+- State (`stateDiagram-v2`): vòng đời trạng thái của một entity.
+- Task graph (`flowchart`): task theo phase và `depends_on`.
+
+### E2E trình duyệt với Playwright
+Chỉ áp dụng cho project có web UI.
+- E2E chạy bằng `./tests/e2e.sh`.
+- Agent xem trang bằng `npx --no-install playwright cli`, dùng `@playwright/test` ≥ 1.59 có sẵn trong project (không cài global).
+- Các thư mục output phải nằm trong `.gitignore`: `test-results/`, `playwright-report/`, `.playwright-cli/`.
 
 Quy tắc vẽ: `skills/architecture-review/diagrams.md` (rút gọn từ softaworks/agent-toolkit `c4-architecture`, MIT). Chỉ đọc khi vẽ hoặc review, không có skill thường trực.
 
