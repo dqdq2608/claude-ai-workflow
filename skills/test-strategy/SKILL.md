@@ -40,6 +40,7 @@ Use the smallest test boundary that gives trustworthy evidence:
 - **Acceptance/system**: user or business outcome across multiple components where the risk justifies it.
 - **Contract**: compatibility between services or producers/consumers where contracts matter.
 - **Non-functional**: performance, security, resilience, accessibility, or operational behavior when relevant.
+- **Browser E2E (web UI projects)**: a project has a web UI when it serves HTML to a browser (signals: a frontend framework or dev server in `package.json`, server-rendered templates, or an existing `playwright.config.*`). Use `@playwright/test` ≥ 1.59, only for acceptance criteria observable only in the browser (layout, navigation, client-side state), run by the literal `./tests/e2e.sh`, with stable selectors (role/label/test id) and deterministic data. Logic stays at unit/API level.
 
 Do not label tests solely by filename or framework convention; describe what boundary they exercise.
 
