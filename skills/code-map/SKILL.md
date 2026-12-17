@@ -17,7 +17,8 @@ Read: README, `CLAUDE.md`/`AGENTS.md`, manifests and run config (`package.json`,
 Spawn `Explore` with `model: haiku`, thoroughness "medium", asking for a table only, no prose:
 - each runnable/deployable unit (app, service, worker, CLI, DB, queue, cron) → its paths, entry point file, tests location, technology;
 - relationships between units and to external systems (DBs, queues, third-party APIs, model/data hosts), with protocol;
-- the real build/test commands.
+- the real build/test commands;
+- schema, migration and model files, and status enums (with their values).
 Tell it to cite a file for every row and mark guesses `?`. For a monorepo, one `Explore` per top-level unit, in parallel.
 
 ## 4. Verify (you)
@@ -36,10 +37,16 @@ _Mapped <YYYY-MM-DD> at commit <short sha> by /code-map. Update when containers 
 <C4Container>
 ## Code map
 | Element | Path(s) | Entry point / tests |
+## Data model
+<erDiagram, optional>
+## Lifecycles
+<stateDiagram-v2, optional>
 ## Build & test
 <commands, verified or marked ?>
 ## Assumptions / not mapped
 ```
+Include `## Data model` and `## Lifecycles` only when the thresholds in `~/.claude/skills/architecture-review/diagrams.md` are met. Every entity, field, relation, state and transition is backed by a cited file or marked **Assumption**. In an existing map (including one in `plan.md`), add or update them in place; do not move the map.
+
 Container level only. Add a `C4Component` only for the 1–2 containers that are large and central, and only if the user asks.
 
 ## 6. Review gate

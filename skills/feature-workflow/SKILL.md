@@ -47,7 +47,7 @@ Record under `Assumptions to confirm` (see PROTOCOL) if any of these hold:
 Otherwise continue.
 
 ### 5. Impact and design
-Map the flow, e.g. `[Actor] --(request)--> [Entry] --(call)--> [Logic] --(read/write)--> [Data owner]`. When it crosses ≥ 3 components or has async/transaction/retry behavior, draw it as a Mermaid `sequenceDiagram` using the code-map aliases (`~/.claude/skills/architecture-review/diagrams.md`). If the design adds, removes or renames a container/component or relationship, include updating the diagram + code map (`docs/architecture.md` if it exists, else `plan.md`) in a task's `files`.
+Map the flow, e.g. `[Actor] --(request)--> [Entry] --(call)--> [Logic] --(read/write)--> [Data owner]`. When it crosses ≥ 3 components or has async/transaction/retry behavior, draw it as a Mermaid `sequenceDiagram` using the code-map aliases (`~/.claude/skills/architecture-review/diagrams.md`). If the design adds, removes or renames a container/component or relationship, include updating the diagram + code map (`docs/architecture.md` if it exists, else `plan.md`) in a task's `files`. If the feature adds or changes an entity, relationship or lifecycle, draw the ER (`erDiagram`) / state (`stateDiagram-v2`) delta in Proposed Design (changed entities + direct neighbours, linking the standing diagram in `docs/architecture.md` if it exists, else `plan.md`); the task that changes them lists that file in `files`.
 Identify affected modules/files, responsibilities, coupling, schema/migration changes, API/event contracts, authorization, transaction/concurrency/idempotency, failure behavior, backward compatibility, rollout and rollback.
 Present the recommended design and meaningful alternatives in the PROTOCOL §10 Options format. Prefer existing conventions and the simplest design that meets requirements. NFR depth follows `PROTOCOL §2a`.
 Before step 6, and on every re-plan that changes the stack: if the design adds, removes or replaces runtime/infra (Docker, system packages, DB, web server, GPU, deps, deploy target, paid services), Main invokes `/cost-estimate` (mode: budget, or stack change for a re-plan) itself and rewrites the `Resource budget` section; else write "no new resources" for D1–D7. Always fill D8 tokens with rule b (`cannot estimate` if < ~10 tasks per class). Reviewers check that section.
@@ -67,11 +67,11 @@ The planning row is adjusted by the project's Profile (`PROTOCOL §2a`).
 Rounds, stop rule and lessons follow PROTOCOL (profile `feature`). Reviewers are independent and run in parallel. Integrate findings; do not accept them blindly. Record disagreements under `Unresolved disagreements`.
 
 ### 7. Build the task list
-Split the work into tasks using the schema below. For each task set `files` (write-set), `depends_on`, `risk`, `acceptance`, `verify`. Group into phases: a phase contains tasks whose dependencies are all in earlier phases.
+Split the work into tasks using the schema below. For each task set `files` (write-set), `depends_on`, `risk`, `acceptance`, `verify`. Group into phases: a phase contains tasks whose dependencies are all in earlier phases. With ≥ 2 phases or ≥ 5 tasks, write `## Task graph` above Phase 1 in `implementation-plan.md` (rules: `~/.claude/skills/architecture-review/diagrams.md`).
 Every accepted security-reviewer planning finding of severity ≥ medium appears in a task's `acceptance` (cite `S<n>`) or in `Unresolved disagreements`.
 A UI task covers one view/component; page + list + panel work is split into separate tasks. A task implementing prototyped UI lists `prototype.html` in its packet's files to read.
 
-Environment readiness: check every `verify` command against the shell allowlist now. If a `verify` needs a live stack (servers, web server, browser E2E), add a Phase-0 task that creates one project script: start the stack, wait with ONE timeout-bounded check, run the test, stop everything on exit (`trap`). A check that stays blocked by the allowlist gets its own `owner: human` task, so no task is marked `verified` without it.
+Environment readiness: check every `verify` command against the shell allowlist now. If a `verify` needs a live stack (servers, web server, browser E2E), add a Phase-0 task that creates one project script: start the stack, wait with ONE timeout-bounded check, run the test, stop everything on exit (`trap`). A check that stays blocked by the allowlist gets its own `owner: human` task, so no task is marked `verified` without it. Record `web UI: yes|no (<signal>)` in the feature plan's Test Strategy. Web-UI project: acceptance criteria observable only in the browser use `@playwright/test` (≥ 1.59, devDependency) run by the literal `./tests/e2e.sh`; the Phase-0 task writes that script, provides and documents a separate start command for interactive `playwright cli` sessions (e.g. `./tests/e2e.sh serve`; its timeout-bounded wait lives inside the script), and gitignores `test-results/`, `playwright-report/`, `.playwright-cli/`.
 
 Learning task: propose one task as `owner: human` — preferably a Core Domain or high-risk task small enough to finish in one sitting (≤ ~3 files), so the user learns the core logic. Its review is at least `reviewer`. The user can decline or pick another task at approval; then set it back to `implementer`.
 
@@ -177,6 +177,7 @@ The `SessionStart` hook (`hooks/active-plan.sh`) injects one line naming any pla
    - `self` → take the `verify` result from the implementer's report (do not re-run it; the phase gate re-tests everything); check files changed outside the write-set with `git status --short`; you read `git diff` of the write-set (that is the review); pass → `verified`.
    - `reviewer` → spawn `reviewer` with ID, `acceptance`, `verify`, write-set, changed files, the task packet's constraints, plan decisions and applicable Known pitfalls, and `prior findings` (F<n> + text + status) on every re-review, including a Resume re-review. Never pass the implementer's reasoning or notes. A security-reviewer re-review stays a full review.
    - `reviewer+security` → spawn `reviewer` and `security-reviewer` in parallel; both must return `verified`.
+   - UI task, only if the feature plan's Test Strategy records `web UI: yes` and the project has `@playwright/test` (e.g. after its Phase-0 `./tests/e2e.sh` task) → the reviewer packet adds the interactive app start command + URL and asks for a browser check of the acceptance (and `prototype.html` if any) with `npx --no-install playwright cli`. Otherwise no browser check in the packet.
 3. On `rejected`: ONE Edit: increment `attempts` and append the findings (status unchanged), keeping the cumulative record. Main assigns IDs `F<n>` (security-reviewer: `S<n>`), one line each: `F<n> [sev] <path:line> — <problem> · class: <class> · status: open|resolved|follow-up|<label>`. The retry packet carries ALL findings with status, names the *class* of each (not only the reviewed examples) and tells the implementer to audit every similar branch/case for it. Record the root cause of every rejection for the lessons step in Finish.
    - After the 2nd rejection of a `review: reviewer…` task (not `self`, not `owner: human`): triage per PROTOCOL §11. Main spawns `requirements-critic` (always; packet says `triage`) with the verbatim request, acceptance/constraints/decisions, all findings with path:line and diff hunks. ONE Edit writes its labels (`packet | out-of-acceptance | plan-change | real-defect`) into the statuses plus a `triage: done` line. `packet` → add the text to the a3 packet; `real-defect` → keep in the a3 packet with its class; `out-of-acceptance` → status `follow-up`, tell the a3 reviewer; `plan-change` → Checkpoint C with an Options-format proposal (`/cost-estimate` only if resources change). On yes, Main edits the plan and runs a3; on no, the user labels each such finding `follow-up` or `real-defect`, then a3.
    - a3 is attempt 3 on sonnet; the counter is never reset (no a4). An a3 rejection → Checkpoint C; if its findings repeat a class the triage packet addressed, present it as a `plan-change` proposal. For `review: self` and `owner: human` tasks: no triage; after the a3 rejection ask the user.
@@ -189,7 +190,7 @@ A phase is done when every task is `verified` and the project build plus full te
 ### Checkpoint C — during Execute
 Stop and ask the user when: a task is rejected a 3rd time, or triage returns `plan-change`, a task is blocked, a file outside the write-set is needed, a new task not in the approved plan is needed, a phase gate fails, or a guard hook (resource-guard / stack-change-detect) blocked → Change impact via `/cost-estimate` → re-approval. A hook block stops whoever hit it, you included; never skip the change as "minor". Before you edit a task's files yourself (user-approved fix), set that task `in_progress`: the hook only counts `in_progress` tasks' `files`. Any material change to scope or design → revise the plan and request approval again. In PR follow-up also stop for: a fix outside the PR write-set, a manifest fix (stack-change-detect blocks manifests after Done), a 2nd failed fix, `watch` exit 3.
 
-Amendment (plan change): Main drafts the change → requirements-critic (+ security-reviewer if the amended task meets the planning security trigger; team per the Stage 1 step 6 matrix, `Amendment` row) runs on the *proposed* change → Main integrates → asks the user once, so the user approves a critiqued change once → edit the plan → resume.
+Amendment (plan change): Main drafts the change → requirements-critic (+ security-reviewer if the amended task meets the planning security trigger; team per the Stage 1 step 6 matrix, `Amendment` row) runs on the *proposed* change → Main integrates → asks the user once, so the user approves a critiqued change once → edit the plan (the `## Task graph` together with `depends_on`) → resume.
 
 Who acts: the session acting as Main (the Execute session) fills the Change impact sheet; in parent+child mode the child writes it into the plan and ends with `HANDOFF: checkpoint`. Only the plan writer adds the manifest to the task's `files:`.
 
@@ -248,11 +249,18 @@ High risk if the task touches any of: auth/authz, money/payments, migrations or 
 
 ## `implementation-plan.md` template
 
-```markdown
+````markdown
 # <Feature> — Implementation Plan
 Plan: ./feature-plan.md · Status: Draft | Approved | In Progress | Done
 Steps: <roadmap step numbers this plan delivers, e.g. 3, 4; required for milestone plans>
 Profile: <criticality>/<stage>/team=<n> (declared|inferred)
+
+## Task graph
+<!-- optional: only with ≥ 2 phases or ≥ 5 tasks -->
+```mermaid
+flowchart LR
+  T1 --> T2
+```
 
 ## Phase 1
 ### T1 — <deliverable>
@@ -269,7 +277,7 @@ Profile: <criticality>/<stage>/team=<n> (declared|inferred)
 
 ## Phase gate log
 - Phase 1: <build/test command> → <result>
-```
+````
 
 ## `feature-plan.md` structure
 
@@ -278,7 +286,7 @@ Profile: <criticality>/<stage>/team=<n> (declared|inferred)
 - **Existing System Context** — verified architecture, conventions, inspected paths, evidence gaps
 - **Domain and Boundaries** — affected modules, responsibilities, invariants, data ownership
 - **Impact Analysis** — table: Area | Current | Proposed | Impact/Risk
-- **Proposed Design** — flow (sequenceDiagram when ≥ 3 components or async/tx), code map of the affected area if `plan.md` has none, responsibilities, contracts, transaction and failure behavior
+- **Proposed Design** — flow (sequenceDiagram when ≥ 3 components or async/tx), ER/state delta when an entity, relationship or lifecycle changes, code map of the affected area if `plan.md` has none, responsibilities, contracts, transaction and failure behavior
 - **Architecture Review** — findings, accepted, disagreements; or "not performed" and why
 - **Data Store** — schema/migration/index implications, or "none identified"
 - **Resource budget** — `/cost-estimate` budget mode when the feature adds Docker/GPU/deps/paid services, else "no new resources"

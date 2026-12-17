@@ -28,10 +28,10 @@ skills/
   project-init/               # Lập kế hoạch project mới → thực thi theo milestone
   feature-workflow/           # Plan → duyệt → Execute cho tính năng trong project cũ
   architecture-review/        # Phương pháp review kiến trúc (agent đọc khi chạy)
-    diagrams.md               #   Quy tắc C4/sequence Mermaid + code map
+    diagrams.md               #   Quy tắc Mermaid: C4, sequence, ER, state, task graph + code map
   test-strategy/              # Phương pháp thiết kế test (agent đọc khi chạy)
   cost-review/                # Phân tích cost report, đề xuất giảm chi phí
-  code-map/                   # Quét codebase cũ 1 lần → docs/architecture.md (C4 + code map)
+  code-map/                   # Quét codebase cũ 1 lần → docs/architecture.md (C4 + code map, data model, lifecycles)
   cost-estimate/              # Ước tính Resource budget (disk/RAM/GPU/tiền) trước khi duyệt plan
   planning-team/              # Team plan tự phản biện (không có SKILL.md, agent đọc khi chạy)
     PROTOCOL.md               #   protocol team plan dùng chung
