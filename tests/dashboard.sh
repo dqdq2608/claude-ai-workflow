@@ -90,7 +90,7 @@ eq renderer-once "$(grep -o 'new THREE.WebGLRenderer' "$full" | wc -l)" 1
 o3=$(grep -bo '<script id=three>' "$full" | cut -d: -f1); n=$((n+1)); [ -n "$o3" ] && [ "$o3" -gt "$(grep -bo 'id=lb' "$full" | cut -d: -f1)" ] || { echo "FAIL: three.js not after #lb"; fail=1; }
 ok no-webgl "catch(x){S=null;CV.style.display='none';document.getElementById('nogl').hidden=false}"; ok no-webgl-msg 'id=nogl hidden'
 for t in 'id=cv' 'fillText' 'CapsuleGeometry' 'Raycaster' "addEventListener('wheel'" "'pointermove'" 'setAnimationLoop' "prefers-reduced-motion: reduce" "'Thang máy'" "'khu nghỉ'" \
-  'STAY=600000' 'LMAX=6' '// shortcut: ' "'đã rời toà nhà'" 'Giao tiếp' 'id=feedl' 'LineDashedMaterial' "✓ '+usd(" 'S.apply()' "mode=p.mgr?'rest':'cheer'"; do ok scene "$t"; done
+  'STAY=600000' 'LMAX=6' '// shortcut: ' "'đã rời toà nhà'" 'Giao tiếp' 'id=feedl' 'LineDashedMaterial' "✓ '+usd(" 'S.apply()' "mode=p.mgr||p.st==='stalled'?'rest':'cheer'" 'stalled:0x8A93A5' 'function parked(st)' 'function dimmed(p)'; do ok scene "$t"; done
 no orbit OrbitControls; no three-cdn 'cdn.jsdelivr'
 # Floors: one per project, bench and missing cwds skipped.
 eq floors "$(q '.floors | length')" 3; no bench-cwd "$L/bench/x"; no missing-cwd gone_dir
@@ -126,12 +126,87 @@ if command -v node >/dev/null; then
     console.log(JSON.stringify([M,E,O].map(p=>msgLines(p,msgs,lab).map(l=>l.t+"@"+l.at+"/"+l.d))))' "$tmp/js/s2.js")
   eq msg-lines "$ml" '[["→ agent-x: do it@2026-01-01T00:00:00Z/-1","← agent-x báo cáo: done@2026-01-01T00:01:00Z/-1"],["← ★ Execute giao: do it@2026-01-01T00:00:00Z/-1","→ ★ Execute: done@2026-01-01T00:01:00Z/-1"],[]]'
 else echo "NOTE: node not found, inline <script> syntax and msg log lines not checked"; fi
+# Office UI in node with a small DOM stub (no THREE, setTimeout a no-op): floors, toggle, counts, session chips, live update.
+cat > "$tmp/ui.js" <<'EOF'
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const scrolled=[];
+class N{scrollIntoView(){scrolled.push(this)}constructor(t){this.tag=t;this.kids=[];this.dataset={};this.style={};this.attrs={};this.className='';this.text=''}
+ get firstChild(){return this.kids[0]}get lastChild(){return this.kids[this.kids.length-1]}
+ get textContent(){return this.text+this.kids.map(k=>k.textContent).join('')}set textContent(v){this.kids=[];this.text=String(v)}
+ append(...a){this.kids.push(...a)}replaceChildren(...a){this.kids=a;this.text=''}setAttribute(k,v){this.attrs[k]=v}addEventListener(){}
+ all(f){return this.kids.flatMap(k=>(f(k)?[k]:[]).concat(k.all(f)))}}
+const ids={},get=i=>ids[i]||(ids[i]=new N(i)),text=t=>{const n=new N('#text');n.text=String(t);return n};
+const c={console,document:{getElementById:get,createElement:t=>new N(t),createTextNode:text,addEventListener(){},querySelectorAll:()=>[]},setTimeout(){},matchMedia:()=>({matches:true})};
+get('od').textContent='{broken';
+vm.createContext(c);vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),c);
+const floors=()=>get('floors').kids.filter(b=>b.className!=='tog'),labels=()=>floors().map(b=>b.kids[0].textContent.split(' ')[0]+' '+b.title),
+ tog=()=>get('floors').kids.find(b=>b.className==='tog'),chips=()=>get('sess').hidden?[]:get('sess').kids,
+ by=cl=>get('groups').all(n=>n.className===cl),txt=cl=>by(cl).map(n=>n.textContent),heads=()=>get('groups').all(n=>n.tag==='h4').map(h=>h.lastChild.textContent),
+ sums=()=>get('groups').all(n=>n.tag==='summary').map(n=>n.textContent),pressed=a=>a.map(b=>b.attrs['aria-pressed']);
+// broken #od: empty state, no crash
+assert(get('groups').textContent.includes('Không có project nào hoạt động trong 24 giờ qua'));
+const A='aaaaaaaa-1111',B='bbbbbbbb-2222';
+const P=(id,type,st,sess,end)=>({id,mgr:type==='main',sess,kind:sess===A?'execute':'chat',type,desc:'<i>'+id,st,end:end||0,r:null});
+const idle={project:'/w/idle',more:0,people:[]},city={project:'/w/city',more:0,people:[P('c1','main','working','cccccccc-3333')]};
+const shop={project:'/w/shop',more:7,people:[P(B,'main','waiting',B),P(A,'main','working',A),P('i1','implementer','working',A),P('v1','reviewer','waiting',A),
+ P('r1','runner','done',B),P('i2','implementer','stalled',A)]};
+const load=f=>{get('od').textContent=JSON.stringify({live:false,msgs:[],floors:f});c.office()};
+load([idle,shop,city]);
+assert.deepStrictEqual(labels(),['T1 /w/shop','T2 /w/city']);
+assert.deepStrictEqual(floors()[0].all(n=>n.className==='cn').map(n=>n.textContent),['2 làm','2 chờ']);
+assert.deepStrictEqual(heads(),['1 làm · 1 chờ · 0 xong','0 làm · 0 chờ · 0 xong','1 làm · 0 chờ · 1 xong · 1 dừng','0 làm · 1 chờ · 0 xong']);
+assert.deepStrictEqual(sums(),['Đã xong (1) · dừng dở (1)']);
+assert.deepStrictEqual(txt('stall'),['dừng dở']);
+assert.deepStrictEqual(txt('cap'),['Chỉ hiện các nhân viên mới nhất của tầng này (còn 7 người cũ hơn)']);
+assert.strictEqual(tog().textContent,'Hiện tất cả (3)');assert.strictEqual(tog().attrs['aria-pressed'],'false');
+tog().onclick();
+assert.deepStrictEqual(labels(),['T1 /w/shop','T2 /w/city','T3 /w/idle']);
+assert.strictEqual(tog().textContent,'Chỉ tầng hoạt động (2)');assert.strictEqual(tog().attrs['aria-pressed'],'true');
+floors()[2].onclick();assert(get('groups').textContent.includes('không hoạt động 24h'));
+tog().onclick();assert.deepStrictEqual(labels(),['T1 /w/shop','T2 /w/city']);assert.deepStrictEqual(pressed(floors()),['true','false']);
+floors()[1].onclick();assert.strictEqual(chips().length,0);assert.strictEqual(by('stag').length,0);
+floors()[0].onclick();
+assert.deepStrictEqual(chips().map(b=>b.textContent),['Tất cả (2 phiên) 2 làm2 chờ','★ Chat · bbbbbbbb 0 làm1 chờ','★ Execute · aaaaaaaa 2 làm1 chờ']);
+assert.strictEqual(by('stag').length,6);
+const color=()=>chips()[2].kids[0].style.background,col=color();
+chips()[2].onclick();assert.strictEqual(by('row').length,4);assert.strictEqual(by('stag').length,0);assert.deepStrictEqual(pressed(chips()),['false','false','true']);
+// live update: toggle, floor, filter and session colour stay, also with an earlier floor added
+tog().onclick();
+load([{project:'/w/new',more:0,people:[P('n1','main','working','dddddddd-4444')]},idle,shop,city]);
+assert.strictEqual(tog().attrs['aria-pressed'],'true');assert.deepStrictEqual(pressed(floors()),['false','true','false','false']);
+assert.deepStrictEqual(pressed(chips()),['false','false','true']);assert.strictEqual(color(),col);assert.strictEqual(by('row').length,4);
+// only stalled left in a room; a vanished session resets the filter
+load([idle,{project:'/w/shop',more:0,people:[P(B,'main','waiting',B),P('e1','Explore','stalled',B),P('c2','main','working','cccccccc-3333')]},city]);
+assert.deepStrictEqual(pressed(chips()),['true','false','false']);assert.strictEqual(by('row').length,3);assert.deepStrictEqual(sums(),['Dừng dở (1)']);assert.strictEqual(by('cap').length,0);
+// scene rules, feed and envelopes (fake S records the calls), stalled panel, phone navigation
+assert.deepStrictEqual(['working','waiting','done','stalled'].map(s=>c.parked(s)),[false,false,true,true]);
+const flown=[];c.S={apply(){},comm:m=>flown.push(m.text),has:()=>false};c.lastAt=null;
+const C='cccccccc-3333',msg=(session,min,text)=>({session,at:'2026-01-01T00:0'+min+':00Z',from:'main',to:'x',kind:'task',text}),msgs=[msg(B,1,'mB'),msg(C,2,'mC')],
+ swap=()=>{get('od').textContent=JSON.stringify({live:false,msgs,floors:[{project:'/w/shop',more:0,people:[P(B,'main','waiting',B),P('s1','Explore','stalled',B,1767225600),P('c2','main','working',C)]}]});c.office()},
+ feed=()=>get('feedl').kids.map(li=>li.textContent.split(' · ').pop());
+swap();assert.strictEqual(flown.length,0);assert.deepStrictEqual(feed(),['mC','mB']);assert.strictEqual(c.dimmed({sess:C}),false);
+const chip=id=>chips().find(b=>b.textContent.includes(id.slice(0,8)));
+chip(B).onclick();assert.strictEqual(flown.length,0);assert.deepStrictEqual(feed(),['mB']);assert.deepStrictEqual([c.dimmed({sess:B}),c.dimmed({sess:C})],[false,true]);
+msgs.push(msg(C,3,'late'));swap();assert.deepStrictEqual(flown,['late']);assert.deepStrictEqual(feed(),['mB']);
+chips()[0].onclick();assert.strictEqual(flown.length,1);assert.deepStrictEqual(feed(),['late','mC','mB']);
+// picking a dimmed person clears the filter; on a phone the panel is scrolled to and has a way back
+scrolled.length=0;chip(B).onclick();c.pick('c2');assert.deepStrictEqual(pressed(chips()),['true','false','false']);assert.strictEqual(feed().length,3);
+assert.deepStrictEqual(scrolled,[get('panel')]);get('panel').all(n=>n.className==='tolist')[0].onclick();assert.strictEqual(scrolled[1],get('list'));
+c.pick('s1');const pt=get('panel').textContent;
+for(const t of ['dừng dở','hoạt động cuối '+c.hm(1767225600000),'đã rời toà nhà'])assert(pt.includes(t),t);
+assert(!pt.includes('đã chạy')&&!pt.includes('đang chạy'));
+console.log('ok')
+EOF
+if command -v node >/dev/null; then eq office-ui "$(node "$tmp/ui.js" "$tmp/js/s2.js" 2>&1)" ok
+else echo "NOTE: node not found, office UI (AC1, AC2, AC3, AC4, AC6, AC8) not checked"; fi
 ok msg-panel 'msgLines(p,D.msgs,nm)'
 # Self-contained, design.
 n=$((n+1)); ! grep -qiE 'https?://|(href|src)=' "$html" || { echo "FAIL: external ref"; fail=1; }
 for t in '@media(max-width:1200px)' '@media(max-width:720px)' 'prefers-color-scheme:dark' 'prefers-reduced-motion' ':focus-visible' 'tabular-nums'; do ok design "$t"; done
 # O9: only 1200 (list|panel share a row under the stage) and 720 (one column) breakpoints.
 no bp-860 'max-width:860px'; ok bp-720-stack "@media(max-width:720px){main{grid-template-columns:1fr;"
+m720=$(grep '^@media(max-width:720px)' "$html")
+for t in "grid-template-areas:'list' 'stage' 'panel'" 'min-height:44px' 'overflow-x:auto'; do n=$((n+1)); grep -qF -- "$t" <<< "$m720" || { echo "FAIL: 720px block — missing: $t"; fail=1; }; done
 no ac9 99999
 # --since filters run records ($/tokens), not the people.
 dash --since 2026-01-03 > "$html"; od "$html" > "$J"
@@ -159,4 +234,12 @@ eq lj-mid "$(q '[.floors[0].people[0].ev[] | .u != null] | @json')" '[true,false
 eq lj-fin "$(q '.floors[0].people[0].fin | length')" 400; eq lj-msg "$(q '.msgs[0].text')" '</script>MSG'
 lj '' > "$html"; od "$html" > "$J"
 eq lj-static "$(q '.floors[0].people[0] | [.ev, .fin] | @json')" '[[],null]'
+# Status by age (hand-written mt) and the per-floor "more" count.
+emp() { jq -nc --argjson mt "$1" --argjson f "$2" '{project: "/p", session: "s", id: "a\($mt)-\($f)", finished: $f, mt: $mt, ev: []}'; }
+off=$({ for a in 119 120 1799 1800; do emp "$a" false; done; emp 90000 true; } | jq -sc '{now: 100000, managers: [], msgs: [], employees: .}')
+lj '' > "$html"; od "$html" > "$J"
+eq lj-status "$(q '[.floors[0].people[].st] | @json')" '["working","waiting","waiting","stalled","done"]'
+eq lj-more-default "$(q '.floors[0].more')" 0
+off=$(jq -c '.more = {"/p": 2}' <<< "$off"); lj '' > "$html"; od "$html" > "$J"
+eq lj-more "$(q '.floors[0].more')" 2
 [ "$fail" = 0 ] && echo "dashboard: $n checks passed" || exit 1

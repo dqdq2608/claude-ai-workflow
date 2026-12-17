@@ -34,11 +34,11 @@ launch() { # port [extra args]; sets pid, output in $tmp/out, $tmp/err
 }
 ready() { [ -s "$tmp/out" ] || ! kill -0 "$pid" 2>/dev/null; }
 wait_for() { local t=$1; shift; timeout "$t" bash -c "until $*; do sleep 0.1; done"; }
-start() { # sets port, url, tok; one retry if the port was taken in between
+start() { # [extra args]; sets port, url, tok; one retry if the port was taken in between
   local i
   for i in 1 2; do
     port=$(freeport) || { echo "SKIP: loopback bind refused by the sandbox"; exit 0; }
-    rm -rf "$live"; launch "$port"; export port
+    rm -rf "$live"; launch "$port" "$@"; export port
     wait_for 20 ready || true
     kill -0 "$pid" 2>/dev/null && break
     grep -q 'in use or cannot' "$tmp/err" || break
@@ -58,6 +58,11 @@ fails() { grep -c 'render failed, keeping previous data' "$tmp/err" || true; }
 export -f stats_is ver odj total no_tmp ready all_dead entries fails
 export tmp
 
+loopback_only() { yes loopback-only 'ss -ltn "sport = :$port" | grep -q "127.0.0.1:$port" && ! ss -ltn "sport = :$port" | grep -qE "(0.0.0.0|\*|\[::\]):$port"'; }
+no_leak() {
+  yes token-not-in-argv '! for q in $(pgrep -g "$pid"); do cat "/proc/$q/cmdline" 2>/dev/null; done | grep -qaF "$tok"'
+  yes log-redacted 'grep -qF "GET /" "$tmp/err" && ! grep -qF "?k=" "$tmp/err" && ! grep -qF "$tok" "$tmp/err"'
+}
 # --- serving and security ---
 start
 yes live-data '[ "$(odj | jq .live)" = true ]'
@@ -66,15 +71,15 @@ eq page "$(code "$base/?k=$tok")" 200; eq version "$(code "$base/version.json?k=
 eq no-token "$(code "$base/")" 403; eq bad-token "$(code "$base/?k=nope")" 403
 eq bad-host "$(code -H 'Host: evil.com' "$base/?k=$tok")" 403; eq bad-host-port "$(code -H "Host: localhost:1" "$base/?k=$tok")" 403
 eq localhost-host "$(code -H "Host: localhost:$port" "$base/?k=$tok")" 200
+eq host-not-allowed "$(code -H 'Host: box.tail0.ts.net' "$base/?k=$tok")" 403
 for p in '/../' '/%2e%2e/' '/..%2f..%2fetc/passwd' '/sub/' '/../dashboard-cache/' '/dashboard-cache/stats' '/index.html.tmp'; do
   yes "blocked $p" '[[ $(code "$base$p?k=$tok") =~ ^(403|404)$ ]]'
 done
-yes loopback-only 'ss -ltn "sport = :$port" | grep -q "127.0.0.1:$port" && ! ss -ltn "sport = :$port" | grep -qE "(0.0.0.0|\*|\[::\]):$port"'
+loopback_only
 yes live-js 'curl -s --noproxy "*" "$url" > "$tmp/live.html" && grep -q setInterval "$tmp/live.html"'
 yes headers '[ "$(curl -s --noproxy "*" -D - -o /dev/null "$url" | tr -d "\r" | grep -cxE "Referrer-Policy: no-referrer|X-Content-Type-Options: nosniff|Cache-Control: no-store")" = 3 ]'
 yes server-in-group 'pgrep -g "$pid" -f dashboard-server.py >/dev/null'
-yes token-not-in-argv '! for q in $(pgrep -g "$pid"); do cat "/proc/$q/cmdline" 2>/dev/null; done | grep -qaF "$tok"'
-yes log-redacted 'grep -qF "k=***" "$tmp/err" && ! grep -qF "$tok" "$tmp/err"'
+no_leak
 
 # --- files ---
 eq live-dir "$(stat -c %a "$live")" 700; eq cache-dir "$(stat -c %a "$cache")" 700
@@ -233,6 +238,28 @@ S4=$B/s4/subagents; mkdir -p "$S4"; otx OUNREAD "$(at 6)" > "$S4/agent-ou.jsonl"
 chmod 700 "$S4"; [ "$(id -u)" != 0 ] || echo "NOTE: running as root, chmod 000 does not block reads: office-unreadable is not a real check"
 eq office-unreadable-rc "$rc" 0; yes office-unreadable-page '[ -s "$tmp/unread.html" ]'; yes office-no-inject '[ ! -e "$tmp/OCANARY" ]'
 
+# Limits are per project: B's 3 older subagents survive A's 26. A hostile directory name (with more than 24) stays data.
+many() { # project dir, count, age s
+  local i b; mkdir -p "$1"; b=$H/.claude/projects/$(printf '%s' "$(cd "$1" && pwd -P)" | sed 's|[^A-Za-z0-9]|-|g')
+  S=$b/s1/subagents; mkdir -p "$S"
+  for i in $(seq 1 "$2"); do otx "M$i" "$(at 1)" | omk "m$i" "$(($3 + i))" '{"agentType":"x"}'; done
+}
+PA=$tmp/pa PB=$tmp/pb PX="$tmp/x\$(touch CANARY)"; many "$PA" 26 600; many "$PB" 3 7200; many "$PX" 25 600
+OM=$tmp/office-multi.json; (cd "$tmp" && HOME=$H DASH_OFFICE_OUT=$OM bash "$wf/bin/dashboard.sh" "$PA" "$PB" "$PX") > /dev/null
+per() { jq -r --arg p "$(cd "$1" && pwd -P)" '[([.employees[] | select(.project == $p)] | length), .more[$p] // 0] | @json' "$OM"; }
+eq office-per-a "$(per "$PA")" '[24,2]'; eq office-per-b "$(per "$PB")" '[3,0]'; eq office-per-hostile "$(per "$PX")" '[24,1]'
+yes office-dir-no-inject '[ ! -e "$tmp/CANARY" ]'
+# Overall caps: 5 projects x 24 subagents -> the 96 newest are read, the oldest project is only counted; main transcripts are capped too.
+caps=()
+for k in 1 2 3 4 5; do
+  many "$tmp/cap$k" 24 $((k*1000)); caps+=("$tmp/cap$k")
+  for i in $(seq 1 24); do touch -d "@$(( $(date +%s) - k*1000 - i ))" "${S%/s1/subagents}/main$k-$i.jsonl"; done
+done
+OM=$tmp/office-cap.json; (cd "$tmp" && HOME=$H DASH_OFFICE_OUT=$OM bash "$wf/bin/dashboard.sh" "${caps[@]}") > /dev/null
+eq office-cap-total "$(jq '.employees | length' "$OM")" 96
+eq office-cap-newest "$(per "$tmp/cap1")$(per "$tmp/cap4")$(per "$tmp/cap5")" '[24,0][24,0][0,24]'
+eq office-cap-sessions "$(jq -r '[.managers[] | select(.session | startswith("main"))] | [length, (map(select(.session | startswith("main5-"))) | length)] | @json' "$OM")" '[96,0]'
+
 # --- startup errors ---
 python3 -c 'import socket,time,sys; s=socket.socket(); s.bind(("127.0.0.1",0)); s.listen(); print(s.getsockname()[1], flush=True); time.sleep(60)' > "$tmp/busy" &
 bp=$!; pids+=("$bp"); wait_for 5 '[ -s "$tmp/busy" ]' || true
@@ -251,6 +278,48 @@ yes nopy-static 'PATH=$nopy HOME=$H "$(command -v bash)" "$wf/bin/dashboard.sh" 
 
 # --- cleanup: stop the first server, then SIGINT / SIGTERM / SIGHUP each leave nothing behind ---
 kill -TERM -- "-$pid" 2>/dev/null || true
+
+# --- --allow-host ---
+for v in '' '*.ts.net' 'a@b' 'a/b' 'a?b' 'https://a' 'a b' $'a\n' $'a\nb' 'a:0' 'a:99999' '-a' 'a.' $'b\xc3\xa9'; do
+  rc=0; HOME=$H timeout 10 bash "$wf/bin/dashboard.sh" --serve --port "$port" --allow-host "$v" "$P" > "$tmp/out5" 2> "$tmp/err5" || rc=$?
+  eq "allow-host bad '$v'" "$rc:$(cat "$tmp/out5")" 2:; yes "allow-host msg '$v'" 'grep -q -- --allow-host "$tmp/err5"'
+done
+rc=0; HOME=$H timeout 10 bash "$wf/bin/dashboard.sh" --serve "$P" --allow-host > /dev/null 2>&1 || rc=$?; eq allow-host-missing "$rc" 2
+start --allow-host box.tail0.ts.net --allow-host Other.example:443 --allow-host zero.example:00443 --allow-host alt.example:080
+wait_for 5 '[ "$(wc -l < "$tmp/out")" -ge 5 ]' || true
+eq allow-urls "$(cat "$tmp/out")" "http://127.0.0.1:$port/?k=$tok
+https://box.tail0.ts.net/?k=$tok
+https://Other.example/?k=$tok
+https://zero.example/?k=$tok
+https://alt.example:80/?k=$tok"
+h='Host: box.tail0.ts.net'
+eq allow-host "$(code -H "$h" "$base/?k=$tok")" 200; eq allow-host-case "$(code -H 'Host: BOX.TAIL0.TS.NET' "$base/?k=$tok")" 200
+eq allow-second "$(code -H 'Host: other.example:443' "$base/?k=$tok")" 200; eq allow-local "$(code "$base/?k=$tok")" 200
+eq allow-no-token "$(code -H "$h" "$base/")" 403; eq allow-bad-token "$(code -H "$h" "$base/?k=nope")" 403
+for v in other.example Other.example:00443 zero.example zero.example:443 box.tail0.ts.net:443 alt.example:80; do eq "allow-default-port $v" "$(code -H "Host: $v" "$base/?k=$tok")" 200; done
+for v in evil.box.tail0.ts.net box.tail0.ts.net.evil.com box.tail0.ts.net:1 box.tail0.ts.net:80 other.example:8443 alt.example alt.example:443 localhost 127.0.0.1; do eq "allow-reject $v" "$(code -H "Host: $v" "$base/?k=$tok")" 403; done
+eq allow-no-host "$(code -H 'Host:' "$base/?k=$tok")" 403
+eq allow-forwarded "$(code -H 'Host: evil.com' -H 'X-Forwarded-Host: box.tail0.ts.net' "$base/?k=$tok")" 403
+eq allow-funnel "$(code -H "$h" -H 'Tailscale-Funnel-Request: ?1' "$base/?k=$tok")" 403
+python3 -c 'import socket,sys; s=socket.create_connection(("127.0.0.1", int(sys.argv[1]))); s.sendall(b"GET /CTL\x1b\x1cMARK HTTP/1.0\r\n\r\n"); s.recv(100)' "$port" || true
+yes log-no-raw-path '! grep -q CTL "$tmp/err" && ! grep -q $'"'"'\x1b'"'"' "$tmp/err"'
+eq encoded-key "$(code -H "$h" "$base/?%6B=$tok")" 200
+enc=$(printf %s "$tok" | od -An -tx1 | tr -d ' \n' | sed 's/../%&/g'); export enc
+python3 -c 'import socket,sys
+enc = sys.argv[3]
+for l in ("GET /?%6B=@@ extra junk HTTP/1.0", "GET /?a= %6B=@@ HTTP/9.9", "GET /x&k=@@", "GET http://[k=@@]/ HTTP/1.0", "GET /%3Fk=## HTTP/1.0", "GET /x&k=## HTTP/1.0", "BOGUS /?%6B=@@ HTTP/1.0"):
+    s=socket.create_connection(("127.0.0.1", int(sys.argv[1]))); s.sendall((l.replace("@@", sys.argv[2]).replace("##", enc) + "\r\n\r\n").encode())
+    try:
+        while s.recv(4096): pass
+    except ConnectionResetError: pass
+    s.close()' "$port" "$tok" "$enc" || true
+wait_for 5 'grep -qF "\"- /\" 501" "$tmp/err"' || true
+yes log-bracket-400 'grep -qE "\" 400$" "$tmp/err"'
+yes log-encoded-key 'grep -qF "\"- /\" 501" "$tmp/err" && ! grep -qiF -e "$tok" -e "$enc" -e "%6B" -e BOGUS "$tmp/err" && ! grep -vxE "https?://[^ ]+/\?k=$tok" "$tmp/out" | grep -qiF -e "$tok" -e "$enc"'
+yes allow-no-traceback '! grep -q Traceback "$tmp/err"'
+loopback_only; no_leak
+kill -TERM -- "-$pid" 2>/dev/null || true
+
 for sig in INT TERM HUP; do
   start; export port; ps_before=$(pgrep -g "$pid" | tr '\n' ' '); gid=$pid
   yes "$sig has children" '[ $(wc -w <<<"$ps_before") -ge 2 ]'

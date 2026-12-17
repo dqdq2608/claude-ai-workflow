@@ -26,7 +26,7 @@ def office_data:
      floors: [$dirs + ([($o.employees // [])[], ($o.managers // [])[] | .project] | unique - $dirs) | .[] as $p
        | (($P | map(select(.dir == $p)) | first // {}) | .report.runs // []) as $runs
        | ($runs | map({key: (.id | tostring), value: .}) | from_entries) as $R
-       | {project: $p, people: (
+       | {project: $p, more: ($o.more[$p] // 0), people: (
            [($o.managers // [])[] | select(.project == $p) | .session as $s | $X[$s] as $x
             | ([$runs[] | select(.agent == "main" and .session == $s)] | first | rr) as $r
             | {id: $s, mgr: true, sess: $s, kind, type: "main", desc: ((if .kind == "execute" then "Execute" else "Chat" end) + " · phiên " + $s[:8]),
@@ -35,22 +35,22 @@ def office_data:
                fin: (if $live != "" and ($x.res.h // "") != "" then $x.res.h | lgtn(400) else null end),
                ev: (if $live == "" then [] else [$x.ev[]? | {t: lgt, at: null, d: -1, u: null}] end)}]
          + [($o.employees // [])[] | select(.project == $p)
-            | {id, mgr: false, sess: .session, type: (.type | lgto(80)), desc: (.desc | lgto(200)), model: (.model | lgto(80)), st: (if .finished then "done" elif .mt < 120 then "working" else "waiting" end),
+            | {id, mgr: false, sess: .session, type: (.type | lgto(80)), desc: (.desc | lgto(200)), model: (.model | lgto(80)), st: (if .finished then "done" elif .mt < 120 then "working" elif .mt < 1800 then "waiting" else "stalled" end),
                end: ($t0 - .mt), r: ($R[.id | tostring] | rr),
                fin: (if $live != "" and .fin != null then .fin | lgtn(400) else null end),
                ev: (if $live == "" then [] else [.ev[]? | {t: (.t | lgt), at, d, u, mid}] | dedup end)}])}],
      msgs: [($o.msgs // [])[] | {session, at, kind, from: (.from | lgto(200)), to: (.to | lgto(200)), text: (.text | lgt)}]};
 
 def mono: "'JetBrains Mono',ui-monospace,monospace";
-def css: ":root{--bg:#EEF1F6;--surface:#FFFFFF;--sunk:#E3E8F0;--line:#CCD4E1;--fg:#172033;--muted:#566178;--accent:#3B63E8;--work:#3B82F6;--wait:#D99A00;--done:#22A05B}
-@media(prefers-color-scheme:dark){:root{--bg:#10151F;--surface:#171E2B;--sunk:#0C1018;--line:#2B3548;--fg:#E8EDF6;--muted:#97A3B8;--accent:#7C9BFF;--work:#60A5FA;--wait:#F2B530;--done:#3CCB7F;color-scheme:dark}}
+def css: ":root{--bg:#EEF1F6;--surface:#FFFFFF;--sunk:#E3E8F0;--line:#CCD4E1;--fg:#172033;--muted:#566178;--accent:#3B63E8;--work:#3B82F6;--wait:#D99A00;--done:#22A05B;--stall:#8A93A5}
+@media(prefers-color-scheme:dark){:root{--bg:#10151F;--surface:#171E2B;--sunk:#0C1018;--line:#2B3548;--fg:#E8EDF6;--muted:#97A3B8;--accent:#7C9BFF;--work:#60A5FA;--wait:#F2B530;--done:#3CCB7F;--stall:#7C879B;color-scheme:dark}}
 *{box-sizing:border-box}html,body{height:100%}
 body{background:var(--bg);color:var(--fg);font:14px/1.5 'Inter',system-ui,sans-serif;display:flex;flex-direction:column;margin:0;padding:12px 16px;gap:10px}
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}h1{font:700 20px/1.2 system-ui,sans-serif;margin:0}
 .tag{font:500 11px/1 \(mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:5px 7px}
 .legend{display:flex;gap:14px;margin-left:auto;flex-wrap:wrap;color:var(--muted);font-size:13px}
 .dot{display:inline-block;flex:none;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
-.s-working{background:var(--work)}.s-waiting{background:var(--wait)}.s-done{background:var(--done)}
+.s-working{background:var(--work)}.s-waiting{background:var(--wait)}.s-done{background:var(--done)}.s-stalled{background:var(--stall)}
 main{flex:1;min-height:0;display:grid;grid-template-columns:270px minmax(0,1fr) 400px;grid-template-areas:'list stage panel';gap:12px}
 .card{min-width:0;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 #list{grid-area:list}#panel{grid-area:panel}.stage{grid-area:stage}
@@ -64,14 +64,24 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:270px minmax(0,1fr) 
 .feed time{color:var(--muted);font:400 11px/1.4 \(mono)}.feed .to{color:var(--accent);font-weight:600}.feed .back{color:var(--done);font-weight:600}.feed p{margin:6px 0 0;color:var(--muted);font-size:11px}
 @media(max-width:600px){.feed{display:none}}
 button{font:inherit;cursor:pointer}button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.floors{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.floors{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line);flex-wrap:wrap;max-height:210px;overflow-y:auto}
 .floors button{flex:1 1 110px;min-width:0;font:500 12px/1.3 system-ui,sans-serif;color:var(--fg);background:var(--sunk);border:1px solid transparent;border-radius:6px;padding:7px 9px;text-align:left}
 .floors button b{display:block;font:600 11px/1.2 \(mono);color:var(--muted)}
-.floors button span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.floors button>span,.floors button small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.floors button small{color:var(--muted);font-size:10.5px}
+.floors button.off{opacity:.62}.floors button.off b{font-style:italic}
+.floors button.tog{flex:1 1 100%;text-align:center;background:none;border:1px dashed var(--line);color:var(--accent);font-weight:600}
+.cn{margin-right:8px;white-space:nowrap;color:var(--fg);font-weight:500}
+.sess{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap;max-height:110px;overflow-y:auto}.sess[hidden]{display:none}
+.sess button{font:500 12px/1.3 system-ui,sans-serif;color:var(--fg);background:var(--sunk);border:1px solid transparent;border-radius:14px;padding:5px 10px;text-align:left}
+.sess button[aria-pressed=true]{background:var(--surface);border-color:var(--accent)}
+.sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.stall{font:600 11px/1 system-ui,sans-serif;color:var(--surface);background:var(--stall);border-radius:4px;padding:3px 6px}
+.stag{display:inline-block;font:600 10.5px/1 \(mono);color:var(--fg);border:1px solid;border-radius:4px;padding:2px 4px;margin-right:6px}
+.cap{margin:8px 4px 4px;padding-top:8px;border-top:1px dashed var(--line);color:var(--muted);font-size:12px}
 .floors button[aria-pressed=true]{background:var(--surface);border-color:var(--accent)}.floors button[aria-pressed=true] b{color:var(--accent)}
 .groups{overflow-y:auto;flex:1;min-height:0;padding:4px 6px 10px}
 .grp{border-bottom:1px solid var(--line);padding-bottom:6px}.grp:last-child{border-bottom:0}
-.grp h4{display:flex;align-items:center;gap:8px;margin:10px 6px 4px;font:600 12px/1.2 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em}
+.grp h4{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 6px 4px;font:600 12px/1.2 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em}
 .grp h4 i{width:10px;height:10px;border-radius:3px;flex:none}
 .grp h4 span{margin-left:auto;font:500 11px/1 \(mono);color:var(--muted);text-transform:none;letter-spacing:0}
 .done summary{margin:4px 8px 2px;cursor:pointer;list-style:none;color:var(--muted);font-size:12px}
@@ -100,8 +110,10 @@ ol.log li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;padding:
 ol.log li:first-child{border-top:0}ol.log time{color:var(--muted)}
 ol.log .u{display:block;color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}ol.log .live{color:var(--work)}
 .empty{padding:24px 16px;color:var(--muted)}
+.empty button{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:10px 14px;min-height:44px;font-weight:600}
 @media(max-width:1200px){main{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:minmax(380px,58vh) minmax(0,auto);grid-template-areas:'stage stage' 'list panel'}.card{max-height:70vh}}
-@media(max-width:720px){main{grid-template-columns:1fr;grid-template-rows:minmax(280px,45vh) auto auto;grid-template-areas:'stage' 'list' 'panel'}body{padding:8px}}
+.tolist{display:none;position:sticky;top:0;z-index:1;width:100%;background:var(--surface);color:var(--accent);border:0;border-bottom:1px solid var(--line);text-align:left;padding:10px 16px}
+@media(max-width:720px){main{grid-template-columns:1fr;grid-template-rows:auto minmax(280px,45vh) auto;grid-template-areas:'list' 'stage' 'panel';flex:none}html,body{height:auto}body{padding:8px}.floors,.sess{flex:none;flex-wrap:nowrap;overflow-x:auto;max-height:none}.floors button,.floors button.tog,.sess button{flex:none;max-width:60vw;white-space:nowrap}button,.row,summary{min-height:44px}.tolist{display:block}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}";
 
 # 3D office (three.js inlined once in <script id=three>). Port of prototype v7: per floor 4 rooms (2x2) around a cross corridor, elevator at its left end,
@@ -111,8 +123,10 @@ ol.log .u{display:block;color:var(--muted);font-size:11.5px;font-variant-numeric
 def scene: "var S=null,CV=document.getElementById('cv'),lastAt=null;
 try{S=makeOffice(CV)}catch(x){S=null;CV.style.display='none';document.getElementById('nogl').hidden=false}
 function nm(id,s){if(id==='main'){var m=people().filter(function(p){return p.mgr&&p.sess===s})[0];return m?who(m):'★ main'}var p=id!=null&&byId(id);return p?who(p):id||'?'}
+function parked(st){return st==='done'||st==='stalled'}
+function dimmed(p){return fs!=null&&p.sess!==fs}
 function feed(){var m=(D.msgs||[]).filter(function(x){return ms(x.at)!=null}).sort(function(a,b){return ms(b.at)-ms(a.at)}),ol=document.getElementById('feedl');ol.replaceChildren();
- m.slice(0,6).forEach(function(x){var li=el('li'),s=el('span');
+ m.filter(function(x){return fs==null||x.session===fs}).slice(0,6).forEach(function(x){var li=el('li'),s=el('span');
   s.append(el('span',x.kind==='report'?'back':'to',nm(x.from,x.session)+' → '+nm(x.to,x.session)),document.createTextNode(' · '+(x.text||'')));li.append(el('time',null,hm(ms(x.at))),s);ol.append(li)});
  var top=m.length?ms(m[0].at):0;
  if(lastAt!=null&&S)m.filter(function(x){return ms(x.at)>lastAt}).slice(0,6).reverse().forEach(function(x){S.comm(x)});
@@ -122,7 +136,7 @@ function makeOffice(cv){
   LOUNGE=[[.9,1.95],[2.05,1.95],[3.2,1.95],[.9,2.85],[2.05,2.85],[3.2,2.85]],
   RP={mgr:[-5.4,4.9,0xD9E2EF],plan:[-5.4,-4.9,0xDCE6F7],impl:[5.4,-4.9,0xF6E3CF],review:[5.4,4.9,0xE8DDF5]},
   COLOR={main:0x3B63E8,implementer:0xF2994A,reviewer:0x9B6BDF,'security-reviewer':0xE0525F,'architect-reviewer':0x2BB3A3,'test-strategist':0x5BBF4A,
-   'requirements-critic':0x2A9FD6,Explore:0x8C99B0,'web-fetch':0xA3B1C6,runner:0xC2A05A},STC={working:0x3B82F6,waiting:0xE6A400,done:0x22A05B};
+   'requirements-critic':0x2A9FD6,Explore:0x8C99B0,'web-fetch':0xA3B1C6,runner:0xC2A05A},STC={working:0x3B82F6,waiting:0xE6A400,done:0x22A05B,stalled:0x8A93A5};
  var r=new THREE.WebGLRenderer({canvas:cv,antialias:true});
  r.setPixelRatio(Math.min(window.devicePixelRatio||1,2));r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
  var sc=new T.Scene(),cam=new T.PerspectiveCamera(42,1,.1,250),sun=new T.DirectionalLight(0xffffff,.75);sc.background=new T.Color(0xDCE3EE);
@@ -187,7 +201,7 @@ function makeOffice(cv){
   av.add(body,head,legs[0],legs[1],beacon,ring);F.g.add(av);
   var n=nodes[p.id]={p:p,F:F,rm:p.room,av:av,body:body,head:head,legs:legs,beacon:beacon,ring:ring,tag:null,txt:'',bub:null,dk:null,seat:null,pos:new T.Vector3(),
    loc:'seat',path:[],mode:'sit',t:0,prev:p.st,ph:Math.random()*6,doneAt:(p.end||0)*1000};
-  if(p.st==='done'){n.pos.copy(spot(n));n.loc='lounge';n.mode='stand'}   // finished before this page saw it: starts in the lounge
+  if(parked(p.st)){n.pos.copy(spot(n));n.loc='lounge';n.mode='stand'}   // finished before this page saw it: starts in the lounge
   else{desk(n);n.pos.copy(n.seat);if(!first){n.pos.copy(ELEV);n.loc='elev';walk(n,'seat','sit')}}   // new on a swap: elevator -> corridor -> room -> desk
   av.position.copy(n.pos);return n}
  function tag(n){var p=n.p,t=who(p)+(p.st==='done'?'  ✓ '+usd(p.r&&p.r.usd)+' · '+fd(dur(p)):'');if(t===n.txt)return;
@@ -196,12 +210,12 @@ function makeOffice(cv){
   D.floors.forEach(function(f,i){var F=FL[f.project]||(FL[f.project]=mkFloor()),t='T'+(i+1)+' · '+(f.project.split('/').pop()||f.project);fs[f.project]=1;F.i=i;F.g.position.y=i*FH;
    if(F.txt!==t){drop(F.lab);F.txt=t;F.lab=at(label(t,1.1,true),0,3.6,-DP/2+.3);F.g.add(F.lab)}});
   people().sort(function(a,b){return a.end-b.end}).forEach(function(p){var n=nodes[p.id],F=FL[D.floors[p.fl].project];seen[p.id]=1;
-   if(n&&(n.F!==F||n.rm!==p.room||(n.gone&&p.st!=='done'))){kill(n);n=null}   // moved, or resumed after leaving: comes back in by the elevator
-   if(!n){if(p.st==='done'&&now-p.end*1000>STAY)return;n=add(p,F)}
+   if(n&&(n.F!==F||n.rm!==p.room||(n.gone&&!parked(p.st)))){kill(n);n=null}   // moved, or resumed after leaving: comes back in by the elevator
+   if(!n){if(p.st==='stalled'||p.st==='done'&&now-p.end*1000>STAY)return;n=add(p,F)}   // already stalled when first seen: list and panel only
    n.p=p;if(n.gone)return;
    var c=STC[p.st]||STC.waiting;n.beacon.material.color.setHex(c);n.beacon.material.emissive.setHex(c);
-   if(n.prev!==p.st){if(p.st==='done'){freeDesk(n);n.doneAt=now;n.mode=p.mgr?'rest':'cheer';n.t=0}   // ended manager rests, no celebration
-    else if(n.prev==='done'){freeSpot(n);desk(n);walk(n,'seat','sit')}
+   if(n.prev!==p.st){if(parked(p.st)){if(!parked(n.prev)){freeDesk(n);n.doneAt=now;n.mode=p.mgr||p.st==='stalled'?'rest':'cheer';n.t=0}}   // ended manager and stalled rest, no celebration
+    else if(parked(n.prev)){freeSpot(n);desk(n);walk(n,'seat','sit')}
     n.prev=p.st}
    tag(n)});
   Object.keys(nodes).forEach(function(id){if(!seen[id])kill(nodes[id])});
@@ -211,7 +225,11 @@ function makeOffice(cv){
  var th=.4,phi=.9,rad=32,tgt=new T.Vector3(0,.8,0),want=tgt.clone();
  function fade(){cur=floor;want.set(0,floor*FH+.8,0);
   Object.keys(FL).forEach(function(k){var F=FL[k],on=F.i===floor;F.g.visible=F.i<=floor;
-   F.g.traverse(function(o){if(o.isSprite){o.visible=on;return}var m=o.material;if(m&&m.isMeshStandardMaterial){m.transparent=!on;m.opacity=on?1:.14;m.depthWrite=on}})})}
+   F.g.traverse(function(o){if(o.isSprite){o.visible=on;return}var m=o.material;if(m&&m.isMeshStandardMaterial){m.transparent=!on;m.opacity=on?1:.14;m.depthWrite=on}})});
+  Object.keys(nodes).forEach(function(id){shade(nodes[id])})}
+ // session filter: avatar and labels of other sessions are dimmed (needsUpdate: three recompiles when transparency flips)
+ function shade(n){var dm=dimmed(n.p),on=n.F.i===floor;n.av.traverse(function(o){var m=o.material;if(!m)return;
+  var a=(dm?.25:1)*(on||o.isSprite||!m.isMeshStandardMaterial?1:.14),tr=a<1||!!o.isSprite;if(m.transparent!==tr){m.transparent=tr;m.needsUpdate=true}m.opacity=a;m.depthWrite=a===1})}
  function place(){cam.position.set(tgt.x+rad*Math.sin(phi)*Math.sin(th),tgt.y+rad*Math.cos(phi),tgt.z+rad*Math.sin(phi)*Math.cos(th));cam.lookAt(tgt);
   sun.position.set(tgt.x-12,tgt.y+24,tgt.z+14);sun.target.position.copy(tgt)}
  // hand-written drag-orbit, wheel and pinch zoom; a click without drag raycasts and selects like the list button
@@ -227,7 +245,7 @@ function makeOffice(cv){
  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
  cv.addEventListener('wheel',function(e){e.preventDefault();rad=Math.min(60,Math.max(9,rad*(1+e.deltaY*.001)))},{passive:false});
  // communication: envelope on a dashed arc (blue task/send, green report), speech bubbles at both ends
- function bubble(n,text){if(n.gone)return;drop(n.bub);n.bub=at(label(text.length>36?text.slice(0,35)+'…':text,.72,false),0,3.15,0);n.bub.visible=n.F.i===floor;n.bubT=3;n.av.add(n.bub)}
+ function bubble(n,text){if(n.gone)return;drop(n.bub);n.bub=at(label(text.length>36?text.slice(0,35)+'…':text,.72,false),0,3.15,0);n.bub.visible=n.F.i===floor;n.bubT=3;n.av.add(n.bub);shade(n)}
  function end(id,s){if(id==='main'){var k=Object.keys(nodes).filter(function(k){return nodes[k].p.mgr&&nodes[k].p.sess===s})[0];return k?nodes[k]:null}return id!=null&&nodes[id]||null}
  function comm(m){var a=end(m.from,m.session),b=end(m.to,m.session),back=m.kind==='report';if(!a||!b||a===b||a.gone||b.gone||a.F!==b.F)return;
   var col=back?0x22A05B:0x3B63E8,env=new T.Group(),line=new T.Line(new T.BufferGeometry(),new T.LineDashedMaterial({color:col,dashSize:.25,gapSize:.15,transparent:true}));
@@ -243,7 +261,7 @@ function makeOffice(cv){
  function size(){var w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
  new ResizeObserver(size).observe(cv);size();
  r.setAnimationLoop(function(tm){var s=tm/1000,dt=Math.min(.05,Math.max(0,s-last)),now=Date.now();last=s;if(floor!==cur)fade();
-  if(s-chk>1){chk=s;Object.keys(nodes).forEach(function(id){var n=nodes[id];if(!n.gone&&n.p.st==='done'&&n.mode==='stand'&&now-n.doneAt>STAY)leave(n)})}   // lounge stay: 10 min
+  if(s-chk>1){chk=s;Object.keys(nodes).forEach(function(id){var n=nodes[id];if(!n.gone&&parked(n.p.st)&&n.mode==='stand'&&now-n.doneAt>STAY)leave(n)})}   // lounge stay: 10 min
   tgt.lerp(want,.08);place();
   Object.keys(nodes).forEach(function(id){var n=nodes[id],y=0,sw=0;if(!n||n.gone)return;n.ring.visible=id===sel;
    if(n.bub&&(n.bubT-=dt)<=0){drop(n.bub);n.bub=null}
@@ -264,9 +282,10 @@ function makeOffice(cv){
 # Office UI: list (floors -> rooms -> active, then Đã xong), right panel. DOM creation and textContent only (never innerHTML).
 # office() re-reads #od; the live swap replaces #od's text and calls it again: selection (by id), open groups and scroll positions live in JS/DOM outside #lb.
 def js: "var ROOMS={mgr:['Quản lý','#8FA8D6'],plan:['Planning','#7FA3E0'],impl:['Implement','#E5A66B'],review:['Review','#A98AD8']},RO=['mgr','plan','impl','review'],
-IMPL=['implementer','runner'],REV=['reviewer','security-reviewer'],STT={working:'đang làm',waiting:'đang chờ',done:'xong'};
+IMPL=['implementer','runner'],REV=['reviewer','security-reviewer'],STT={working:'đang làm',waiting:'đang chờ',done:'xong',stalled:'dừng dở'};
 var D={floors:[]},sel=null,opener=null,floor=0,fname=null,doneOpen={};
-var FE=document.getElementById('floors'),GE=document.getElementById('groups'),PE=document.getElementById('panel');
+var ALL=[],showAll=false,fs=null,SC=Object.create(null),nSC=0,ACC=['#8B5CF6','#EC4899','#14B8A6','#F97316'];
+var FE=document.getElementById('floors'),SE=document.getElementById('sess'),GE=document.getElementById('groups'),PE=document.getElementById('panel');
 function roomOf(p){return p.mgr?'mgr':IMPL.indexOf(p.type)>=0?'impl':REV.indexOf(p.type)>=0?'review':'plan'}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function fk(n){n=n||0;return n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?(n/1e3).toFixed(1)+'k':String(n)}
@@ -290,21 +309,46 @@ function msgLines(p,msgs,lab){var me=function(id,m){return p.mgr?(id==='main'||i
 function uline(u){var a=['in '+fk(u.in),'out '+fk(u.out)+(u.think?' (think '+fk(u.think)+')':'')];
  [['cr',u.cr],['cw5m',u.cw5m],['cw1h',u.cw1h]].forEach(function(x){if(x[1])a.push(x[0]+' '+fk(x[1]))});return a.join(' · ')}
 function row(p){var b=el('button','row'),s=t0(p);b.dataset.id=p.id;
- b.append(el('i','dot s-'+p.st),el('b',null,who(p)),p.st==='done'?el('em',null,usd(p.r&&p.r.usd)+' · '+fd(dur(p))):s==null?el('em'):live(el('em'),s,''),el('small',null,p.desc));
+ b.append(el('i','dot s-'+p.st),el('b',null,who(p)),p.st==='stalled'?el('span','stall','dừng dở'):p.st==='done'?el('em',null,usd(p.r&&p.r.usd)+' · '+fd(dur(p))):s==null?el('em'):live(el('em'),s,''),el('small',null,p.desc));
  b.setAttribute('aria-pressed',String(p.id===sel));b.setAttribute('aria-label',who(p)+', '+stx(p)+', '+p.desc);b.onclick=function(){pick(p.id)};return b}
-function renderList(){FE.replaceChildren();
- D.floors.forEach(function(f,i){var b=el('button'),n=f.people.filter(function(p){return p.st!=='done'}).length;
-  b.append(el('b',null,'T'+(i+1)+' · '+n+' đang làm'),el('span',null,f.project));b.title=f.project;b.setAttribute('aria-pressed',String(i===floor));
-  b.onclick=function(){floor=i;fname=f.project;renderList()};FE.append(b)});
- var f=D.floors[floor],keep=GE.scrollTop;GE.replaceChildren();if(!f)return;
- RO.forEach(function(rm){var ps=f.people.filter(function(p){return p.room===rm}),act=ps.filter(function(p){return p.st!=='done'}),
-  dn=ps.filter(function(p){return p.st==='done'}).sort(function(a,b){return b.end-a.end}),g=el('section','grp'),h=el('h4'),sw=el('i');
-  sw.style.background=ROOMS[rm][1];h.append(sw,document.createTextNode(ROOMS[rm][0]),el('span',null,act.length+' đang làm · '+dn.length+' xong'));g.append(h);
+function cnt(ps){var c={working:0,waiting:0,done:0,stalled:0};ps.forEach(function(p){c[p.st]++});return c}
+function counts(e,c){[['working',' làm'],['waiting',' chờ']].forEach(function(x){var s=el('span','cn');s.append(el('i','dot s-'+x[0]),document.createTextNode(c[x[0]]+x[1]));e.append(s)});return e}
+// session ids of a floor, the ones with working or waiting people first
+function sessions(f){var ids=[],busy={};f.people.forEach(function(p){if(ids.indexOf(p.sess)<0)ids.push(p.sess);if(p.st==='working'||p.st==='waiting')busy[p.sess]=1});
+ return ids.sort(function(a,b){return (busy[a]?0:1)-(busy[b]?0:1)})}
+function sid(s){return String(s).slice(0,8)}
+function tog(){var b=el('button','tog',showAll?'Chỉ tầng hoạt động ('+ALL.filter(active).length+')':'Hiện tất cả ('+ALL.length+')');
+ b.setAttribute('aria-pressed',String(showAll));b.onclick=function(){showAll=!showAll;show()};return b}
+function renderFloors(){FE.replaceChildren();
+ D.floors.forEach(function(f,i){var on=active(f),b=el('button',on?'':'off'),h=el('b',null,'T'+(i+1)+' ');
+  if(on)counts(h,cnt(f.people));else h.append(document.createTextNode('· không hoạt động 24h'));
+  b.append(h,el('span',null,f.project.split('/').pop()||f.project),el('small',null,f.project));b.title=f.project;b.setAttribute('aria-pressed',String(i===floor));
+  b.onclick=function(){if(fname!==f.project)fs=null;fname=f.project;show()};FE.append(b)});
+ FE.append(tog())}
+function renderSess(f){var ids=f?sessions(f):[];SE.replaceChildren();SE.hidden=ids.length<2;if(SE.hidden)return;
+ function chip(id,label){var b=el('button'),ps=id==null?f.people:f.people.filter(function(p){return p.sess===id});
+  if(id!=null){var sw=el('i','sw');sw.style.background=SC[id];b.append(sw)}
+  b.append(document.createTextNode(label+' '));counts(b,cnt(ps));b.setAttribute('aria-pressed',String(fs===id));b.onclick=function(){fs=id;show()};SE.append(b)}
+ chip(null,'Tất cả ('+ids.length+' phiên)');
+ ids.forEach(function(id){var m=f.people.filter(function(p){return p.mgr&&p.sess===id})[0];chip(id,(m?who(m)+' · ':'')+sid(id))})}
+function renderList(){renderFloors();var f=D.floors[floor],keep=GE.scrollTop;renderSess(f);GE.replaceChildren();
+ if(!f){var e=el('div','empty'),t=tog();t.className='';e.append(el('p',null,'Không có project nào hoạt động trong 24 giờ qua'),t);GE.append(e);return}
+ if(!active(f)){GE.append(el('p','none','Tầng này không hoạt động 24h: không có nhân viên nào.'));return}
+ var tags=fs==null&&sessions(f).length>=2,all=f.people.filter(function(p){return fs==null||p.sess===fs});
+ function add(to,p){var b=row(p);if(tags){var s=el('span','stag',sid(p.sess));s.style.borderColor=SC[p.sess];s.title=p.sess;
+   var sm=b.lastChild;sm.textContent='';sm.append(s,document.createTextNode(p.desc||''))}to.append(b)}
+ function by(ps,st){return ps.filter(function(p){return p.st===st}).sort(function(a,b){return b.end-a.end})}
+ RO.forEach(function(rm){var ps=all.filter(function(p){return p.room===rm}),act=ps.filter(function(p){return p.st==='working'||p.st==='waiting'}),
+  dn=by(ps,'done'),sd=by(ps,'stalled'),c=cnt(ps),g=el('section','grp'),h=el('h4'),sw=el('i');
+  sw.style.background=ROOMS[rm][1];h.append(sw,document.createTextNode(ROOMS[rm][0]),el('span',null,c.working+' làm · '+c.waiting+' chờ · '+c.done+' xong'+(c.stalled?' · '+c.stalled+' dừng':'')));g.append(h);
   if(!act.length)g.append(el('p','none',rm==='mgr'?'Không có phiên nào đang mở':'Không ai đang làm'));
-  act.forEach(function(p){g.append(row(p))});
-  if(dn.length){var k=f.project+'|'+rm,d=el('details','done');d.append(el('summary',null,'Đã xong ('+dn.length+')'));d.open=!!doneOpen[k];
-   d.ontoggle=function(){doneOpen[k]=d.open};dn.forEach(function(p){d.append(row(p))});g.append(d)}
+  act.forEach(function(p){add(g,p)});
+  if(dn.length||sd.length){var k=f.project+'|'+rm,d=el('details','done'),parts=[];
+   if(dn.length)parts.push('Đã xong ('+dn.length+')');if(sd.length)parts.push((dn.length?'dừng dở (':'Dừng dở (')+sd.length+')');
+   d.append(el('summary',null,parts.join(' · ')));d.open=!!doneOpen[k]||sd.some(function(p){return p.id===sel});
+   d.ontoggle=function(){doneOpen[k]=d.open};dn.concat(sd).forEach(function(p){add(d,p)});g.append(d)}
   GE.append(g)});
+ if(f.more>0)GE.append(el('p','cap','Chỉ hiện các nhân viên mới nhất của tầng này (còn '+f.more+' người cũ hơn)'));
  GE.scrollTop=keep}
 function stat(k,v,sub){var d=el('div');d.append(el('small',null,k),el('b',null,v));if(sub)d.append(el('span','sub',sub));return d}
 function renderPanel(keep){var p=byId(sel),y=keep&&PE.firstChild?PE.firstChild.scrollTop:0;PE.replaceChildren();
@@ -312,36 +356,45 @@ function renderPanel(keep){var p=byId(sel),y=keep&&PE.firstChild?PE.firstChild.s
  var sc=el('div','scroll'),ph=el('div','ph'),meta=el('div','meta'),st=el('span','chip st'),r=p.r||{},s0=t0(p);
  st.append(el('i','dot s-'+p.st),document.createTextNode(stx(p)));
  meta.append(st,el('span','chip',p.type),el('span','chip',p.model||'?'),el('span','chip','Phòng '+ROOMS[p.room][0]),el('span','chip','T'+(p.fl+1)+' · '+D.floors[p.fl].project));
- if(p.st==='done'&&S&&!S.has(p.id))meta.append(el('span','chip','đã rời toà nhà'));
+ if(parked(p.st)&&S&&!S.has(p.id))meta.append(el('span','chip','đã rời toà nhà'));
  ph.append(meta,el('h2',null,p.desc));
  if(p.st==='done'){var c=el('div','result'),rh=el('div','rh'),s=el('div','stats');
   rh.append(document.createTextNode(p.mgr?'Phiên kết thúc':'Kết quả'),el('span',null,p.verdict||r.verdict||'-'));c.append(rh);if(p.fin)c.append(el('p',null,p.fin));
   s.append(stat('Tổng chi phí',usd(r.usd)),stat('Tổng thời gian',fd(dur(p))),stat('Xong lúc',hm(s0==null?null:s0+dur(p)*1000)),
    stat('Bắt đầu',hm(s0)),stat('Lượt gọi API',String(r.calls||0)),stat('Tool call',String(r.tools||0)));c.append(s);ph.append(c)}
+ else if(p.st==='stalled'){ph.append(el('p','run','Dừng dở · hoạt động cuối '+hm(p.end*1000)+' · '+usd(r.usd)+' · '+(r.calls||0)+' lượt API'));if(p.fin)ph.append(el('p','run',p.fin))}
  else{var run=el('p','run'),b=el('b');if(s0==null)b.textContent='?';else live(b,s0,'');
   run.append(document.createTextNode('Bắt đầu '+hm(s0)+' · đã chạy '),b,document.createTextNode(' · '+usd(r.usd)+' đến giờ · '+(r.calls||0)+' lượt API'));
   ph.append(run);if(p.fin)ph.append(el('p','run',p.fin))}
  var kv=el('div','kv'),T=function(k){return r[k]||0};
  kv.append(stat('Input',fk(T('in'))),stat('Output',fk(T('out')),'gồm thinking '+fk(T('think'))),stat('Cache read',fk(T('cr'))),
   stat('Cache write 5m',fk(T('cw5m'))),stat('Cache write 1h',fk(T('cw1h'))),stat('Tổng token',fk(T('in')+T('out')+T('cr')+T('cw5m')+T('cw1h'))));
- ph.append(kv);var lh=el('div','logh');lh.append(el('span',null,'Log · mới nhất trước'),el('span',null,'Esc để đóng'));sc.append(ph,lh);
+ ph.append(kv);var lh=el('div','logh');lh.append(el('span',null,'Log · mới nhất trước'),el('span',null,'Esc để đóng'));
+ var bk=el('button','tolist','← Danh sách');bk.onclick=function(){document.getElementById('list').scrollIntoView()};sc.append(bk,ph,lh);
  if(!D.live)sc.append(el('div','note','Log: chạy bin/dashboard.sh --serve để xem log'));
  var k=9e15,E=(D.live?p.ev||[]:[]).map(function(e){var a=ms(e.at);if(a!=null)k=a;return [k,e]})   // ev without a time stays next to its predecessor
   .concat(msgLines(p,D.msgs,nm).map(function(e){var a=ms(e.at);return [a==null?-1:a,e]})).sort(function(a,b){return b[0]-a[0]});
  {var ol=el('ol','log');E.forEach(function(z){var e=z[1],li=el('li'),body=el('span'),line=el('span','u'),a=ms(e.at);
    body.append(document.createTextNode(e.t));
-   if(e.d==null)line.append(a==null?el('span','live','⏱ đang chạy'):live(el('span','live'),a,'⏱ đang chạy '));else line.append(el('span','d',e.d<0?'—':'⏱ '+fd(e.d)));
+   if(e.d==null&&p.st==='stalled')line.append(el('span','d','—'));else if(e.d==null)line.append(a==null?el('span','live','⏱ đang chạy'):live(el('span','live'),a,'⏱ đang chạy '));else line.append(el('span','d',e.d<0?'—':'⏱ '+fd(e.d)));
    if(e.u)line.append(document.createTextNode(' · '+uline(e.u)));body.append(line);li.append(el('time',null,hm(a)),body);ol.append(li)});
   if(!ol.firstChild&&D.live)sc.append(el('div','note','(chưa có log)'));sc.append(ol)}
  PE.append(sc);sc.scrollTop=y}
-function pick(id){var p=byId(id);sel=id;opener=id;if(p){floor=p.fl;fname=D.floors[p.fl].project}renderList();renderPanel(false)}
+function pick(id){var p=byId(id),clr=!!p&&dimmed(p);sel=id;opener=id;if(p){if(p.fl!==floor||clr)fs=null;floor=p.fl;fname=D.floors[p.fl].project}
+ if(clr)show();else renderList();renderPanel(false);if(p&&matchMedia('(max-width:720px)').matches)PE.scrollIntoView()}
 document.addEventListener('keydown',function(e){if(e.key!=='Escape'||sel==null)return;var id=opener;sel=null;renderList();renderPanel(false);
  GE.querySelectorAll('button[data-id]').forEach(function(b){if(b.dataset.id===id)b.focus()})});
 function tick(){document.querySelectorAll('[data-t0]').forEach(function(e){e.textContent=e.dataset.pre+fd((Date.now()-Number(e.dataset.t0))/1000)});setTimeout(tick,1000)}
-function office(){try{D=JSON.parse(document.getElementById('od').textContent)}catch(x){D={floors:[]}}people();
- var i=D.floors.findIndex(function(f){return f.project===fname});floor=i>=0?i:Math.min(floor,Math.max(0,D.floors.length-1));
+function active(f){return f.people.length>0}
+// D.floors is what show() leaves visible; ALL keeps every floor, active first, so the T<n> labels do not move on toggle.
+function show(){D.floors=showAll?ALL:ALL.filter(active);people();
+ var i=D.floors.findIndex(function(f){return f.project===fname});if(i<0){i=0;fs=null}floor=i;var f=D.floors[i];fname=f?f.project:null;
+ if(fs!=null){var ids=f?sessions(f):[];if(ids.length<2||ids.indexOf(fs)<0)fs=null}
  if(S)try{S.apply()}catch(x){console.error(x)}
  renderList();renderPanel(true);feed()}
+function office(){try{D=JSON.parse(document.getElementById('od').textContent)}catch(x){D={floors:[]}}
+ ALL=D.floors.filter(active).concat(D.floors.filter(function(f){return !active(f)}));
+ ALL.forEach(function(f){f.people.forEach(function(p){if(!SC[p.sess])SC[p.sess]=ACC[nSC++%ACC.length]})});show()}
 " + scene + "office();tick();";
 
 # --serve only: poll version.json; on a new version copy the new #od text into the page and call office(). Nothing outside #od is replaced.
@@ -359,8 +412,8 @@ def esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") |
 "<!DOCTYPE html><html lang=vi><head><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>Agent Office</title><style>\(css)</style></head><body>"
 + "<header><h1>Agent Office</h1><span class=tag>Generated \($now | esc)\(if $since != "" then " · since \($since | esc)" else "" end)</span>"
 + (if $live != "" then "<span class=tag><b id=st>live</b> <span id=age></span></span>" else "" end)
-+ "<div class=legend aria-label=\"Chú thích trạng thái\"><span><i class=\"dot s-working\"></i>đang làm</span><span><i class=\"dot s-waiting\"></i>đang chờ</span><span><i class=\"dot s-done\"></i>xong</span></div></header>"
-+ "<main><div class=card id=list role=region aria-label=\"Danh sách nhân viên\"><div class=floors id=floors role=group aria-label=\"Chọn tầng\"></div><div class=groups id=groups></div></div>"
++ "<div class=legend aria-label=\"Chú thích trạng thái\"><span><i class=\"dot s-working\"></i>đang làm</span><span><i class=\"dot s-waiting\"></i>đang chờ</span><span><i class=\"dot s-done\"></i>xong</span><span><i class=\"dot s-stalled\"></i>dừng dở</span></div></header>"
++ "<main><div class=card id=list role=region aria-label=\"Danh sách nhân viên\"><div class=floors id=floors role=group aria-label=\"Chọn tầng\"></div><div class=sess id=sess role=group aria-label=\"Lọc theo phiên\" hidden></div><div class=groups id=groups></div></div>"
 + "<section class=stage id=stage aria-label=\"Toà nhà văn phòng\"><canvas id=cv aria-hidden=true></canvas><div class=hint>Kéo để xoay · cuộn để zoom · bấm vào nhân viên</div>"
 + "<div class=feed aria-label=\"Giao tiếp giữa các agent\"><h3>Giao tiếp</h3><ol id=feedl></ol><p>Xanh dương: agent chính giao việc. Xanh lá: subagent báo cáo.</p></div>"
 + "<div class=nowebgl id=nogl hidden>Trình duyệt không bật WebGL. Danh sách và panel vẫn dùng được.</div></section>"
