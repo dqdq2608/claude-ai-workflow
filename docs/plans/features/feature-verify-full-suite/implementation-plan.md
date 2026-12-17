@@ -1,5 +1,5 @@
 # Verify runs the full suite twice — Implementation Plan
-Plan: ./feature-plan.md · Status: Approved
+Plan: ./feature-plan.md · Status: Done
 Profile: D/mvp/team=1 (inferred)
 Suite: `./tests/active-plan.sh && ./tests/benchmark.sh && ./tests/cost-report.sh && ./tests/dashboard-serve.sh && ./tests/dashboard.sh && ./tests/docs-check.sh && ./tests/git-guard.sh && ./tests/link-skills.sh && ./tests/machine-profile.sh && ./tests/model-policy.sh && ./tests/planning-policy.sh && ./tests/pr-status.sh && ./tests/resource-guard.sh && ./tests/resource-ledger.sh && ./tests/scale-stage-policy.sh && ./tests/stack-change-detect.sh && ./tests/task-stats.sh && ./tests/update-prices.sh`
 Suite baseline: pass (2026-12-17, ×2 on 688ccce, ~2m25s per run, no SKIPs)
@@ -56,4 +56,4 @@ Suite baseline: pass (2026-12-17, ×2 on 688ccce, ~2m25s per run, no SKIPs)
 
 ## Phase gate log
 - Phase 1: Suite ×2 → pass ×2 on 9e59266, no SKIPs
-- Phase 2: Suite ×2 → —
+- Phase 2: Suite ×2 → pass ×2 on 8ff913e, no SKIPs
