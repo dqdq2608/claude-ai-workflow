@@ -73,6 +73,28 @@ has agents/reviewer.md 'playwright cli close'
 has agents/reviewer.md '.playwright-cli/'
 has agents/architect-reviewer.md 'Task graph'
 has agents/architect-reviewer.md 'erDiagram'
+# Full-suite verification
+has "$skill" 'Suite: <literal command(s), every test runner except live-stack E2E, chained with &&>'
+has "$skill" 'Suite baseline: <pass | failing or flaky scripts; SKIPs separate>'
+has "$skill" "Pick the plan's \`Suite:\` (test-strategist proposes it)"
+has agents/test-strategist.md "propose the plan's \`Suite:\`"
+has "$skill" 'run `Suite` twice on the unchanged base'
+has "$skill" 'Implementers and reviewers ignore baseline failures'
+has agents/implementer.md 'run the `verify` command twice and `Suite` once'
+has agents/implementer.md 'flaky test in the write-set: fix it, not `completed`'
+has agents/implementer.md 'in a test outside the write-set → `blocked`, naming the test'
+has agents/implementer.md 'left to the reviewer'"'"'s run and the phase gate'
+has agents/implementer.md 'suite: <cmd> → pass | fail (<first failing script>)'
+has agents/reviewer.md 'verify and Suite both passed (baseline failures excepted)'
+has "$skill" 'it runs `Suite` once in addition to `verify`; `verified` needs both'
+has "$skill" '`suite:` line from the implementer'"'"'s report as evidence'
+has "$skill" '`- evidence: verify: … → pass ×2; suite: … → pass`'
+has "$skill" '`Suite` passes twice and any live-stack E2E scripts pass'
+has "$skill" 'No part is ever skipped as "not re-run"'
+has "$skill" 'add `Suite: legacy` to its header'
+has CLAUDE.md "the full suite (the plan's \`Suite:\`) passes"
+has CLAUDE.md "exception: the implementer's required second run"
+lacks CLAUDE.md 'do not re-run a passing `verify` or re-read'
 
 [ "$fail" -eq 0 ] || exit 1
 echo "OK: planning policy (prototype step, team matrix, amendment review, narrow reads, diagrams, Playwright)"

@@ -16,6 +16,7 @@ Rules:
 - Map every acceptance criterion to at least one test at the correct boundary.
 - Include negative, boundary, permission, failure and concurrency cases only where relevant.
 - If the touched area has no tests or no runnable test command, say so explicitly.
+- For feature plans, propose the plan's `Suite:`: the exact literal command(s) running every test runner of the project except live-stack E2E, chained with `&&`.
 - For web UI projects, follow "Browser E2E" in that skill (`@playwright/test`, run by `./tests/e2e.sh`); if the project has no `./tests/e2e.sh`, suggest a Phase-0 task that adds it.
 
 Return (max ~60 lines; one table row per criterion, terse cells, no prose sections beyond these four):

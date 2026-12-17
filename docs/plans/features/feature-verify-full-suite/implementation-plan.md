@@ -6,7 +6,7 @@ Suite baseline: pass (2026-12-17, ×2 on 688ccce, ~2m25s per run, no SKIPs)
 
 ## Phase 1
 ### T1 — Suite rules in the workflow prose
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: []
 - files: [skills/feature-workflow/SKILL.md, agents/implementer.md, agents/reviewer.md, agents/test-strategist.md, CLAUDE.md, tests/planning-policy.sh]
 - risk: high (global rules read by every project's Execute via symlinks) → review: reviewer
@@ -22,9 +22,12 @@ Suite baseline: pass (2026-12-17, ×2 on 688ccce, ~2m25s per run, no SKIPs)
   - pins in `tests/planning-policy.sh`: one literal per rule in the file that holds it, plus the negative pin (old bare sentence gone);
   - no string `scale=` in new prose; `docs/rules.md`, `docs/usage.md` unchanged.
 - verify: the plan's `Suite:` command (dogfood)
-- attempts: 0/3
-- findings: —
-- evidence: —
+- attempts: 1/3
+- findings:
+  - F1 [minor] skills/feature-workflow/SKILL.md:177 — a flaky failure outside the write-set in the reviewer's run forces `rejected`; no rule says how that becomes a follow-up · class: rule-gap · status: follow-up
+  - F2 [minor] tests/planning-policy.sh:76-97 — packet Suite+baseline, reviewer `suite:` line, legacy evidence, SKIPs have no literal pin · class: test-gap · status: follow-up
+  - F3 [minor] skills/feature-workflow/SKILL.md:194 — phase gate Suite ×2 has long output but Main still runs it itself, no quiet form given · class: context-cost · status: follow-up
+- evidence: verify: Suite → pass ×2 (implementer), reviewer (opus) pass; suite: 18-script chain → pass
 
 ### T2 — docs-check rule (f): Suite header and suite evidence
 - owner: implementer · status: verified
