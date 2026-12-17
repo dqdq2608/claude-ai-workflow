@@ -61,7 +61,7 @@ export tmp
 loopback_only() { yes loopback-only 'ss -ltn "sport = :$port" | grep -q "127.0.0.1:$port" && ! ss -ltn "sport = :$port" | grep -qE "(0.0.0.0|\*|\[::\]):$port"'; }
 no_leak() {
   yes token-not-in-argv '! for q in $(pgrep -g "$pid"); do cat "/proc/$q/cmdline" 2>/dev/null; done | grep -qaF "$tok"'
-  yes log-redacted 'grep -qF "k=***" "$tmp/err" && ! grep -qF "$tok" "$tmp/err"'
+  yes log-redacted 'grep -qF "GET /" "$tmp/err" && ! grep -qF "?k=" "$tmp/err" && ! grep -qF "$tok" "$tmp/err"'
 }
 # --- serving and security ---
 start
@@ -249,6 +249,16 @@ OM=$tmp/office-multi.json; (cd "$tmp" && HOME=$H DASH_OFFICE_OUT=$OM bash "$wf/b
 per() { jq -r --arg p "$(cd "$1" && pwd -P)" '[([.employees[] | select(.project == $p)] | length), .more[$p] // 0] | @json' "$OM"; }
 eq office-per-a "$(per "$PA")" '[24,2]'; eq office-per-b "$(per "$PB")" '[3,0]'; eq office-per-hostile "$(per "$PX")" '[24,1]'
 yes office-dir-no-inject '[ ! -e "$tmp/CANARY" ]'
+# Overall caps: 5 projects x 24 subagents -> the 96 newest are read, the oldest project is only counted; main transcripts are capped too.
+caps=()
+for k in 1 2 3 4 5; do
+  many "$tmp/cap$k" 24 $((k*1000)); caps+=("$tmp/cap$k")
+  for i in $(seq 1 24); do touch -d "@$(( $(date +%s) - k*1000 - i ))" "${S%/s1/subagents}/main$k-$i.jsonl"; done
+done
+OM=$tmp/office-cap.json; (cd "$tmp" && HOME=$H DASH_OFFICE_OUT=$OM bash "$wf/bin/dashboard.sh" "${caps[@]}") > /dev/null
+eq office-cap-total "$(jq '.employees | length' "$OM")" 96
+eq office-cap-newest "$(per "$tmp/cap1")$(per "$tmp/cap4")$(per "$tmp/cap5")" '[24,0][24,0][0,24]'
+eq office-cap-sessions "$(jq -r '[.managers[] | select(.session | startswith("main"))] | [length, (map(select(.session | startswith("main5-"))) | length)] | @json' "$OM")" '[96,0]'
 
 # --- startup errors ---
 python3 -c 'import socket,time,sys; s=socket.socket(); s.bind(("127.0.0.1",0)); s.listen(); print(s.getsockname()[1], flush=True); time.sleep(60)' > "$tmp/busy" &
@@ -275,22 +285,37 @@ for v in '' '*.ts.net' 'a@b' 'a/b' 'a?b' 'https://a' 'a b' $'a\n' $'a\nb' 'a:0' 
   eq "allow-host bad '$v'" "$rc:$(cat "$tmp/out5")" 2:; yes "allow-host msg '$v'" 'grep -q -- --allow-host "$tmp/err5"'
 done
 rc=0; HOME=$H timeout 10 bash "$wf/bin/dashboard.sh" --serve "$P" --allow-host > /dev/null 2>&1 || rc=$?; eq allow-host-missing "$rc" 2
-start --allow-host box.tail0.ts.net --allow-host Other.example:443
-wait_for 5 '[ "$(wc -l < "$tmp/out")" -ge 3 ]' || true
+start --allow-host box.tail0.ts.net --allow-host Other.example:443 --allow-host zero.example:00443 --allow-host alt.example:080
+wait_for 5 '[ "$(wc -l < "$tmp/out")" -ge 5 ]' || true
 eq allow-urls "$(cat "$tmp/out")" "http://127.0.0.1:$port/?k=$tok
 https://box.tail0.ts.net/?k=$tok
-https://Other.example:443/?k=$tok"
+https://Other.example/?k=$tok
+https://zero.example/?k=$tok
+https://alt.example:80/?k=$tok"
 h='Host: box.tail0.ts.net'
 eq allow-host "$(code -H "$h" "$base/?k=$tok")" 200; eq allow-host-case "$(code -H 'Host: BOX.TAIL0.TS.NET' "$base/?k=$tok")" 200
 eq allow-second "$(code -H 'Host: other.example:443' "$base/?k=$tok")" 200; eq allow-local "$(code "$base/?k=$tok")" 200
 eq allow-no-token "$(code -H "$h" "$base/")" 403; eq allow-bad-token "$(code -H "$h" "$base/?k=nope")" 403
-for v in evil.box.tail0.ts.net box.tail0.ts.net.evil.com box.tail0.ts.net:1; do eq "allow-reject $v" "$(code -H "Host: $v" "$base/?k=$tok")" 403; done
+for v in other.example Other.example:00443 zero.example zero.example:443 box.tail0.ts.net:443 alt.example:80; do eq "allow-default-port $v" "$(code -H "Host: $v" "$base/?k=$tok")" 200; done
+for v in evil.box.tail0.ts.net box.tail0.ts.net.evil.com box.tail0.ts.net:1 box.tail0.ts.net:80 other.example:8443 alt.example alt.example:443 localhost 127.0.0.1; do eq "allow-reject $v" "$(code -H "Host: $v" "$base/?k=$tok")" 403; done
 eq allow-no-host "$(code -H 'Host:' "$base/?k=$tok")" 403
 eq allow-forwarded "$(code -H 'Host: evil.com' -H 'X-Forwarded-Host: box.tail0.ts.net' "$base/?k=$tok")" 403
 eq allow-funnel "$(code -H "$h" -H 'Tailscale-Funnel-Request: ?1' "$base/?k=$tok")" 403
 python3 -c 'import socket,sys; s=socket.create_connection(("127.0.0.1", int(sys.argv[1]))); s.sendall(b"GET /CTL\x1b\x1cMARK HTTP/1.0\r\n\r\n"); s.recv(100)' "$port" || true
-wait_for 5 'grep -q CTL "$tmp/err"' || true
-yes log-ctl-escaped 'grep -qF "CTL\x1b" "$tmp/err" && ! grep -q $'"'"'\x1b'"'"' "$tmp/err"'
+yes log-no-raw-path '! grep -q CTL "$tmp/err" && ! grep -q $'"'"'\x1b'"'"' "$tmp/err"'
+eq encoded-key "$(code -H "$h" "$base/?%6B=$tok")" 200
+enc=$(printf %s "$tok" | od -An -tx1 | tr -d ' \n' | sed 's/../%&/g'); export enc
+python3 -c 'import socket,sys
+enc = sys.argv[3]
+for l in ("GET /?%6B=@@ extra junk HTTP/1.0", "GET /?a= %6B=@@ HTTP/9.9", "GET /x&k=@@", "GET http://[k=@@]/ HTTP/1.0", "GET /%3Fk=## HTTP/1.0", "GET /x&k=## HTTP/1.0", "BOGUS /?%6B=@@ HTTP/1.0"):
+    s=socket.create_connection(("127.0.0.1", int(sys.argv[1]))); s.sendall((l.replace("@@", sys.argv[2]).replace("##", enc) + "\r\n\r\n").encode())
+    try:
+        while s.recv(4096): pass
+    except ConnectionResetError: pass
+    s.close()' "$port" "$tok" "$enc" || true
+wait_for 5 'grep -qF "\"- /\" 501" "$tmp/err"' || true
+yes log-bracket-400 'grep -qE "\" 400$" "$tmp/err"'
+yes log-encoded-key 'grep -qF "\"- /\" 501" "$tmp/err" && ! grep -qiF -e "$tok" -e "$enc" -e "%6B" -e BOGUS "$tmp/err" && ! grep -vxE "https?://[^ ]+/\?k=$tok" "$tmp/out" | grep -qiF -e "$tok" -e "$enc"'
 yes allow-no-traceback '! grep -q Traceback "$tmp/err"'
 loopback_only; no_leak
 kill -TERM -- "-$pid" 2>/dev/null || true

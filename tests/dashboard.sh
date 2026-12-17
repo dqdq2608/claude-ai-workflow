@@ -157,7 +157,7 @@ assert.deepStrictEqual(floors()[0].all(n=>n.className==='cn').map(n=>n.textConte
 assert.deepStrictEqual(heads(),['1 làm · 1 chờ · 0 xong','0 làm · 0 chờ · 0 xong','1 làm · 0 chờ · 1 xong · 1 dừng','0 làm · 1 chờ · 0 xong']);
 assert.deepStrictEqual(sums(),['Đã xong (1) · dừng dở (1)']);
 assert.deepStrictEqual(txt('stall'),['dừng dở']);
-assert.deepStrictEqual(txt('cap'),['Hiện 24 nhân viên mới nhất của tầng này (còn 7 người cũ hơn)']);
+assert.deepStrictEqual(txt('cap'),['Chỉ hiện các nhân viên mới nhất của tầng này (còn 7 người cũ hơn)']);
 assert.strictEqual(tog().textContent,'Hiện tất cả (3)');assert.strictEqual(tog().attrs['aria-pressed'],'false');
 tog().onclick();
 assert.deepStrictEqual(labels(),['T1 /w/shop','T2 /w/city','T3 /w/idle']);

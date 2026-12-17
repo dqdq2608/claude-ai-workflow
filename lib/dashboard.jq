@@ -348,7 +348,7 @@ function renderList(){renderFloors();var f=D.floors[floor],keep=GE.scrollTop;ren
    d.append(el('summary',null,parts.join(' · ')));d.open=!!doneOpen[k]||sd.some(function(p){return p.id===sel});
    d.ontoggle=function(){doneOpen[k]=d.open};dn.concat(sd).forEach(function(p){add(d,p)});g.append(d)}
   GE.append(g)});
- if(f.more>0)GE.append(el('p','cap','Hiện 24 nhân viên mới nhất của tầng này (còn '+f.more+' người cũ hơn)'));
+ if(f.more>0)GE.append(el('p','cap','Chỉ hiện các nhân viên mới nhất của tầng này (còn '+f.more+' người cũ hơn)'));
  GE.scrollTop=keep}
 function stat(k,v,sub){var d=el('div');d.append(el('small',null,k),el('b',null,v));if(sub)d.append(el('span','sub',sub));return d}
 function renderPanel(keep){var p=byId(sel),y=keep&&PE.firstChild?PE.firstChild.scrollTop:0;PE.replaceChildren();

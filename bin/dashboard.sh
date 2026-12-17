@@ -59,13 +59,13 @@ build_logs() { # sessions -> $1 (one JSON object per line)
   done > "$1" || true
 }
 # Office view data -> $1 as {employees: [{project, session, id, type, desc, model, finished, mt, fin, ev}], managers: [{project, session, kind, mt, status}],
-#   msgs: [{session, at, from, to, kind, text}], now, more: {project: subagents beyond the 24}}. Static and --serve; fin (report text) and ev only in --serve (null / [] in the static file). Bounded reads (tail -c 64K); raw text, dashboard.jq redacts.
+#   msgs: [{session, at, from, to, kind, text}], now, more: {project: subagents beyond the 24 per project / 96 overall}}. Static and --serve; fin (report text) and ev only in --serve (null / [] in the static file). Bounded reads (tail -c 64K); raw text, dashboard.jq redacts.
 #   Any unreadable file, corrupt meta or bad line is skipped; this function never fails the render. DASH_OFFICE_OUT=<file> also copies the data there (tests).
 officejq='def secs: try (capture("^(?<b>[^.]*?)(?<f>\\.[0-9]+)?Z$") | (.b + "Z" | fromdate) + ("0" + (.f // "") | tonumber)) catch null;
   def dsec($a; $b): ($a | secs) as $x | ($b | secs) as $y | if $x == null or $y == null then null else ($x - $y) * 1000 | round / 1000 end;'
 build_office() { # out project_paths...
   local out=$1 p b f m n s t mt now=$(date +%s) bases=() emp=$root/office-emp.jsonl ses=$root/office-ses.txt; shift
-  local -A proj=()
+  local -A proj=() seen=() shown=() cnt=()
   for p in "$@"; do
     b=$HOME/.claude/projects/$(printf '%s' "$p" | sed 's|[^A-Za-z0-9]|-|g')   # same encoding as bin/cost-report.sh:20
     [ -d "$b" ] && [ -z "${proj[$b]+x}" ] && bases+=("$b") && proj[$b]=$p
@@ -74,14 +74,17 @@ build_office() { # out project_paths...
   if [ ${#bases[@]} -gt 0 ]; then
     # NUL-delimited, mtime validated before arithmetic, names with tab/newline skipped: a file name never injects a line, a path or code.
     # Process substitution: an unreadable dir (find exits non-zero) never trips set -e/pipefail.
-    # 24 newest per project; the rest of the window is only counted (n is a plain integer: no path ever reaches arithmetic).
-    for b in "${bases[@]}"; do
+    # 24 newest per project and 96 newest overall, so one tick stays bounded; the rest is only counted (no path ever reaches arithmetic).
+    # shortcut: only the 512 newest files are looked at, older ones are not in the "more" counts; raise if the counts must be exact.
     n=0
     while IFS=$'\t' read -r -d '' t f; do
       [[ $t =~ ^[0-9]+(\.[0-9]+)?$ ]] || continue
       case $f in *$'\n'*|*$'\t'*) continue ;; esac
       [ -f "$f" ] && [ -r "$f" ] || continue
-      n=$((n+1)); [ "$n" -le 24 ] || continue
+      b=${f%/*/subagents/*}; [ -n "${proj[$b]-}" ] || continue
+      seen[$b]=$(( ${seen[$b]:-0} + 1 ))
+      [ "${seen[$b]}" -le 24 ] && [ "$n" -lt 96 ] || continue
+      n=$((n+1)); shown[$b]=${seen[$b]}
       m=${f%.jsonl}.meta.json; [ -f "$m" ] || m=/dev/null
       s=${f%/subagents/*}; p=${f##*/}
       # finished = meta .finished (Claude Code sets it when the run ends) or the last assistant line stopped with end_turn (no pending tool use).
@@ -103,17 +106,21 @@ build_office() { # out project_paths...
                d: (if .tid != null then (if \$res[.tid | tostring] == null then null else dsec(\$res[.tid | tostring]; \$l.timestamp) end)   # null: no result yet
                    elif \$l.type == \"assistant\" then \$P[\$i] as \$pv | (if \$pv == null then -1 else dsec(\$l.timestamp; \$pv) end)   # -1: previous line outside the tail
                    else null end)}] | .[-40:] | reverse end)}" >> "$emp" 2>/dev/null || true
-    done < <(find "$b" -maxdepth 3 -path '*/subagents/agent-*.jsonl' -mmin -1440 -printf '%T@\t%p\0' 2>/dev/null | sort -z -rn)
-    [ "$n" -le 24 ] || jq -nc --arg p "${proj[$b]-}" --argjson n "$((n-24))" '{($p): $n}' >> "$root/office-more.jsonl" || true
+    done < <(find "${bases[@]}" -maxdepth 3 -path '*/subagents/agent-*.jsonl' -mmin -1440 -printf '%T@\t%p\0' 2>/dev/null | sort -z -rn | head -z -n 512)
+    for b in "${!seen[@]}"; do
+      n=$(( ${seen[$b]} - ${shown[$b]:-0} ))
+      [ "$n" -le 0 ] || jq -nc --arg p "${proj[$b]}" --argjson n "$n" '{($p): $n}' >> "$root/office-more.jsonl" || true
     done
     # Sessions: those with employees, plus main transcripts touched in the window.
     { jq -r '[.project, .session] | @tsv' "$emp"
-      for b in "${bases[@]}"; do
+      n=0
       while IFS= read -r -d '' f; do
         case $f in *$'\n'*|*$'\t'*) continue ;; esac
-        s=${f##*/}; printf '%s\t%s\n' "${proj[$b]-}" "${s%.jsonl}"
-      done < <(find "$b" -maxdepth 1 -name '*.jsonl' -mmin -1440 -printf '%T@\t%p\0' 2>/dev/null | sort -z -rn | head -z -n 24 | cut -z -f2-)
-      done
+        b=${f%/*}; [ -n "${proj[$b]-}" ] || continue
+        cnt[$b]=$(( ${cnt[$b]:-0} + 1 ))
+        [ "${cnt[$b]}" -le 24 ] && [ "$n" -lt 96 ] || continue
+        n=$((n+1)); s=${f##*/}; printf '%s\t%s\n' "${proj[$b]}" "${s%.jsonl}"
+      done < <(find "${bases[@]}" -maxdepth 1 -name '*.jsonl' -mmin -1440 -printf '%T@\t%p\0' 2>/dev/null | sort -z -rn | head -z -n 512 | cut -z -f2-)
     } 2>/dev/null | sort -u > "$ses" || true
   fi
   local exe; exe=$(find "$logs/exec" -maxdepth 1 -name '*.jsonl' -printf '%f\n' 2>/dev/null | sed 's/\.jsonl$//' | jq -Rsc 'split("\n") | map(select(. != ""))') || exe='[]'
@@ -227,5 +234,8 @@ for _ in range(50):
     except OSError: time.sleep(0.1)
 sys.exit(1)' "$port" || { echo "dashboard: server did not start or answer on 127.0.0.1:$port" >&2; exit 1; }
 echo "http://127.0.0.1:$port/?k=$token"
-for h in ${hosts[@]+"${hosts[@]}"}; do echo "https://$h/?k=$token"; done
+for h in ${hosts[@]+"${hosts[@]}"}; do
+  if [[ $h =~ ^(.*):([0-9]+)$ ]]; then h=${BASH_REMATCH[1]}; p=$((10#${BASH_REMATCH[2]})); [ "$p" = 443 ] || h=$h:$p; fi
+  echo "https://$h/?k=$token"
+done
 while :; do sleep "${DASH_INTERVAL:-5}" & wait $!; tick; done
