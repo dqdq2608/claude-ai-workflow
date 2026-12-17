@@ -171,7 +171,7 @@ Năm loại sơ đồ (ngưỡng khi nào vẽ: xem [diagrams.md](../skills/arch
 
 ### E2E trình duyệt với Playwright
 Chỉ áp dụng cho project có web UI.
-- E2E chạy bằng `./tests/e2e.sh`.
+- E2E chạy bằng `./tests/e2e.sh` (chạy test rồi tắt stack). Để agent xem trang tương tác cần lệnh khởi động app riêng, ví dụ `./tests/e2e.sh serve`.
 - Agent xem trang bằng `npx --no-install playwright cli`, dùng `@playwright/test` ≥ 1.59 có sẵn trong project (không cài global).
 - Các thư mục output phải nằm trong `.gitignore`: `test-results/`, `playwright-report/`, `.playwright-cli/`.
 

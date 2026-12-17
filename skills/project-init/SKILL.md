@@ -120,6 +120,7 @@ Capabilities, bounded contexts where relevant, actors, workflows, and business r
 
 ## Architecture Diagrams
 See [docs/architecture.md](docs/architecture.md): diagrams and code map.
+Update `docs/architecture.md` when a milestone adds, removes or renames a container or relationship.
 
 ## Modules
 Table: Module | Responsibility | Inputs/Outputs | Dependencies | Data Ownership.
