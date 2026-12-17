@@ -22,5 +22,6 @@ Mỗi file là một đợt: vấn đề, nguyên nhân, cách sửa, bằng ch�
 | 16 | 2026-11-18 | [Tự chạy cost-estimate, tự link skill, Options format](16-auto-estimate-skills-options.md) | `d74ca61`, `e0edcaf`, `3ea53db` |
 | 17 | 2026-11-19 | [Cost report theo milestone, cost-estimate khi đổi stack](17-milestone-cost-reports.md) | `2b63c3e`, `2dd80bb`, `fb45e73`, `d090acd`, `2036592` |
 | 18 | 2026-12-16 | [Sơ đồ cho người review, Playwright E2E](18-diagrams-and-playwright.md) | xem git log |
+| 19 | 2026-12-17 | [Chạy full suite trong verify, review và phase gate](19-verify-full-suite.md) | `5a4e1d6`, `9e59266` |
 
 Mẫu cho đợt mới: `## Vấn đề` · `## Nguyên nhân` · `## Cách sửa` · `## Bằng chứng / kiểm tra` · `## Chưa làm / rủi ro`.

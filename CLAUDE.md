@@ -90,9 +90,9 @@ Skills are independent capabilities. Invoke them when the task benefits from the
 - Model ceiling: never use a model above Opus for any agent.
 - Git: before creating a branch, `git fetch` and rebase the current branch onto its upstream (the `git-guard.sh` hook does this). Pre-authorized, no ask: commit each verified task / logical change (Conventional Commits unless the project documents another; stage files by name) and `git push` of non-main branches (skip when no remote), and `git push --force-with-lease` on the session's own non-main branch after a rebase. Ask before `gh pr create`; before it, `git fetch` and rebase onto `origin/<base>` (git-guard blocks a PR from a branch behind its base). Never merge or push into `main`/`master` yourself, including `gh pr merge`: the user merges the PR. PR follow-up: after `gh pr create`, Main watches CI with `bin/pr-status.sh watch`, fixes CI failures/conflicts inside the PR write-set (≤ 2 attempts, then asks), and never merges. Subagents never commit or push.
 - No polling: never wait for subagents or background commands with `sleep` or repeated checks; the harness notifies on completion. For external waits (server, CI, deploy) use one command with a stop condition and a timeout.
-- Definition of Done: acceptance criteria met, `verify` passes (cite its output), and no files outside the task's `files` changed. Then stop:
+- Definition of Done: acceptance criteria met, `verify` passes (cite its output), the full suite (the plan's `Suite:`) passes except its recorded `Suite baseline:` failures, and no files outside the task's `files` changed. Then stop:
   - no features, refactors, tests or docs beyond the acceptance criteria — note ideas as follow-ups instead;
-  - do not re-run a passing `verify` or re-read files already in context;
+  - do not re-run a passing `verify` (exception: the implementer's required second run, the reviewer's run and the phase gate) or re-read files already in context;
   - report in the agent's return format; do not restate the diff.
 
 ### Existing skills
