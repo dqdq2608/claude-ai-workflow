@@ -43,17 +43,17 @@ Suite baseline: pass (2026-12-17, ×2 on 688ccce, ~2m25s per run, no SKIPs)
 
 ## Phase 2
 ### T3 — Change record
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: [T1, T2]
-- files: [docs/changes/18-verify-full-suite.md, docs/changes/README.md]
+- files: [docs/changes/19-verify-full-suite.md, docs/changes/README.md]
 - risk: low → review: self
 - model: sonnet
-- acceptance: change entry in the existing format (Vấn đề, Nguyên nhân, Cách sửa table, Bằng chứng / kiểm tra, Chưa làm / rủi ro) citing the 4 blockers and D1–D4; README index row 18. Manual check: the row exists.
+- acceptance: change entry in the existing format (Vấn đề, Nguyên nhân, Cách sửa table, Bằng chứng / kiểm tra, Chưa làm / rủi ro) citing the 4 blockers and D1–D4; README index row 19 (18 was taken by #20; user approved 19 at Checkpoint C, 2026-12-17). Manual check: the row exists.
 - verify: `./tests/docs-check.sh`
-- attempts: 0/3
+- attempts: 1/3
 - findings: —
-- evidence: —
+- evidence: verify: ./tests/docs-check.sh → pass ×2; suite: 18-script chain → pass (implementer), README row 19 checked
 
 ## Phase gate log
-- Phase 1: Suite ×2 → —
+- Phase 1: Suite ×2 → pass ×2 on 9e59266, no SKIPs
 - Phase 2: Suite ×2 → —
