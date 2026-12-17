@@ -2,7 +2,7 @@
 Plan: ./feature-plan.md · Status: Approved
 Profile: D/mvp/team=1 (inferred)
 Suite: `./tests/active-plan.sh && ./tests/benchmark.sh && ./tests/cost-report.sh && ./tests/dashboard-serve.sh && ./tests/dashboard.sh && ./tests/docs-check.sh && ./tests/git-guard.sh && ./tests/link-skills.sh && ./tests/machine-profile.sh && ./tests/model-policy.sh && ./tests/planning-policy.sh && ./tests/pr-status.sh && ./tests/resource-guard.sh && ./tests/resource-ledger.sh && ./tests/scale-stage-policy.sh && ./tests/stack-change-detect.sh && ./tests/task-stats.sh && ./tests/update-prices.sh`
-Suite baseline: — (a runner runs Suite twice before Phase 1)
+Suite baseline: pass (2026-12-17, ×2 on 688ccce, ~2m25s per run, no SKIPs)
 
 ## Phase 1
 ### T1 — Suite rules in the workflow prose
@@ -27,16 +27,16 @@ Suite baseline: — (a runner runs Suite twice before Phase 1)
 - evidence: —
 
 ### T2 — docs-check rule (f): Suite header and suite evidence
-- owner: implementer · status: pending
+- owner: implementer · status: verified
 - depends_on: []
 - files: [bin/docs-check.sh, tests/docs-check.sh]
 - risk: low → review: reviewer (it gates every Finish)
 - model: sonnet
 - acceptance: AC7 (D4-B): rule (f) reads `Suite:` from the first 10 lines; missing, empty or `n/a` → `docs-check: plan has no usable Suite: header`; `Suite: legacy` → ok and evidence not checked; parsed per `### T<n>` block, status from the `- owner: … · status:` line; a `verified` block whose `evidence:` line lacks `suite:` (or has no `evidence:` line) → `docs-check: T<n> verified without suite evidence`. Tests: the `plan()` helper writes a default `Suite:` line (existing cases stay green, `two-problems` stays at 2 lines) + the 12 new cases listed in feature-plan.md Test Strategy.
 - verify: the plan's `Suite:` command
-- attempts: 0/3
+- attempts: 1/3
 - findings: —
-- evidence: —
+- evidence: verify: Suite → pass ×2 (implementer), reviewer pass; suite: 18-script chain → pass
 
 ## Phase 2
 ### T3 — Change record

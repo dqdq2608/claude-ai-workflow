@@ -29,7 +29,10 @@ setup() {
   commit init; g checkout -q -b feat
   plan "Done"
 }
-plan() { printf '# T\nPlan: ./f.md · Status: %s\n%s\n' "$1" "${2:-}" > "$r/ip.md"; }
+plan() { printf '# T\nPlan: ./f.md · Status: %s\n%s\nSuite: ./tests/a.sh\n' "$1" "${2:-}" > "$r/ip.md"; }
+# suite <header line> [body]: Done plan with that line in place of the default Suite:
+suite() { printf '# T\nPlan: ./f.md · Status: Done\n%s\n%s\n' "$1" "${2:-}" > "$r/ip.md"; }
+task() { printf '### %s — x\n- owner: implementer · status: %s\n%s\n' "$1" "$2" "${3:-}"; }
 # check <name> <want_exit> <want_docs-check_lines> <grep pattern on output> [args...]
 check() {
   local n=$1 we=$2 wl=$3 pat=$4; shift 4
@@ -55,6 +58,23 @@ setup; plan Done; cp "$r/ip.md" "$r/milestone-x.md"; P=milestone-x.md check e-mi
 setup; plan Draft "Steps: 1"; check two-problems 1 2 'Status is'
 setup; plan Done "Steps: 3, 2"; check only-unticked-flagged 1 1 'Step 3 not ticked'
 setup; plan Done "Steps: 1"; check step12-not-step1 1 1 'Step 1 not ticked'   # [x] Step 12 must not tick Step 1
+
+# (f) suite header and evidence
+S='Suite: ./tests/a.sh'; nohdr='plan has no usable Suite: header'
+ev='- evidence: verify: ./tests/x.sh → pass; suite: ./tests/a.sh → pass'
+noev='- evidence: verify: ./tests/x.sh → pass'
+setup; suite 'Suite baseline: passes'; check f-no-header 1 1 "$nohdr"
+setup; suite $'\n\n\n\n\n\n\n\n'"$S"; check f-header-late 1 1 "$nohdr"
+setup; suite 'Suite: n/a'; check f-header-na 1 1 "$nohdr"
+setup; suite 'Suite:'; check f-header-empty 1 1 "$nohdr"
+setup; suite 'Suite: legacy' "$(task T1 verified "$noev")"; check f-legacy 0 1 'ok'
+setup; suite "$S" "$(task T1 verified "$noev")"; check f-evidence-no-suite 1 1 'T1 verified without suite evidence'
+setup; suite "$S" "$(task T1 verified)"; check f-no-evidence 1 1 'T1 verified without suite evidence'
+setup; suite "$S" "$(task T1 verified "$ev")"; check f-evidence-ok 0 1 'ok'
+setup; suite "$S" "$(task T1 pending; task T2 blocked "$noev")"; check f-not-verified 0 1 'ok'
+setup; suite "$S" "$(task T1 verified "$ev"; task T2 verified "$noev")"; check f-names-bad-task 1 1 'T2 verified without suite evidence'
+setup; suite "$S" "$(task T1 verified '- evidence: suited to the suite, pass')"; check f-suited 1 1 'T1 verified without suite evidence'
+setup; suite "$S" "$(task T1 pending; printf '## Notes\n- owner: x · status: verified\n')"; check f-outside-block 0 1 'ok'
 
 # coverage rules
 setup; put src/foobar/x.py; commit add; check boundary 1 1 'src/foobar/x.py'

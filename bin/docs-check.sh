@@ -35,6 +35,21 @@ done
 next=$(grep -o '\[ \] Step [0-9]* ' <<<"$road" | grep -o '[0-9]*' | sort -n | head -1)
 if [ -n "$next" ]; then next="Step $next"; elif [ -n "$road" ]; then next="roadmap complete"; else next="no roadmap"; fi
 
+# (f) full-suite header, and suite evidence on every verified task
+suite=$(sed -n '1,10s/^Suite://p' "$plan" | head -1)
+read -r suite <<<"$suite"   # trim
+case $suite in
+  legacy) ;;
+  *)
+    case $suite in ''|n/a) bad "plan has no usable Suite: header" ;; esac
+    while IFS= read -r id; do bad "$id verified without suite evidence"; done < <(awk '
+      function end() { if (id && st && !ev) print id; id=""; st=ev=0 }
+      /^###? / { end(); if ($1 == "###" && $2 ~ /^T[0-9]+$/) id=$2; next }
+      /^- owner:.* status: *verified/ { st=1 }
+      /^- evidence:.*suite:/ { ev=1 }
+      END { end() }' "$plan") ;;
+esac
+
 # code map: first Path(s) table in docs/architecture.md, else plan.md
 mapf=; for f in docs/architecture.md plan.md; do grep -qs '^|.*Path(s)' "$f" && { mapf=$f; break; }; done
 if [ -z "$mapf" ]; then
